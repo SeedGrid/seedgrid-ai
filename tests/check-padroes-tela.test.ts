@@ -156,3 +156,22 @@ test('FE-48: o host que despacha a acao do sino por type (switch ou if/else enca
     assert.equal(run(dir).code, 0);
   });
 });
+
+test('P180.F2.T17: nome fixo do produto em tela reprova; brand.ts, logo, comentario e teste passam', () => {
+  withTree({
+    'frontend/app/page.tsx': 'export default function P() { return <h1>Bem-vindo ao SeedGrid Report</h1>; }',
+  }, (dir) => {
+    const r = run(dir);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /nome-do-produto-fixo/);
+  });
+  withTree({
+    'frontend/lib/brand.ts': 'export const DEFAULT_PRODUCT_NAME = "SeedGrid App";',
+    'frontend/app/components/SeedGridLogo.tsx': '<svg aria-label="SeedGrid App" />',
+    'admin/app/page.tsx': '// antes dizia SeedGrid Report\nexport default function P() { return <h1>{PRODUCT_NAME}</h1>; }',
+    'frontend/lib/brand.test.ts': 'expect(x).toBe("SeedGrid App");',
+  }, (dir) => {
+    const r = run(dir);
+    assert.equal(r.code, 0, r.out);
+  });
+});
