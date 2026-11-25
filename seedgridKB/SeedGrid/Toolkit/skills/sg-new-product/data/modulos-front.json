@@ -57,6 +57,16 @@
             {
               "arquivo": "app/data.ts",
               "contem": "href: \"/security/apikeys/apikey_list\""
+            },
+            {
+              "arquivo": "lib/nav-menu.test.ts",
+              "opcional": true,
+              "contem": "toContain(\"/security/apikeys/apikey_list\")"
+            },
+            {
+              "arquivo": "lib/save-gate.test.ts",
+              "opcional": true,
+              "contem": "[\"security/apikeys/apikey_edit/page.tsx\""
             }
           ]
         },
@@ -86,6 +96,11 @@
             {
               "arquivo": "app/data.ts",
               "contem": "href: \"/security/audit\""
+            },
+            {
+              "arquivo": "lib/nav-menu.test.ts",
+              "opcional": true,
+              "contem": "toContain(\"/security/audit\")"
             }
           ]
         },

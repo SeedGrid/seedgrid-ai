@@ -64,9 +64,10 @@ export function removerModulosFront(destino, alvos, modulosFront) {
       writeFileSync(p, linhas.join(fim));
       notas.push(`${alvo}: bloco de ${faixa.ate - faixa.de + 1} linha(s) removido de ${escopo}/${arquivo}`);
     }
-    for (const { arquivo, contem } of receita.linhas ?? []) {
+    for (const { arquivo, contem, opcional } of receita.linhas ?? []) {
       const p = join(raiz, arquivo);
-      if (!existsSync(p)) { notas.push(`${alvo}: ${escopo}/${arquivo} nao existe`); continue; }
+      // `opcional`: arquivo que so alguns modelos tem (ex.: lib/nav-menu.test.ts nao existe no modular); sem ele nao ha o que remover, sem nota de receita velha
+      if (!existsSync(p)) { if (!opcional) notas.push(`${alvo}: ${escopo}/${arquivo} nao existe`); continue; }
       const texto = readFileSync(p, 'utf8');
       const fim = texto.includes('\r\n') ? '\r\n' : '\n';
       const linhas = texto.split(fim);
