@@ -133,3 +133,26 @@ test('FE-45: "Configuracoes" no sgUserMenu e tambem no menu lateral reprova; so 
     assert.equal(run(dir).code, 0);
   });
 });
+
+test('FE-48: o host que despacha a acao do sino por type (switch ou if/else encadeado) reprova; registro por tipo passa', () => {
+  withTree({
+    'frontend/app/components/Shell.tsx': 'function abrir(n) { switch (n.type) { case "backup.finished": baixar(n); break; default: break; } }',
+  }, (dir) => {
+    const r = run(dir);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /sino-despacha-por-tipo/);
+  });
+  withTree({
+    'admin/lib/notification-actions.ts': 'export function abrir(n) { if (n.type === "backup.finished") baixar(n); else if (n.type === "backup.failed") ir(n); }',
+  }, (dir) => {
+    const r = run(dir);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /sino-despacha-por-tipo/);
+  });
+  withTree({
+    'frontend/lib/notification-actions.ts': '// nao use if (n.type === "a.b") nem n.type === "c.d"\nexport function registra(reg) { reg("backup.finished", { run: baixar }); reg("backup.failed", { run: ir }); }',
+    'frontend/app/components/Shell.tsx': 'const x = n.type === "backup.finished";',
+  }, (dir) => {
+    assert.equal(run(dir).code, 0);
+  });
+});

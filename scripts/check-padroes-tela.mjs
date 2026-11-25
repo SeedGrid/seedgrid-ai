@@ -130,6 +130,17 @@ for (const f of walk(root)) {
       }
     }
   }
+  if (/(^|\/)(components\/Shell\.tsx|lib\/notification-actions\.ts)$/.test(r)) {
+    // FE-48: a acao do sino e' registrada pelo modulo dono do tipo (registerNotificationAction); o host nao despacha por `type`.
+    // Reprova `switch (x.type)` ou 2+ comparacoes `x.type === 'dominio.evento'` (tipo com ponto) no Shell/notification-actions.
+    // Uma unica comparacao nao reprova (guarda pontual); comentarios sao ignorados.
+    const codigo = read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+    const sw = /switch\s*\(\s*[\w$.?]*\btype\s*\)/.test(codigo);
+    const cmp = (codigo.match(/[\w$)\]]\??\.type\s*[!=]==?\s*['"`][A-Za-z0-9_-]+\.[A-Za-z0-9_.-]+['"`]/g) || []).length;
+    if (sw || cmp >= 2) {
+      add('sino-despacha-por-tipo', f, 'o host despacha a acao do sino por `type` (switch ou if/else encadeado): cada modulo registra a sua com registerNotificationAction(tipo, { run }) (FE-48)');
+    }
+  }
   if (/\.tsx$/.test(r) && !/\.(test|spec)\./.test(r)) {
     const GRAVA = /(save|submit|salvar|confirm|delete|remove|excluir|create|criar|send|enviar|pay|pagar|update|reactivate|reativar|cancel|downgrade|register|apply|aplicar|publish|revoke|invite|approve|reject|rotate|regenerate|toggle|restore|import|export|finish|signup|login|logout)/i;
     const re = /on(?:Click|Submit)=\{\s*(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>\s*void\s+([A-Za-z_$][\w$.]*)\s*\(/g;
