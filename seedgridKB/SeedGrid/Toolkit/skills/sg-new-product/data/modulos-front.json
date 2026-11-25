@@ -79,6 +79,11 @@
             {
               "arquivo": "app/data.ts",
               "contem": "href: \"/apikeys/apikey_list\""
+            },
+            {
+              "arquivo": "lib/save-gate.test.ts",
+              "opcional": true,
+              "contem": "[\"apikeys/apikey_edit/page.tsx\""
             }
           ]
         }
