@@ -58,6 +58,69 @@ Fonte: `docs/PARIDADE.md` (texto reescrito) e, quando indicado, o código.
 - `imageClassName` é aceito e ignorado (sem `className` no Dart; ADR 50), como informa o comentário da prop em `commons/sg_avatar.dart`.
 - Extras do Flutter: `onClick`, `title`, `semanticLabel` e `imageProvider` (imagem pronta, como `AssetImage`, com precedência sobre `src`).
 
+### Ação ao abrir, por tipo (P186)
+
+Mesmo contrato do React (quem sabe abrir é o **módulo dono do tipo**; o sino e o host não têm `switch` por `type`), com os nomes em Dart. Fonte: `lib/src/feedback/sg_notification_actions.dart` e `sg_notification_bell.dart`; regra de abertura em `sg_notification_bell_logic.dart` (`openMode`). Tudo sai de `package:seedgrid_components/seedgrid_components.dart`.
+
+- **API exportada:** `registerNotificationAction(String type, SgNotificationAction action)` (devolve `void Function()` que desfaz o registro, e só desfaz se a ação ainda for a mesma; registrar o mesmo tipo de novo **substitui**), `unregisterNotificationAction(String type)`, `getNotificationAction(String type)` (`SgNotificationAction?`) e a classe `SgNotificationAction({required run, label, icon})`. O sino reage a registro tardio (reconstrói o item).
+- **`SgNotificationAction`:** `run` é `FutureOr<void> Function(SgNotification)` (síncrono ou `async`); `label` (`String?`, texto curto do que o toque faz, ex.: "Baixar") e `icon` (`Widget?`; padrão `Icons.chevron_right`) aparecem no item abrível. `run` recebe a notificação e deve usar só o `payload` (identificadores; **nunca** URL ou caminho vindo do payload).
+- **Item (`SgNotification`):** `actionable` é `bool?` (`null` quando o backend não manda; só `true` conta). O backend marca `actionable=true` para os tipos que têm o que abrir.
+- **Informativa x abrível:** o item só é abrível quando **as duas** coisas existem: `actionable == true` **e** ação para o tipo (`actions` da instância, que vence, ou o registro global). `actionable` ausente ou `false` é informativa, mesmo com ação registrada. `actionable=true` sem ação é erro de configuração do host: o item fica informativo e o sino escreve um `debugPrint` no log do app (uma vez por tipo; o equivalente do `console.warn` do React).
+- **Ao tocar:** primeiro marca como lida (se falhar a leitura, a ação ainda roda); numa abrível executa `run`, fecha o painel e chama o `onOpen` do tipo (`types[tipo].onOpen`) e depois o `onOpen` do sino. Numa informativa marca como lida, fecha o painel e chama os mesmos `onOpen` (no Flutter o toque numa informativa também fecha o painel; confira antes de assumir o comportamento do React).
+- **Erro do `run`:** o painel **continua aberto** e mostra a mensagem do erro (`components.notifications.bell.openFailed` com título e motivo, ou `openFailedNoReason`; chaves nos idiomas do pacote). O motivo vem de `actionErrorMessage`: `String` direto, ou o texto de `Exception`/`Error` sem o prefixo `Exception: `/`Error: `; sem texto, usa a mensagem sem motivo. Lance erro com mensagem legível. Os `onOpen` **não** são chamados quando o `run` falha, e a notificação já foi marcada como lida.
+- **Diferenças de plataforma em relação ao React:** não há `router`: a navegação do `run` usa o que o app já tem (`Navigator`, `go_router`, um `GlobalKey<NavigatorState>`); download e abertura de arquivo usam o plugin do app (`url_launcher`, `share_plus`, `open_filex`...), nunca `window`/`fetch` de navegador; o registro vive no isolate (estado de módulo), então registre no `initState` do módulo dono e devolva o desfazer no `dispose`. `SgNotificationAction.icon` é um `Widget` (não `ReactNode`).
+- **Exemplo (módulo de backup no host):**
+
+```dart
+class BackupNotificationActions extends StatefulWidget {
+  const BackupNotificationActions({super.key, required this.child, required this.baixarExport, required this.abrirListaDeBackups});
+
+  final Widget child;
+  final Future<void> Function(String exportPublicId) baixarExport; // do app: GET autenticado + salvar/abrir o arquivo
+  final void Function() abrirListaDeBackups; // do app: Navigator/go_router
+
+  @override
+  State<BackupNotificationActions> createState() => _BackupNotificationActionsState();
+}
+
+class _BackupNotificationActionsState extends State<BackupNotificationActions> {
+  final List<void Function()> _desfazer = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _desfazer.add(registerNotificationAction(
+      'backup.finished',
+      SgNotificationAction(
+        label: 'Baixar',
+        run: (n) async {
+          final id = n.payload?['exportPublicId'];
+          if (id is! String) throw 'Notificação sem o identificador do backup.';
+          await widget.baixarExport(id); // se lançar, o painel fica aberto com a mensagem
+        },
+      ),
+    ));
+    _desfazer.add(registerNotificationAction(
+      'backup.failed',
+      SgNotificationAction(label: 'Ver backups', run: (_) => widget.abrirListaDeBackups()),
+    ));
+  }
+
+  @override
+  void dispose() {
+    for (final desfazer in _desfazer) {
+      desfazer();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+```
+
+  Coloque o widget acima do `SgNotificationBell` (ex.: em volta do `Scaffold` do app). O `SgNotificationBell` não muda: `SgNotificationBell(apiUrl: ..., tokenEndpoint: ..., requestInit: ...)`. Para uma tela só (ou teste), `SgNotificationBell(actions: {'backup.finished': SgNotificationAction(run: ...)})` vence o registro.
+
 ### Eventos, controllers e acessibilidade
 
 **Eventos e callbacks** (Confirmado em `packages/seedgrid_components/lib/src/commons/sg_avatar.dart`, classe `_SgAvatarState`)
@@ -441,6 +504,7 @@ Sino de notificações do usuário logado, com os mesmos nomes de prop do React 
 | `requestInit` | `SgTokenRequestInit?` | — | não | React | Cabeçalhos (e corpo do pedido de token), ex.: `Authorization`. |
 | `fetcher` | `SgFetcher?` | — | não | React | Substitui o HTTP (apps sem BFF, testes, demonstração). |
 | `types` | `Map<String, SgNotificationTypeConfig>?` | — | não | React | Tipo → ícone e ação ao abrir. |
+| `actions` | `Map<String, SgNotificationAction>?` | — | não | React | Ações por tipo só desta instância (P186); **vencem** as registradas com `registerNotificationAction`. O caminho normal é o registro: cada módulo registra os tipos que emite. |
 | `eventPattern` | `String` | `sgDefaultEventPattern` (`user-notification.*`) | não | React | Evento do Pulse que dispara a leitura. |
 | `pollIntervalMs` | `num?` | 45000 † | não | React | Polling de reserva, preso entre 30 e 60 s. |
 | `maxVisible` | `num?` | 100 † | não | React | Máximo na lista (padrão e máximo 100). |

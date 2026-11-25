@@ -1058,6 +1058,33 @@ SgNotificationBell(
 )
 ```
 
+### Ação ao abrir, por tipo (não executa na demo)
+
+Exemplo próprio, não vem do showcase: `registerNotificationAction`, `SgNotificationAction` e o campo `actionable` existem em `sg_notification_actions.dart` / `SgNotification`. `baixarExport` e `abrirListaDeBackups` são do app, não da biblioteca. O item só é clicável quando o backend manda `actionable: true` **e** o tipo tem ação; um erro lançado pelo `run` deixa o painel aberto com a mensagem. Contrato completo na seção "Ação ao abrir, por tipo (P186)" da API.
+
+```dart
+// no módulo dono do tipo (ex.: no initState de um widget do módulo de backup)
+final desfazer = registerNotificationAction(
+  'backup.finished',
+  SgNotificationAction(
+    label: 'Baixar',
+    run: (n) async {
+      final id = n.payload?['exportPublicId'];
+      if (id is! String) throw 'Notificação sem o identificador do backup.';
+      await baixarExport(id);
+    },
+  ),
+);
+// no dispose do mesmo módulo: desfazer();
+
+// o sino não conhece o tipo
+SgNotificationBell(
+  apiUrl: 'https://api.meuapp.com/user-notifications',
+  tokenEndpoint: 'https://api.meuapp.com/realtime/connect',
+  requestInit: SgTokenRequestInit(headers: {'Authorization': 'Bearer $token'}),
+)
+```
+
 Dependência do SDK pelo git, para quem quiser tempo real (provisório até o pub.dev):
 
 ```yaml
