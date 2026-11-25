@@ -57,14 +57,6 @@
             {
               "arquivo": "app/data.ts",
               "contem": "href: \"/security/apikeys/apikey_list\""
-            },
-            {
-              "arquivo": "lib/nav-menu.test.ts",
-              "contem": "toContain(\"/security/apikeys/apikey_list\")"
-            },
-            {
-              "arquivo": "lib/save-gate.test.ts",
-              "contem": "[\"security/apikeys/apikey_edit/page.tsx\""
             }
           ]
         },
@@ -94,10 +86,6 @@
             {
               "arquivo": "app/data.ts",
               "contem": "href: \"/security/audit\""
-            },
-            {
-              "arquivo": "lib/nav-menu.test.ts",
-              "contem": "toContain(\"/security/audit\")"
             }
           ]
         },
@@ -124,8 +112,6 @@
             "app/api/backup",
             "lib/backup-companies.ts",
             "lib/backup-companies.test.ts",
-            "lib/export-retry.ts",
-            "lib/export-retry.test.ts",
             "lib/bff-exports-timeout.test.ts"
           ],
           "linhas": [
@@ -173,8 +159,6 @@
           "apagar": [
             "app/exports",
             "app/api/admin/exports",
-            "lib/export-retry.ts",
-            "lib/export-retry.test.ts",
             "lib/bff-exports-timeout.test.ts"
           ],
           "blocos": [
