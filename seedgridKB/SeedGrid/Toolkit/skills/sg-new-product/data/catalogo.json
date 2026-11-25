@@ -272,7 +272,7 @@
       "fonte": "Extensions/business-days/Visao-geral.md, Configuracao.md",
       "migrations": "V1100-V1199",
       "obrigatorias_para_subir": [],
-      "telas_admin": "nao documentadas na KB (ver lacunas)",
+      "telas_admin": "sem tela no admin; no front do cliente ha uma tela unica, o calendario da empresa (/dias-uteis, FE-38), que so vem quando a extension e marcada (receita business-days@frontend em modulos-front.json)",
       "depende_de": [],
       "pom": [
         {
