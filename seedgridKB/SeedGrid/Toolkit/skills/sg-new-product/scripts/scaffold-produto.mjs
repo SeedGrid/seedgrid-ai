@@ -361,6 +361,16 @@ export async function scaffold({ respostas, destino, boilerplates, dataDir, seme
       else notas.push('AVISO: nao achei quarkus.hibernate-orm.packages no application.properties; acrescente os pacotes de entidade das extensions escolhidas');
     }
   }
+  // Pacotes de entidade de extension AUSENTE saem de quarkus.hibernate-orm.packages (a classe nao existe no classpath; o catalogo lista em hibernate_packages_remover_se_ausente).
+  const pacotesSair = [...new Set(r.extRemover.flatMap((id) => catalogo.extensions[id].hibernate_packages_remover_se_ausente ?? []))];
+  if (origem && pacotesSair.length) {
+    const props = join(destino, 'backend/src/main/resources/application.properties');
+    if (existsSync(props)) {
+      const txt = readFileSync(props, 'utf8');
+      const novo = txt.replace(/^(quarkus\.hibernate-orm\.packages=)(.*)$/m, (_, ini, lista) => ini + lista.split(',').filter((p) => !pacotesSair.includes(p.trim())).join(','));
+      if (novo !== txt) { writeFileSync(props, novo); notas.push(`application.properties: pacotes de entidade de ${pacotesSair.join(', ')} fora do Hibernate (extension ausente)`); }
+    }
+  }
   // Linhas de configuracao que uma resposta exige no application.properties (ex.: auditoria em PostgreSQL desliga o health do MongoDB, que esperaria por localhost:27017).
   if (origem && r.propsAcrescentar.length) {
     const props = join(destino, 'backend/src/main/resources/application.properties');

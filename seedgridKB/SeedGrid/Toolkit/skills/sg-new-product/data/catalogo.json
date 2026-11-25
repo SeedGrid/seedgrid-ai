@@ -280,6 +280,15 @@
           "versao_pelo_bom": true
         }
       ],
+      "remover_se_ausente_arquivos": [
+        "src/test/java/**/e2e/BusinessDaysE2eTest.java",
+        "src/test/java/**/e2e/BusinessDaysRegionE2eTest.java",
+        "src/test/java/**/e2e/B2bCompanyRequiredE2ETest.java",
+        "src/test/java/**/e2e/B2bCompanyRegionE2ETest.java"
+      ],
+      "hibernate_packages_remover_se_ausente": [
+        "br.com.seedgrid.businessdays.entities"
+      ],
       "observacao": "Opcional de verdade nos modelos de tenancy (P147: <optional> no pom do login-tenancy 2026.11.05 e do subdomain-tenancy 2026.11.06; nao vem transitiva). a versao vem do BOM da tenancy (seedgrid-login-tenancy-parent / seedgrid-subdomain-tenancy-parent): o pom do produto declara a dependencia SEM <version>. Presente, modules.business-days.enabled (padrao true) liga ou desliga; ausente, a extension nao esta no classpath e nao ha migration, tabela nem erro de subida."
     },
     "cities": {

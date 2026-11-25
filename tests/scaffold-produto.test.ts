@@ -721,3 +721,23 @@ test('planos: omitidos, o padrao e um plano de assinatura (P125.F1.T5)', async (
   assert.ok(saida.ok, (saida.erros ?? []).join('\n'));
   assert.deepEqual(JSON.parse(ler(destino, 'produto.json')).billing.planos, ['Assinatura']);
 });
+
+test('business-days ausente: o gerador apaga os testes do host que exercitam a extension e tira o pacote de entidade do Hibernate (host nao testa extension)', async () => {
+  const E2E = 'backend/src/test/java/br/com/acme/portal/api/e2e/';
+  const PACOTE = 'br.com.seedgrid.businessdays.entities';
+  const props = 'backend/src/main/resources/application.properties';
+  // subdomain sem a extension: os 2 testes saem e o pacote some, sem quebrar a lista de pacotes
+  const sem = await gerar({ ...SUB, extensoes: [] });
+  assert.equal(sem.saida.ok, true, (sem.saida.erros ?? []).join('\n'));
+  for (const t of ['BusinessDaysE2eTest', 'BusinessDaysRegionE2eTest']) assert.ok(!existsSync(join(sem.destino, E2E + t + '.java')), t);
+  const linhaSem = ler(sem.destino, props).split(/\r?\n/).find((l) => l.startsWith('quarkus.hibernate-orm.packages='))!;
+  assert.ok(!linhaSem.includes(PACOTE), 'pacote da extension fora do Hibernate');
+  assert.ok(linhaSem.includes('br.com.seedgrid.security.entities') && !/,,|,$/.test(linhaSem), 'o resto da lista fica intacto: ' + linhaSem);
+  // b2b sem a extension: os 2 testes de empresa obrigatoria/regiao saem
+  const b2b = await gerar({ ...B2B, extensoes: [] });
+  for (const t of ['B2bCompanyRequiredE2ETest', 'B2bCompanyRegionE2ETest']) assert.ok(!existsSync(join(b2b.destino, E2E + t + '.java')), t);
+  // com a extension marcada nada disso muda
+  const com = await gerar({ ...SUB, extensoes: ['business-days'] });
+  for (const t of ['BusinessDaysE2eTest', 'BusinessDaysRegionE2eTest']) assert.ok(existsSync(join(com.destino, E2E + t + '.java')), t);
+  assert.ok(ler(com.destino, props).includes(PACOTE), 'com a extension o pacote continua');
+});
