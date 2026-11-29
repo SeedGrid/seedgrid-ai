@@ -2,6 +2,8 @@
   "comentario": "Divergências conhecidas entre os catálogos de Extensions e o código Java (P161.F4.T2). Cada item precisa de motivo. `*` casa qualquer trecho. Item novo aqui exige que alguém tenha conferido o código.",
   "propriedades": {
     "codigoSemCatalogo": [
+      { "padrao": "seedgrid.filemanagement.max-upload-size", "motivo": "pendente de documentar no catalogo (filemanagement): o dono do modulo confirma padrao e precedencia do host; MaxUploadSizePadraoTest existe no codigo" },
+      { "padrao": "seedgrid.filemanagement.minio.", "motivo": "prefixo das propriedades do MinIO do filemanagement: pendente de documentar no catalogo" },
       { "padrao": "seedgrid.security.access-current-company", "motivo": "atributo interno de requisição (CompanyAccessFilter.CURRENT_COMPANY_PROPERTY), não é configuração" },
       { "padrao": "seedgrid.security.company-required-handled-by-module", "motivo": "atributo interno de requisição entre filtros (security e business-days), não é configuração" },
       { "padrao": "seedgrid.security.admin-guard.lock", "motivo": "nome do recurso de lock em LastAdminGuard, não é configuração (a configuração é admin-guard.lock-timeout)" },
