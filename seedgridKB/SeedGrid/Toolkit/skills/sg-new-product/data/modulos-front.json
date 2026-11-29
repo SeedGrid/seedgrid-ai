@@ -132,6 +132,8 @@
             "app/api/backup",
             "lib/backup-companies.ts",
             "lib/backup-companies.test.ts",
+            "lib/export-retry.ts",
+            "lib/export-retry.test.ts",
             "lib/bff-exports-timeout.test.ts"
           ],
           "linhas": [
@@ -179,6 +181,8 @@
           "apagar": [
             "app/exports",
             "app/api/admin/exports",
+            "lib/export-retry.ts",
+            "lib/export-retry.test.ts",
             "lib/bff-exports-timeout.test.ts"
           ],
           "blocos": [
