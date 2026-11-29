@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAdminAccess } from "../components/AdminAccessProvider";
 import { Shell } from "../components/Shell";
+import { StatusBadge } from "../components/StatusBadge";
 import { LoginMethodsManager } from "../components/LoginMethodsManager";
 import { TwoFactorManager } from "../components/TwoFactorManager";
 import { useDirty } from "@/lib/use-dirty";
@@ -74,6 +75,9 @@ export default function ProfilePage() {
   const [name, setName] = useState("");
   const [whatsApp, setWhatsApp] = useState("");
   const [savingData, setSavingData] = useState(false);
+  // Erros de gravacao ficam fixos na tela (o toast some sozinho).
+  const [dataError, setDataError] = useState<string | null>(null);
+  const [pwdError, setPwdError] = useState<string | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -114,6 +118,7 @@ export default function ProfilePage() {
       return;
     }
     setSavingData(true);
+    setDataError(null);
     try {
       const response = await fetch("/api/me/profile", {
         method: "PUT",
@@ -121,7 +126,9 @@ export default function ProfilePage() {
         body: JSON.stringify({ name: name.trim(), whatsApp: whatsApp.trim() }),
       });
       if (!response.ok) {
-        toast.error(await messageFor(response));
+        const message = await messageFor(response);
+        setDataError(message);
+        toast.error(message);
         return;
       }
       setProfile((await response.json()) as MyProfile);
@@ -142,6 +149,7 @@ export default function ProfilePage() {
       return;
     }
     setSavingPwd(true);
+    setPwdError(null);
     try {
       const response = await fetch("/api/me/profile/password", {
         method: "PUT",
@@ -149,7 +157,9 @@ export default function ProfilePage() {
         body: JSON.stringify({ currentPassword, newPassword }),
       });
       if (!response.ok) {
-        toast.error(await messageFor(response));
+        const message = await messageFor(response);
+        setPwdError(message);
+        toast.error(message);
         return;
       }
       toast.success("Senha alterada com sucesso.");
@@ -168,6 +178,7 @@ export default function ProfilePage() {
       return;
     }
     setAvatarBusy(true);
+    setDataError(null);
     try {
       const base64 = await fileToBase64(file);
       const response = await fetch("/api/me/profile/avatar", {
@@ -180,7 +191,9 @@ export default function ProfilePage() {
         }),
       });
       if (!response.ok) {
-        toast.error(await messageFor(response));
+        const message = await messageFor(response);
+        setDataError(message);
+        toast.error(message);
         return;
       }
       setProfile((await response.json()) as MyProfile);
@@ -192,10 +205,13 @@ export default function ProfilePage() {
 
   async function removeAvatar() {
     setAvatarBusy(true);
+    setDataError(null);
     try {
       const response = await fetch("/api/me/profile/avatar", { method: "DELETE" });
       if (!response.ok) {
-        toast.error(await messageFor(response));
+        const message = await messageFor(response);
+        setDataError(message);
+        toast.error(message);
         return;
       }
       setProfile((await response.json()) as MyProfile);
@@ -317,6 +333,7 @@ export default function ProfilePage() {
                     inputProps={{ value: profile?.email ?? "", readOnly: true, disabled: true }}
                   />
 
+                  {dataError ? <StatusBadge severity="danger" value={dataError} /> : null}
                   <SgStack direction="row" justify="end">
                     <SgButton
                       appearance="outline"
@@ -399,6 +416,7 @@ export default function ProfilePage() {
                   inputProps={{ autoComplete: "new-password" }}
                 />
 
+                {pwdError ? <StatusBadge severity="danger" value={pwdError} /> : null}
                 <SgStack direction="row" justify="end">
                   <SgButton
                     type="submit"

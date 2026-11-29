@@ -12,7 +12,6 @@ import {
   KeyRound,
   Lock,
   LogOut,
-  Palette,
   ScrollText,
   ShieldCheck,
   UserCog,
@@ -20,12 +19,14 @@ import {
   Users,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { ReactNode, useState, type CSSProperties } from "react";
+import { ReactNode, useEffect, useState, type CSSProperties } from "react";
 
 import { SeedGridLogo } from "./SeedGridLogo";
+import { TopBar } from "./TopBar";
 import { useAdminAccess } from "./AdminAccessProvider";
 import { navItems, type NavItem } from "../data";
 import { ADMIN_ROLE } from "@/lib/admin-permissions";
+import { PRODUCT_NAME } from "@/lib/brand";
 
 type ShellProps = {
   title: string;
@@ -161,6 +162,9 @@ export function Shell({ title, eyebrow, description, children }: Readonly<ShellP
   const normalizedPathname = normalizeMenuPath(pathname);
   const router = useRouter();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // Celular (<= 800 px): o menu vira gaveta sobre o conteudo, aberta pelo botao da barra superior (FE-43).
+  const [isNarrow, setIsNarrow] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const { hasPermission, hasRole, me, sessionExpired } = useAdminAccess();
   const visibleNavItems = filterNavItems(navItems, hasPermission, hasRole);
   const activeTrail = resolveActiveTrail(visibleNavItems, normalizedPathname);
@@ -173,6 +177,19 @@ export function Shell({ title, eyebrow, description, children }: Readonly<ShellP
   const expandedIds = (activeTrail ?? [])
     .filter((item) => item.children?.length)
     .map((item) => item.href);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 800px)");
+    const sync = () => setIsNarrow(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
+  // Trocou de tela: a gaveta fecha.
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
 
   function logout() {
     void fetch("/api/auth/logout", { method: "POST" }).then(() => {
@@ -190,8 +207,13 @@ export function Shell({ title, eyebrow, description, children }: Readonly<ShellP
 
   return (
     <SgScreen className="shell-screen" fullscreen={false} padding={0}>
+      {/* Barra superior fixa: titulo, tema e modo escuro. Sem sino: o modulo de notificacoes nao vem neste modelo. */}
+      <TopBar title={title} onOpenMenu={() => setDrawerOpen(true)} />
+      {isNarrow && drawerOpen ? (
+        <button type="button" className="shell-backdrop" aria-label="Fechar o menu" onClick={() => setDrawerOpen(false)} />
+      ) : null}
       <div
-        className="shell-grid"
+        className={`shell-grid${drawerOpen ? " drawer-open" : ""}`}
         style={{
           "--shell-sidebar-width": `${
             (sidebarCollapsed ? SIDEBAR_MENU_COLLAPSED_WIDTH : SIDEBAR_MENU_EXPANDED_WIDTH) +
@@ -203,12 +225,12 @@ export function Shell({ title, eyebrow, description, children }: Readonly<ShellP
           <SgMenu
             border={false}
             brand={{
-              title: "SeedGrid App",
+              title: PRODUCT_NAME,
               image: <SeedGridLogo />,
               onClick: () => router.push("/"),
             }}
             className="shell-menu"
-            collapsed={sidebarCollapsed}
+            collapsed={isNarrow ? false : sidebarCollapsed}
             collapsedWidth={SIDEBAR_MENU_COLLAPSED_WIDTH}
             defaultExpandedIds={expandedIds.length ? expandedIds : undefined}
             expandedWidth={SIDEBAR_MENU_EXPANDED_WIDTH}
@@ -216,13 +238,18 @@ export function Shell({ title, eyebrow, description, children }: Readonly<ShellP
             menuStyle="sidebar"
             menuVariantStyle="panel"
             onCollapsedChange={setSidebarCollapsed}
-            onNavigate={(node) => node.url && router.push(node.url)}
+            onNavigate={(node) => {
+              if (node.url) {
+                setDrawerOpen(false);
+                router.push(node.url);
+              }
+            }}
             search={{ enabled: true, placeholder: "Buscar area" }}
-            showCollapseButton
+            showCollapseButton={!isNarrow}
             selection={{ activeUrl: normalizedPathname }}
             user={{
               name: me?.name ?? "Minha conta",
-              subtitle: "SeedGrid App",
+              subtitle: PRODUCT_NAME,
               // So' pede a foto de quem TEM foto: o GET do avatar responde 404 para quem esta
               // sem avatarStorageKey, e o <img> quebrado sujava o console em toda tela — para,
               // no fim, cair no mesmo fallback de iniciais.
@@ -232,20 +259,13 @@ export function Shell({ title, eyebrow, description, children }: Readonly<ShellP
                   : undefined,
               onClick: () => router.push("/perfil"),
             }}
-            // Menu do usuario (obrigatorio em todo produto SeedGrid): Meu perfil · Temas · Sair.
+            // Menu do usuario (obrigatorio em todo produto SeedGrid): Meu perfil · Sair (tema e modo escuro ficam na barra superior).
             userMenu={[
               {
                 id: "profile",
                 label: "Meu perfil",
                 icon: <UserCog size={16} />,
                 url: "/perfil",
-              },
-              {
-                id: "themes",
-                label: "Temas",
-                hint: "Escolha e personalize o tema visual",
-                icon: <Palette size={16} />,
-                url: "/temas",
               },
               {
                 id: "logout",
@@ -258,7 +278,7 @@ export function Shell({ title, eyebrow, description, children }: Readonly<ShellP
 
           {!sidebarCollapsed && (
             <div className="sidebar-note">
-              SeedGrid App
+              {PRODUCT_NAME}
             </div>
           )}
         </SgPanel>

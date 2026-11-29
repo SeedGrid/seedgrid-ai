@@ -174,7 +174,7 @@ próprias permissões e as associa às roles; o host não corrige audience nem c
 Migrations e históricos das extensions permanecem nas próprias locations; não copie tabelas ou
 seeds de extensions para `app`.
 AI Pricing e Exchange rodam no master; Business days roda no master e em cada tenant. Todos vêm ligados
-(`seedgrid.subdomain-tenancy.modules.<módulo>.enabled`, default `true`); cada extension mantém sua tabela de
+(`seedgrid.subdomain-tenancy.modules.<módulo>.enabled`, default `true`, só quando a extension está no pom (opcionais desde o P147: ai-pricing, exchange e business-days)); cada extension mantém sua tabela de
 histórico. Tenants já migrados só recebem o schema novo quando a versão do jar do host
 (`quarkus.application.version`) sobe.
 

@@ -2,7 +2,7 @@
 
 import { SgStack } from "@seedgrid/fe-components";
 
-import { SeedGridLogoFull } from "./components/SeedGridLogoFull";
+import { ProductBrand } from "./components/ProductBrand";
 import { Shell } from "./components/Shell";
 
 /**
@@ -24,9 +24,9 @@ export default function HomePage() {
       description="Sua conta e sua assinatura em um lugar so."
     >
       <SgStack align="center" gap={20} style={{ padding: "48px 0", textAlign: "center" }}>
-        <SeedGridLogoFull />
+        <ProductBrand />
         <p style={{ maxWidth: 520, fontSize: 15, opacity: 0.75 }}>
-          Use o menu lateral para gerenciar suas chaves de API, seus dias uteis e
+          Use o menu lateral para gerenciar suas chaves de API e
           conferir a auditoria do que foi feito na sua conta.
         </p>
         <p style={{ maxWidth: 520, fontSize: 14, opacity: 0.6 }}>

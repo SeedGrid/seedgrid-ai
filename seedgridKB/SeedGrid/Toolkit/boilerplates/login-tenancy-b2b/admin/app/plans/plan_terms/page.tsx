@@ -417,6 +417,7 @@ function PlanTermsPageContent() {
       );
       if (!response.ok) {
         const text = await readHttpError(response, "Falha ao excluir condicao comercial.");
+        setStatusMessage(text || "Falha ao excluir condicao comercial.");
         toast.error(text || "Falha ao excluir condicao comercial.");
         return;
       }
@@ -441,6 +442,7 @@ function PlanTermsPageContent() {
       );
       if (!response.ok) {
         const text = await readHttpError(response, "Falha ao publicar no Stripe.");
+        setStatusMessage(text || "Falha ao publicar no Stripe.");
         toast.error(text || "Falha ao publicar no Stripe.");
         return;
       }
@@ -474,6 +476,7 @@ function PlanTermsPageContent() {
       );
       if (!response.ok) {
         const text = await readHttpError(response, "Falha ao aposentar a condicao.");
+        setStatusMessage(text || "Falha ao aposentar a condicao.");
         toast.error(text || "Falha ao aposentar a condicao.");
         return;
       }

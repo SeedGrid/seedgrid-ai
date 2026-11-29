@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { fetchWithAdminSession } from "@/lib/seedgrid-app-api-server";
+import { errorPassthrough } from "@/lib/bff-error-body";
 
 // Autoatendimento do proprio usuario admin: ver/editar os proprios dados (/me/profile).
 // Passthrough do status/corpo para preservar o problem+json de erro do report-api.
@@ -22,12 +23,7 @@ export async function PUT(request: NextRequest) {
 async function passthrough(response: Response) {
   const payload = await response.text();
   if (!response.ok) {
-    return new NextResponse(payload, {
-      status: response.status,
-      headers: {
-        "Content-Type": response.headers.get("Content-Type") ?? "application/json",
-      },
-    });
+    return errorPassthrough(response.status, response.headers.get("Content-Type"), payload);
   }
   return new NextResponse(payload, {
     status: response.status,

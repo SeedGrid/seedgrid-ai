@@ -1,5 +1,6 @@
 "use client";
 
+import { translateTwoFactorMessage } from "@/lib/two-factor-message";
 import {
   SgButton,
   SgCard,
@@ -93,7 +94,7 @@ export function TwoFactorManager() {
       const record = data as Record<string, unknown>;
       const candidate = record.detail ?? record.error ?? record.message;
       if (typeof candidate === "string" && candidate.trim()) {
-        return candidate;
+        return translateTwoFactorMessage(candidate);
       }
     }
     return "Operacao de 2FA falhou.";

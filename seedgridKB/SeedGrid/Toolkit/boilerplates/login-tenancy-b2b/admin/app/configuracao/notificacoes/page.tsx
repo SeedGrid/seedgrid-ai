@@ -243,6 +243,8 @@ function toPayload(rule: Rule): Rule {
 export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [busyCode, setBusyCode] = useState<string | null>(null);
+  // Erro de gravacao por evento fica fixo ao lado do botao (o toast some sozinho).
+  const [saveErrors, setSaveErrors] = useState<Record<string, string>>({});
   const [channels, setChannels] = useState<string[]>([]);
   const [events, setEvents] = useState<EventEntry[]>([]);
   const [routingAttributes, setRoutingAttributes] = useState<RoutingAttribute[]>([]);
@@ -283,13 +285,16 @@ export default function NotificationsPage() {
     }
     const code = entry.definition.code;
     setBusyCode(code);
+    setSaveErrors((current) => ({ ...current, [code]: "" }));
     try {
       await adminProxyClient.put(`/api/admin/notifications/events/${encodeURIComponent(code)}`, {
         body: toPayload(entry.configuration),
       });
       toast.success("Configuração de notificação salva.");
     } catch (error) {
-      toast.error(extractApiErrorMessage(error) ?? "Falha ao salvar a configuração.");
+      const message = extractApiErrorMessage(error) ?? "Falha ao salvar a configuração.";
+      setSaveErrors((current) => ({ ...current, [code]: message }));
+      toast.error(message);
     } finally {
       setBusyCode(null);
     }
@@ -356,6 +361,7 @@ export default function NotificationsPage() {
                     onChange={(conditionalRecipients) => update(definition.code, { conditionalRecipients })}
                   />
                 ) : null}
+                {saveErrors[definition.code] ? <StatusBadge severity="danger" value={saveErrors[definition.code]} /> : null}
                 <SgButton label={busyCode === definition.code ? "Salvando..." : "Salvar evento"} leftIcon={<Save size={16} />} enabled={!(busyCode !== null)} onClick={() => save({ definition, configuration })} severity="primary" />
               </SgStack>
             </section>

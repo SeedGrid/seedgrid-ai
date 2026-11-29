@@ -230,7 +230,7 @@ semeia apenas permissões próprias do host e seus vínculos. Cada extension def
 próprias permissões e as associa às roles; o host não corrige audience nem cria esses vínculos.
 Migrations e históricos das extensions permanecem nas próprias locations; não copie tabelas ou
 seeds de extensions para `app`.
-AI Pricing, Exchange e Business days são migrados pela tenancy, ligados por padrão
+AI Pricing, Exchange e Business days são migrados pela tenancy, ligados por padrão, só quando a extension está no pom (opcionais desde o P147: ai-pricing, exchange e business-days)
 (`seedgrid.login-tenancy.modules.<módulo>.enabled`, default `true`; desligado = não migra e as rotas
 respondem 404); cada uma mantém sua tabela de histórico. Não há flag de migration.
 

@@ -26,7 +26,7 @@ import {
 import { resolvePostLoginPath } from "@/lib/company-selection";
 import { getSignupConfig, type SignupConfig } from "@/lib/ported/portedApi";
 import { savePendingTwoFactor } from "@/lib/two-factor-pending";
-import { SeedGridLogoFull } from "../components/SeedGridLogoFull";
+import { ProductBrand } from "../components/ProductBrand";
 import { SocialLoginButtons } from "../auth/SocialLoginButtons";
 
 export default function LoginPage() {
@@ -151,7 +151,7 @@ function LoginPageContent() {
       <div className="login-shell">
         <div className="login-brand-and-card">
           <div className="login-brand">
-            <SeedGridLogoFull height={56} />
+            <ProductBrand height={56} />
           </div>
           <SgCard
             cardStyle="elevated"

@@ -25,7 +25,7 @@ import {
 } from "@/lib/api-error";
 import { resolvePostLoginPath } from "@/lib/company-selection";
 import { savePendingTwoFactor } from "@/lib/two-factor-pending";
-import { SeedGridLogoFull } from "../components/SeedGridLogoFull";
+import { ProductBrand } from "../components/ProductBrand";
 
 export default function LoginPage() {
   return (
@@ -135,7 +135,7 @@ function LoginPageContent() {
       <div className="login-shell">
         <div className="login-brand-and-card">
           <div className="login-brand">
-            <SeedGridLogoFull height={56} />
+            <ProductBrand height={56} />
           </div>
           <SgCard
             cardStyle="elevated"

@@ -70,6 +70,8 @@ function CompanyEditPageContent() {
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  // Erro de gravacao fica fixo na tela (o toast some sozinho).
+  const [saveError, setSaveError] = useState<string | null>(null);
   // Texto digitado no campo Cidade sem escolher da lista: o Salvar recusa (so a cidade escolhida e gravada).
   const [cityText, setCityText] = useState("");
   // "Empresa ja cadastrada." junto ao CNPJ (consulta no onExit; so avisa, nao bloqueia o Salvar).
@@ -168,6 +170,7 @@ function CompanyEditPageContent() {
     }
 
     setSubmitting(true);
+    setSaveError(null);
     try {
       if (isEditing) {
         await adminProxyClient.put(`/api/security/companies/${companyPublicId}`, { body: form });
@@ -178,7 +181,9 @@ function CompanyEditPageContent() {
       router.refresh();
     } catch (error) {
       // COMPANY_QUOTA_EXCEEDED (402) ao criar, COMPANY_DOCUMENT_INVALID (400) etc.
-      toast.error(companyErrorFromThrown(error, extractApiErrorMessage, "Falha ao salvar empresa."));
+      const message = companyErrorFromThrown(error, extractApiErrorMessage, "Falha ao salvar empresa.");
+      setSaveError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
@@ -376,6 +381,8 @@ function CompanyEditPageContent() {
                   onChange={(value) => setField("repEmail", value)}
                 />
               </SgGrid>
+
+              {saveError ? <StatusBadge severity="danger" value={saveError} /> : null}
 
               <SgButton
                 appearance="outline"

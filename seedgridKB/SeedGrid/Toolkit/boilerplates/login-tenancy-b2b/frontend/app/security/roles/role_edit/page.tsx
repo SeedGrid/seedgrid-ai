@@ -94,6 +94,8 @@ function RoleEditPageContent() {
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  // Erro de gravacao fica fixo na tela (o toast some sozinho).
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [editor, setEditor] = useState<RoleEditorState>(EMPTY_EDITOR);
   const [permissionOptions, setPermissionOptions] = useState<PermissionOption[]>([]);
@@ -311,6 +313,7 @@ function RoleEditPageContent() {
     }
 
     setSubmitting(true);
+    setSaveError(null);
     try {
       const path = isEditing
         ? `/api/security/roles/${rolePublicId}`
@@ -334,7 +337,9 @@ function RoleEditPageContent() {
       );
       router.refresh();
     } catch (error) {
-      toast.error(extractApiErrorMessage(error) ?? "Falha ao salvar perfil.");
+      const message = extractApiErrorMessage(error) ?? "Falha ao salvar perfil.";
+      setSaveError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
@@ -480,6 +485,8 @@ function RoleEditPageContent() {
                 maxHeightClassName="max-h-[520px]"
                 size="sm"
               />
+              {saveError ? <StatusBadge severity="danger" value={saveError} /> : null}
+
               <SgButton
                 appearance="outline"
                 label={submitting ? "Salvando..." : "Salvar"}

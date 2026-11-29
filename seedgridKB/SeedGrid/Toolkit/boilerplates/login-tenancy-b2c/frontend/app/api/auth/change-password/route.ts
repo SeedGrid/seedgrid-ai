@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { SecurityPaths } from "@/lib/security-paths";
 
 import { clearAdminAuthCookies, fetchWithAdminSession } from "@/lib/seedgrid-app-api-server";
+import { errorPassthrough } from "@/lib/bff-error-body";
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
@@ -16,12 +17,7 @@ export async function POST(request: NextRequest) {
 
   if (!response.ok) {
     const payload = await response.text();
-    return new NextResponse(payload, {
-      status: response.status,
-      headers: {
-        "Content-Type": response.headers.get("Content-Type") ?? "application/json",
-      },
-    });
+    return errorPassthrough(response.status, response.headers.get("Content-Type"), payload);
   }
 
   await clearAdminAuthCookies();

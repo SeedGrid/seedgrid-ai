@@ -33,6 +33,8 @@ export default function ApiKeyEditPage() {
   const [roleName, setRoleName] = useState("");
   const [expiresDays, setExpiresDays] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // Erro de gravacao fica fixo na tela (o toast some sozinho).
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [created, setCreated] = useState<ApiKeyCreateResponse | null>(null);
   const [copied, setCopied] = useState(false);
   const [rolesLoaded, setRolesLoaded] = useState(false);
@@ -83,6 +85,7 @@ export default function ApiKeyEditPage() {
       return;
     }
     setSubmitting(true);
+    setSaveError(null);
     try {
       const parsedDays = Number.parseInt(expiresDays, 10);
       const response = await adminProxyClient.post<ApiKeyCreateResponse>("/api/security/apikeys", {
@@ -94,7 +97,9 @@ export default function ApiKeyEditPage() {
       });
       setCreated(response);
     } catch (err) {
-      toast.error(extractApiErrorMessage(err) ?? "Falha ao criar API key.");
+      const message = extractApiErrorMessage(err) ?? "Falha ao criar API key.";
+      setSaveError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
@@ -234,6 +239,8 @@ export default function ApiKeyEditPage() {
                 value='Nenhum perfil de integracao disponivel. Crie um em Perfis marcando "Uso para integracao".'
               />
             ) : null}
+            {saveError ? <StatusBadge severity="danger" value={saveError} /> : null}
+
             <SgStack direction="row" gap={12} wrap>
               <SgButton
                 appearance="outline"

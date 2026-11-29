@@ -1,5 +1,7 @@
 "use client";
 
+import { PRODUCT_NAME } from "@/lib/brand";
+
 // Marca do SeedGrid Report (grade modular + documento/grafico). As partes escuras
 // usam `currentColor` (herda a cor de texto do tema via --sg-text), entao adaptam ao
 // modo claro/escuro. O laranja da marca e o branco das barras sao fixos. Renderizado
@@ -15,7 +17,7 @@ export function SeedGridLogo({
     <svg
       viewBox="0 0 512 512"
       role="img"
-      aria-label="SeedGrid Report"
+      aria-label={PRODUCT_NAME}
       className={className}
       style={{ color: "rgb(var(--sg-text))", height, width: "auto" }}
     >

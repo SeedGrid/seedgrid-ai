@@ -87,40 +87,6 @@ export const CLIENT_PERMISSION_MENU_TREE: PermissionMenuGroup[] = [
     ],
   },
   {
-    id: "dias-uteis",
-    label: "Dias uteis",
-    screens: [
-      {
-        id: "dias-uteis/feriados",
-        label: "Feriados",
-        actions: [
-          { permission: "BUSINESS_DAY_READ", label: `${OPEN_SCREEN}, ver a semana de trabalho e o calendario` },
-          { permission: "BUSINESS_DAY_CREATE", label: "Criar feriado" },
-          { permission: "BUSINESS_DAY_UPDATE", label: "Editar feriado e a semana de trabalho" },
-          { permission: "BUSINESS_DAY_DELETE", label: "Excluir feriado" },
-        ],
-      },
-      {
-        id: "dias-uteis/lista-referencia",
-        label: "Lista de referencia",
-        actions: [
-          { permission: "BUSINESS_DAY_READ", label: OPEN_SCREEN },
-          { permission: "BUSINESS_DAY_UPDATE", label: "Marcar ou desmarcar feriado movel e voltar a herdar" },
-        ],
-      },
-      {
-        id: "dias-uteis/vai-trabalhar",
-        label: "Vai trabalhar",
-        actions: [
-          { permission: "BUSINESS_DAY_READ", label: OPEN_SCREEN },
-          { permission: "BUSINESS_DAY_CREATE", label: "Criar data de trabalho" },
-          { permission: "BUSINESS_DAY_UPDATE", label: "Editar data de trabalho" },
-          { permission: "BUSINESS_DAY_DELETE", label: "Excluir data de trabalho" },
-        ],
-      },
-    ],
-  },
-  {
     id: "exemplo-consumo",
     label: "Exemplo de consumo",
     screens: [

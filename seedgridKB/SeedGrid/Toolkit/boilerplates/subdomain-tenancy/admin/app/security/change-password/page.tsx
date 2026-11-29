@@ -13,12 +13,15 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Shell } from "../../components/Shell";
+import { StatusBadge } from "../../components/StatusBadge";
 
 export default function SecurityChangePasswordPage() {
   const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  // Erro de gravacao fica fixo na tela (o toast some sozinho).
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   async function changePassword() {
 
@@ -32,6 +35,7 @@ export default function SecurityChangePasswordPage() {
       return;
     }
 
+    setSaveError(null);
     const response = await fetch("/api/auth/change-password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -41,7 +45,9 @@ export default function SecurityChangePasswordPage() {
     const payload = (await readJson(response)) as ProblemPayload | null;
 
     if (!response.ok) {
-      toast.error(readApiErrorMessage(payload) ?? messageForHttpStatus(response.status));
+      const message = readApiErrorMessage(payload) ?? messageForHttpStatus(response.status);
+      setSaveError(message);
+      toast.error(message);
       return;
     }
 
@@ -107,6 +113,8 @@ export default function SecurityChangePasswordPage() {
               prohibitsSequentialDescCharacters={false}
               minSize={1}
             />
+
+            {saveError ? <StatusBadge severity="danger" value={saveError} /> : null}
 
             <SgButton
               appearance="outline"

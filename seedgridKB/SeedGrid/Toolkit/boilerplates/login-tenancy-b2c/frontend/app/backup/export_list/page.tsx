@@ -12,7 +12,7 @@ import {
   useSgRealtimeStatus,
   type SgDatatableColumn,
 } from "@seedgrid/fe-components";
-import { Download, Plus, Trash2 } from "lucide-react";
+import { Download, Plus, RotateCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -24,6 +24,8 @@ import { useAdminAccess } from "../../components/AdminAccessProvider";
 import { ADMIN_PERMISSIONS } from "@/lib/admin-permissions";
 import { adminProxyClient, extractApiErrorMessage } from "@/lib/core";
 import { formatDateTime } from "@/lib/format";
+import { buildRetryRequest } from "@/lib/export-retry";
+import { exportStatusMeta } from "@/lib/export-status";
 import type { ExportJob, ExportStatus } from "@/lib/seedgrid-app-api";
 
 const ACTIVE_STATUSES: ExportStatus[] = ["REQUESTED", "QUEUED", "RUNNING"];
@@ -40,20 +42,6 @@ const SCOPE_LABEL: Record<string, string> = {
   DOMAIN: "Dados de negócio",
   RAW: "Tabelas brutas",
   CUSTOM: "Personalizado",
-};
-
-const STATUS_META: Record<
-  ExportStatus,
-  { label: string; severity: "success" | "warning" | "danger" | "secondary" | "info" }
-> = {
-  REQUESTED: { label: "Solicitado", severity: "info" },
-  QUEUED: { label: "Na fila", severity: "info" },
-  RUNNING: { label: "Processando", severity: "info" },
-  DONE: { label: "Pronto", severity: "success" },
-  DONE_NOTIFIED: { label: "Pronto", severity: "success" },
-  FAILED: { label: "Falhou", severity: "danger" },
-  EXPIRED: { label: "Expirado", severity: "secondary" },
-  CANCELLED: { label: "Cancelado", severity: "secondary" },
 };
 
 function isActive(status: ExportStatus): boolean {
@@ -98,6 +86,9 @@ function ExportListPageContent() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<ExportJob | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  // Erro do "Tentar novamente": fica na tela ate a proxima tentativa (nao some como o toast).
+  const [retryError, setRetryError] = useState<string | null>(null);
 
   useSavedToast({
     created: "Export solicitado. O arquivo fica disponível quando o processamento terminar.",
@@ -160,6 +151,24 @@ function ExportListPageContent() {
     }
   }
 
+  async function retryExport(job: ExportJob) {
+    const request = buildRetryRequest(job);
+    if (!request) {
+      return;
+    }
+    setRetryingId(job.jobId);
+    setRetryError(null);
+    try {
+      await adminProxyClient.post<ExportJob>("/api/backup/exports", { body: request });
+      toast.success("Novo export solicitado com o mesmo formato e escopo.");
+      await load();
+    } catch (error) {
+      setRetryError(`Não foi possível tentar novamente: ${extractApiErrorMessage(error) ?? "falha ao solicitar o export."}`);
+    } finally {
+      setRetryingId(null);
+    }
+  }
+
   const columns: SgDatatableColumn<ExportJob>[] = useMemo(() => [
     {
       columnId: "export-created",
@@ -184,7 +193,7 @@ function ExportListPageContent() {
       field: "status",
       header: "Status",
       body: (row) => {
-        const meta = STATUS_META[row.status];
+        const meta = exportStatusMeta(row.status);
         const suffix = row.status === "RUNNING" && row.progress != null ? ` ${row.progress}%` : "";
         return <StatusBadge severity={meta.severity} value={`${meta.label}${suffix}`} />;
       },
@@ -219,6 +228,18 @@ function ExportListPageContent() {
               severity="secondary"
             />
           ) : null}
+          {canCreate && row.status === "FAILED" ? (
+            <SgButton
+              appearance="ghost"
+              aria-label="Tentar novamente"
+              title="Tentar novamente"
+              iconOnly
+              leftIcon={<RotateCw size={16} />}
+              enabled={retryingId === null}
+              onClick={() => retryExport(row)}
+              severity="secondary"
+            />
+          ) : null}
           {canDelete ? (
             <SgButton
               appearance="ghost"
@@ -233,7 +254,7 @@ function ExportListPageContent() {
         </div>
       ),
     },
-  ], [canDelete, canDownload]);
+  ], [canCreate, canDelete, canDownload, retryingId]);
 
   if (!accessLoading && !canView) {
     return (
@@ -269,6 +290,10 @@ function ExportListPageContent() {
           </SgStack>
 
           {statusMessage ? <StatusBadge severity="info" value={statusMessage} /> : null}
+          {retryError ? <StatusBadge severity="danger" value={retryError} /> : null}
+          {canCreate && jobs.some((job) => job.status === "FAILED") ? (
+            <StatusBadge severity="info" value="Tentar novamente refaz o export com o mesmo formato e escopo, sem anexos e para todas as suas empresas." />
+          ) : null}
 
           {loading && jobs.length === 0 ? (
             <DatatableSkeleton columns={columns.length} rows={6} />

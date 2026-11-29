@@ -49,6 +49,8 @@ export default function ExportEditPage() {
   const [scope, setScope] = useState<ExportScope>("DOMAIN");
   const [includeAttachments, setIncludeAttachments] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Erro de gravacao fica fixo na tela (o toast some sozinho).
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [companies, setCompanies] = useState<BackupCompany[]>([]);
   const [companyMode, setCompanyMode] = useState<BackupCompanyMode>("ALL");
   const [selectedCompanies, setSelectedCompanies] = useState<string[]>([]);
@@ -80,13 +82,16 @@ export default function ExportEditPage() {
       return;
     }
     setSubmitting(true);
+    setSaveError(null);
     try {
       await adminProxyClient.post<ExportJob>("/api/admin/exports", {
         body: { format, scope, includeAttachments, ...companyPart },
       });
       router.push("/exports/export_list?saved=created");
     } catch (err) {
-      toast.error(extractApiErrorMessage(err) ?? "Falha ao solicitar o export.");
+      const message = extractApiErrorMessage(err) ?? "Falha ao solicitar o export.";
+      setSaveError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
@@ -154,6 +159,8 @@ export default function ExportEditPage() {
             checked={includeAttachments}
             onChange={setIncludeAttachments}
           />
+          {saveError ? <StatusBadge severity="danger" value={saveError} /> : null}
+
           <SgStack direction="row" gap={12} wrap>
             <SgButton
               appearance="outline"
@@ -166,7 +173,6 @@ export default function ExportEditPage() {
               appearance="solid"
               label={submitting ? "Solicitando..." : "Solicitar export"}
               leftIcon={<DatabaseBackup size={16} />}
-              enabled={!submitting}
               onClick={() => handleCreate()}
               severity="primary"
             />

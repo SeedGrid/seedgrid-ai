@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { fetchWithAdminSession } from "@/lib/seedgrid-app-api-server";
+import { errorPassthrough } from "@/lib/bff-error-body";
 
 // Avatar do proprio usuario (/me/profile/avatar): envia (POST) ou remove (DELETE).
 // Ambos devolvem o perfil atualizado; passthrough do status/corpo.
@@ -24,12 +25,7 @@ export async function DELETE() {
 async function passthrough(response: Response) {
   const payload = await response.text();
   if (!response.ok) {
-    return new NextResponse(payload, {
-      status: response.status,
-      headers: {
-        "Content-Type": response.headers.get("Content-Type") ?? "application/json",
-      },
-    });
+    return errorPassthrough(response.status, response.headers.get("Content-Type"), payload);
   }
   return new NextResponse(payload, {
     status: response.status,

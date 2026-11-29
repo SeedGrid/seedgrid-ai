@@ -112,7 +112,7 @@ Cambio centralizado em `seedgrid-exchange:2026.10.13`, instalado no `.m2`.
 As classes duplicadas foram removidas; o host mantem somente o provider de notificacao.
 Veja [instalacao e validacao](backend/README.md#exchange-pela-extensao).
 
-## Dias uteis
+## Calendario da empresa (dias uteis, opcional)
 
 Feriados da empresa, semana de trabalho e calendario vem da extension
 [`seedgrid-business-days:2026.10.15`](../../seedgrid-platform/java/seedgrid-quarkus-ext-business-days/README.md).
@@ -121,7 +121,7 @@ Diferente do Exchange, o calendario e de **cada banco**: a tenancy migra o schem
 default `true`), entao o master e cada empresa tem o seu calendario. `br.com.seedgrid.businessdays.entities` entra em
 `quarkus.hibernate-orm.packages` (PU default, que no dominio do admin aponta para o master). Em tenants ja migrados,
 mude `seedgrid.subdomain-tenancy.migration.target-version` para o schema novo ser aplicado.
-No front: menu **Dias uteis** (`/dias-uteis`: uma tela so, o calendario da empresa, com a semana, os feriados e as excecoes do ano), proxy em `app/api/business-days/[...path]` e permissoes
+No front: menu **Calendario da empresa** (so vem em produto que marcou a extension opcional business-days (FE-38); sem ela a receita remove a tela, o proxy e as permissoes) (`/dias-uteis`: uma tela so, o calendario da empresa, com a semana, os feriados e as excecoes do ano), proxy em `app/api/business-days/[...path]` e permissoes
 `BUSINESS_DAY_*`.
 
 

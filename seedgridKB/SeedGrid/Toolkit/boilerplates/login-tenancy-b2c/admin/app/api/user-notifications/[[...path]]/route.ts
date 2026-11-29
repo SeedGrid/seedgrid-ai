@@ -1,5 +1,6 @@
 import { problemResponse } from "@/lib/core/problem-response";
 import { fetchWithAdminSession } from "@/lib/seedgrid-app-api-server";
+import { errorPassthrough } from "@/lib/bff-error-body";
 
 // BFF do sino de notificacoes (`SgNotificationBell`, default `apiUrl=/api/user-notifications`): repassa
 // `/api/user-notifications[/<caminho>]` para `/user-notifications[/<caminho>]` da extension
@@ -42,7 +43,11 @@ async function forward(request: Request, context: RouteContext, method: "GET" | 
       return new Response(null, { status: response.status, headers: out });
     }
     out.set("Content-Type", response.headers.get("Content-Type") ?? "application/json");
-    return new Response(await response.text(), { status: response.status, headers: out });
+    const payload = await response.text();
+    if (!response.ok) {
+      return errorPassthrough(response.status, response.headers.get("Content-Type"), payload);
+    }
+    return new Response(payload, { status: response.status, headers: out });
   } catch (error) {
     return problemResponse(error);
   }
