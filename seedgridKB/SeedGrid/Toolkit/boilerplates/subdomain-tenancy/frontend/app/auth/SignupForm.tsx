@@ -48,6 +48,7 @@ import {
 } from "@/lib/ported/portedApi";
 import type { CnpjSignupStatus } from "@/lib/ported/billingTypes";
 import { readError } from "@/lib/ported/clientError";
+import { cnpjKey } from "@/lib/cnpj-key";
 import { cityIdForSignup, lookupCityByIbge, type PublicCity } from "@/lib/public-cities";
 import { lowerSubdomainWhileTyping, normalizeSubdomain, subdomainError } from "@/lib/subdomain-input";
 import { AuthCard, AuthMessage } from "./AuthCard";
@@ -186,7 +187,7 @@ function toIsoDate(value: string): string {
 function buildPayload(form: SignupFormValues, cityId?: number): SignupPayload {
   return {
     subdomain: normalizeSubdomain(form.subdomain),
-    cnpj: form.cnpj.replace(/\D/g, ""),
+    cnpj: cnpjKey(form.cnpj),
     corporateName: form.corporateName.trim(),
     tradeName: form.tradeName.trim(),
     rootEmail: form.rootEmail.trim(),
@@ -460,7 +461,7 @@ export function SignupForm({
    * bloquear — o campo em si nao e' marcado como invalido nesse caminho.
    */
   const handleCnpjLookupError = useCallback(() => {
-    const digits = (findInput(FIELD_ID.cnpj)?.value ?? getValues("cnpj")).replace(/\D/g, "");
+    const digits = cnpjKey(findInput(FIELD_ID.cnpj)?.value ?? getValues("cnpj"));
     if (digits.length !== 14) return;
     noticeFor(cnpjNoticeRef, digits).receitaUnavailable = true;
     renderCnpjNotice();
@@ -477,11 +478,11 @@ export function SignupForm({
       // Sem esta guarda o resultado da consulta era reaplicado e sobrescrevia a razao
       // social / nome fantasia que o usuario tinha acabado de editar, fazendo os nomes
       // ANTIGOS (os da Receita) reaparecerem na revisao e no payload.
-      const digits = (
+      const digits = cnpjKey(
         readLookup(data, "estabelecimento", "cnpj") ??
         findInput(FIELD_ID.cnpj)?.value ??
         getValues("cnpj")
-      ).replace(/\D/g, "");
+      );
       if (digits && appliedCnpjRef.current === digits) return;
       appliedCnpjRef.current = digits || null;
 

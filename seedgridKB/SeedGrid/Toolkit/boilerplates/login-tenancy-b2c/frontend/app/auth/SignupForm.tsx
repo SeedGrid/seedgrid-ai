@@ -52,6 +52,7 @@ import {
 } from "@/lib/ported/portedApi";
 import type { CnpjSignupStatus } from "@/lib/ported/billingTypes";
 import { readError } from "@/lib/ported/clientError";
+import { cnpjKey } from "@/lib/cnpj-key";
 import { cityIdForSignup, lookupCityByIbge, type PublicCity } from "@/lib/public-cities";
 import { AuthCard, AuthMessage } from "./AuthCard";
 
@@ -191,7 +192,7 @@ function buildPayload(
 ): SignupPayload {
   return {
     ...(terms ? { acceptedTerms: terms.accepted, termsVersion: terms.version } : {}),
-    cpfCnpj: form.cnpj.replace(/\D/g, ""),
+    cpfCnpj: cnpjKey(form.cnpj),
     corporateName: form.corporateName.trim(),
     tradeName: form.tradeName.trim(),
     rootEmail: form.rootEmail.trim(),
@@ -457,7 +458,7 @@ export function SignupForm({
    * na tela com a acao ao lado enquanto a pessoa decide o que fazer.
    */
   const handleCnpjExit = useCallback(async () => {
-    const digits = (findInput(FIELD_ID.cnpj)?.value ?? getValues("cnpj")).replace(/\D/g, "");
+    const digits = cnpjKey(findInput(FIELD_ID.cnpj)?.value ?? getValues("cnpj"));
     if (digits.length !== 14) return;
     if (checkedCnpjRef.current === digits) return;
     checkedCnpjRef.current = digits;
@@ -487,7 +488,7 @@ export function SignupForm({
    * bloquear — o campo em si nao e' marcado como invalido nesse caminho.
    */
   const handleCnpjLookupError = useCallback(() => {
-    const digits = (findInput(FIELD_ID.cnpj)?.value ?? getValues("cnpj")).replace(/\D/g, "");
+    const digits = cnpjKey(findInput(FIELD_ID.cnpj)?.value ?? getValues("cnpj"));
     if (digits.length !== 14) return;
     noticeFor(cnpjNoticeRef, digits).receitaUnavailable = true;
     renderCnpjNotice();
@@ -504,11 +505,11 @@ export function SignupForm({
       // Sem esta guarda o resultado da consulta era reaplicado e sobrescrevia a razao
       // social / nome fantasia que o usuario tinha acabado de editar, fazendo os nomes
       // ANTIGOS (os da Receita) reaparecerem na revisao e no payload.
-      const digits = (
+      const digits = cnpjKey(
         readLookup(data, "estabelecimento", "cnpj") ??
         findInput(FIELD_ID.cnpj)?.value ??
         getValues("cnpj")
-      ).replace(/\D/g, "");
+      );
       if (digits && appliedCnpjRef.current === digits) return;
       appliedCnpjRef.current = digits || null;
 
