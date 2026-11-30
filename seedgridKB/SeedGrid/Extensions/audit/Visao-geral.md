@@ -44,7 +44,7 @@ sequenceDiagram
     participant M as Método @SgAudit
     participant P as PersonalDataSanitizer (privacy)
     participant E as AuditEnricher
-    participant S as AuditLogService (REQUIRES_NEW)
+    participant S as AuditLogService (REQUIRED, mesma transação)
     C->>I: invoca
     I->>I: resolve entityFqcn, usuário (SecurityIdentity ou "anonymous")
     alt UPDATE/DELETE
@@ -142,7 +142,7 @@ public class MeuAuditPersistenceProvider implements AuditPersistenceProvider {
 ## Limitações
 - O standalone JPA só aceita URL `jdbc:postgresql:` (`IllegalArgumentException` caso contrário).
 - Se ambos os módulos (postgresql e mongodb) estiverem no classpath, os dois `microprofile-config.properties` definem `seedgrid.audit.persistence.strategy` com mesmo ordinal — resultado não determinado. **Não confirmado**.
-- Persistência em `REQUIRES_NEW`: o log não é desfeito se a transação principal der rollback **depois** do método, mas só é gravado se o método terminar sem exceção (a gravação é após o `proceed`). Lookup que falha resulta em log sem before/after, **sem erro** (só log `debug`/`warn`); com repository por conta, use `lookupMethod` (Exemplos §9).
+- Persistência em `REQUIRED` (mesma transação do negócio; ver "Mesma thread e mesma transação" abaixo): no Postgres o log participa da transação e é desfeito se o commit falhar depois; só é gravado se o método terminar sem exceção (a gravação é após o `proceed`). Lookup que falha resulta em log sem before/after, **sem erro** (só log `debug`/`warn`); com repository por conta, use `lookupMethod` (Exemplos §9).
 - O repository do lookup é sempre o derivado de `entityFqcn`; não dá para escolher outro. `lookups` com mais de um campo ou sem `findBy<Campo>` exige repository Panache (`find(String, Object...)`).
 - Não há API pronta de auditoria manual além de montar o `AuditLog` e chamar `AuditGateway#persist` ou `AuditEmitter#emit`; a gravação manual não preenche usuário/data nem mascara (Exemplos §9.2).
 
