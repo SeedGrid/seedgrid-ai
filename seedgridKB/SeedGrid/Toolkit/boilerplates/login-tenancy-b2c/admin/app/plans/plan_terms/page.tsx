@@ -766,7 +766,7 @@ function PlanTermsPageContent() {
                   fontWeight: 600,
                   letterSpacing: "0.08em",
                   textTransform: "uppercase",
-                  color: "var(--sg-color-text-muted, #6b7280)",
+                  color: "rgb(var(--sg-muted))",
                 }}
               >
                 Plano

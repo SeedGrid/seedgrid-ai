@@ -530,7 +530,7 @@ export default function SelfEnterPage() {
                   value="O formulario publico fica no app do cliente: prefixe este caminho com o endereco dele (defina SEEDGRID_CLIENT_APP_BASE_URL no admin para o link sair completo)."
                 />
               )}
-              <p style={{ fontSize: 14, color: "var(--sg-muted, #6b7280)", margin: 0 }}>
+              <p style={{ fontSize: 14, color: "rgb(var(--sg-muted))", margin: 0 }}>
                 Quem se cadastrar por este link confirma o e-mail e fica aguardando aprovacao nesta
                 tela, em &quot;Aprovacoes pendentes&quot;.
               </p>

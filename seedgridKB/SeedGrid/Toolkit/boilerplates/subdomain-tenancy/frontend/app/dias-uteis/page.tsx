@@ -77,7 +77,7 @@ const YEARS: SgComboboxSource = selectableYears(CURRENT_YEAR).map((year) => ({
 const STATE_SOURCE = DAY_STATES.map((state) => ({ label: state.label, value: state.value }));
 
 // Fundos translucidos: leem bem nos temas claro e escuro sem depender de tokens do tema.
-const BORDER = "1px solid var(--sg-border, rgba(148, 163, 184, 0.35))";
+const BORDER = "1px solid rgba(var(--sg-border), 0.6)";
 const VISUAL_STYLE: Record<DayVisual, CSSProperties> = {
   open: { background: "transparent" },
   half: { background: "rgba(245, 158, 11, 0.20)" },

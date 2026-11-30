@@ -418,7 +418,7 @@ function RoleListPageContent() {
         {roleToView ? (
           <SgStack gap={12}>
             {roleToView.description ? (
-              <p style={{ fontSize: 14, color: "var(--sg-muted, #6b7280)" }}>
+              <p style={{ fontSize: 14, color: "rgb(var(--sg-muted))" }}>
                 {roleToView.description}
               </p>
             ) : null}
@@ -447,7 +447,7 @@ function RoleListPageContent() {
                     <li
                       key={permission.publicId}
                       style={{
-                        border: "1px solid var(--sg-border, #e5e7eb)",
+                        border: "1px solid rgb(var(--sg-border))",
                         borderRadius: 8,
                         padding: "8px 12px",
                         fontSize: 14,

@@ -362,7 +362,7 @@ export function TwoFactorManager() {
                   width: 216,
                   height: 216,
                   borderRadius: 16,
-                  border: "1px solid rgb(var(--sg-border, 226 232 240))",
+                  border: "1px solid rgb(var(--sg-border))",
                   background: "#fff",
                   padding: 8,
                   display: "flex",
@@ -392,7 +392,7 @@ export function TwoFactorManager() {
                   height: 200,
                   objectFit: "contain",
                   borderRadius: 16,
-                  border: "1px solid rgb(var(--sg-border, 226 232 240))",
+                  border: "1px solid rgb(var(--sg-border))",
                   background: "#fff",
                   padding: 8,
                 }}
@@ -475,7 +475,7 @@ export function TwoFactorManager() {
                   key={code}
                   style={{
                     borderRadius: 12,
-                    border: "1px solid rgb(var(--sg-border, 226 232 240))",
+                    border: "1px solid rgb(var(--sg-border))",
                     padding: "8px 12px",
                     fontFamily: "monospace",
                     fontSize: 13,
@@ -508,7 +508,7 @@ function OrSeparator() {
   const line = {
     flex: 1,
     height: 1,
-    background: "rgb(var(--sg-border, 226 232 240))",
+    background: "rgb(var(--sg-border))",
   } as const;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8, opacity: 0.6 }}>

@@ -145,7 +145,7 @@ export default function AiPriceApprovalsPage() {
                   <div
                     key={item.id}
                     style={{
-                      border: "1px solid var(--sg-border, #e5e7eb)",
+                      border: "1px solid rgb(var(--sg-border))",
                       borderRadius: 12,
                       padding: 16,
                     }}
@@ -153,7 +153,7 @@ export default function AiPriceApprovalsPage() {
                     <SgStack gap={8}>
                       <SgStack align="center" direction="row" gap={12} wrap>
                         <StatusBadge severity={meta.severity} value={meta.label} />
-                        <span style={{ fontSize: "0.85rem", color: "#6b7280" }}>
+                        <span style={{ fontSize: "0.85rem", color: "rgb(var(--sg-muted))" }}>
                           {formatDateTime(item.checkedAt)} · {item.sourceUrl}
                         </span>
                       </SgStack>
@@ -164,7 +164,7 @@ export default function AiPriceApprovalsPage() {
                         <div style={{ overflowX: "auto" }}>
                           <table style={{ width: "100%", fontSize: "0.85rem", borderCollapse: "collapse" }}>
                             <thead>
-                              <tr style={{ textAlign: "left", color: "#6b7280" }}>
+                              <tr style={{ textAlign: "left", color: "rgb(var(--sg-muted))" }}>
                                 <th style={{ padding: "4px 8px" }}>Modelo</th>
                                 <th style={{ padding: "4px 8px", textAlign: "right" }}>Entrada /1M</th>
                                 <th style={{ padding: "4px 8px", textAlign: "right" }}>Cache /1M</th>
@@ -213,7 +213,7 @@ export default function AiPriceApprovalsPage() {
                           />
                         </SgStack>
                       ) : (
-                        <span style={{ fontSize: "0.8rem", color: "#6b7280" }}>
+                        <span style={{ fontSize: "0.8rem", color: "rgb(var(--sg-muted))" }}>
                           {meta.label}
                           {item.reviewedBy ? ` por ${item.reviewedBy}` : ""}
                           {item.reviewedAt ? ` em ${formatDateTime(item.reviewedAt)}` : ""}

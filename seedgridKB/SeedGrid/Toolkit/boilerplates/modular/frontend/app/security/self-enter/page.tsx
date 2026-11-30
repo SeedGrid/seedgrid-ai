@@ -445,7 +445,7 @@ export default function SelfEnterPage() {
                   severity="secondary"
                 />
               </SgStack>
-              <p style={{ fontSize: 14, color: "var(--sg-muted, #6b7280)", margin: 0 }}>
+              <p style={{ fontSize: 14, color: "rgb(var(--sg-muted))", margin: 0 }}>
                 Quem se cadastrar por este link confirma o e-mail e fica aguardando aprovacao nesta
                 tela, em &quot;Aprovacoes pendentes&quot;.
               </p>

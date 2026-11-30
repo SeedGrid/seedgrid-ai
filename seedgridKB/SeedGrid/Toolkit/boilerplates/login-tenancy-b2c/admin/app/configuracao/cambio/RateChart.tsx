@@ -135,8 +135,8 @@ export function RateChart({ currencyCode }: { readonly currencyCode: string }) {
               style={{
                 padding: "4px 12px",
                 borderRadius: 999,
-                border: "1px solid var(--sg-border, #d4d4d8)",
-                background: active ? "var(--sg-primary, #16a34a)" : "transparent",
+                border: "1px solid rgb(var(--sg-border))",
+                background: active ? "rgb(var(--sg-primary))" : "transparent",
                 color: active ? "#fff" : "inherit",
                 fontWeight: active ? 600 : 400,
                 fontSize: 13,
@@ -163,8 +163,8 @@ export function RateChart({ currencyCode }: { readonly currencyCode: string }) {
           <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id="rate-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--sg-primary, #16a34a)" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="var(--sg-primary, #16a34a)" stopOpacity={0.02} />
+                <stop offset="0%" stopColor="rgb(var(--sg-primary))" stopOpacity={0.35} />
+                <stop offset="100%" stopColor="rgb(var(--sg-primary))" stopOpacity={0.02} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.35} />
@@ -189,7 +189,7 @@ export function RateChart({ currencyCode }: { readonly currencyCode: string }) {
             <Area
               type="monotone"
               dataKey="rate"
-              stroke="var(--sg-primary, #16a34a)"
+              stroke="rgb(var(--sg-primary))"
               strokeWidth={2}
               fill="url(#rate-fill)"
               dot={false}
