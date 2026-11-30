@@ -5,6 +5,7 @@ import {
   applyLookupPatch,
   companyPatchFromPublicaCnpj,
   companyPatchFromViaCep,
+  dropStaleCity,
   formatBrazilPhone,
   formatPostalCode,
   matchCityByName,
@@ -104,5 +105,33 @@ describe("casar a cidade da consulta com a lista de cidades", () => {
     expect(matchCityByName(list, "Santos")).toBeNull();
     expect(matchCityByName([option(1, "Rio"), option(2, "rio")], "Rio")).toBeNull();
     expect(matchCityByName(list, "")).toBeNull();
+  });
+});
+
+describe("resposta tardia da consulta nao troca a cidade ja escolhida (dropStaleCity)", () => {
+  const patch = companyPatchFromPublicaCnpj(publica);
+
+  it("(1) cidade escolhida depois de disparar a consulta: cidade e UF ficam, o resto entra", () => {
+    const efetivo = dropStaleCity(patch, 0, 2);
+    expect("addrCity" in efetivo).toBe(false);
+    expect("addrState" in efetivo).toBe(false);
+    expect(efetivo.addrStreet).toBe("AVENIDA PAULISTA");
+    const escolhida = { ...EMPTY_COMPANY_FORM, addrState: "RJ", addrCity: "Niterói", cityId: 7, cityName: "Niterói" };
+    expect(applyLookupPatch(escolhida, efetivo)).toMatchObject({ addrState: "RJ", addrCity: "Niterói", cityId: 7, cityName: "Niterói" });
+  });
+
+  it("(2) sem edicao de cidade desde o disparo: preenche como sempre", () => {
+    expect(dropStaleCity(patch, 3, 3)).toEqual(patch);
+    expect(dropStaleCity(patch, 3, 3).addrCity).toBe("São Paulo");
+  });
+
+  it("(3) novo CNPJ/CEP depois de escolher a cidade: o carimbo do disparo e' renovado e a cidade nova entra", () => {
+    const aposEscolher = 2;
+    const carimboNovoDisparo = aposEscolher;
+    const efetivo = dropStaleCity(patch, carimboNovoDisparo, aposEscolher);
+    expect(efetivo.addrCity).toBe("São Paulo");
+    expect(efetivo.addrState).toBe("SP");
+    const escolhida = { ...EMPTY_COMPANY_FORM, addrState: "RJ", addrCity: "Niterói", cityId: 7, cityName: "Niterói" };
+    expect(applyLookupPatch(escolhida, efetivo)).toMatchObject({ addrState: "SP", addrCity: "São Paulo", cityId: null });
   });
 });

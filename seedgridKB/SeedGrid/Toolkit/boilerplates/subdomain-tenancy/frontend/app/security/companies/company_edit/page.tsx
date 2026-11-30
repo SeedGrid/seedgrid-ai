@@ -16,7 +16,7 @@ import {
 } from "@seedgrid/fe-components";
 import { ArrowLeft, Save } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { Shell } from "../../../components/Shell";
 import { CityPicker } from "../../../components/CityPicker";
@@ -39,6 +39,7 @@ import {
   applyLookupPatch,
   companyPatchFromPublicaCnpj,
   companyPatchFromViaCep,
+  dropStaleCity,
   matchCityByName,
   type ViaCepData,
 } from "@/lib/company-lookup";
@@ -78,6 +79,10 @@ function CompanyEditPageContent() {
   const [documentExists, setDocumentExists] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [form, setForm] = useState<CompanyForm>(EMPTY_COMPANY_FORM);
+  // Corrida consulta x cidade: `cityEdits` conta as escolhas/edicoes de cidade e UF da pessoa; `lookupStamp` guarda esse contador
+  // no instante em que ela digitou o CNPJ/CEP. Resposta com carimbo velho nao troca cidade nem UF (ver dropStaleCity).
+  const cityEdits = useRef(0);
+  const lookupStamp = useRef(0);
   // Estado de acesso e situacao so' aparecem (nao se editam aqui): accessMode e do billing/plataforma,
   // active muda pelo botao Inativar/Reativar da lista.
   const [accessMode, setAccessMode] = useState<CompanyAccessMode | null>(null);
@@ -95,7 +100,8 @@ function CompanyEditPageContent() {
   }
 
   // FE-39: a consulta (CNPJ ou CEP) só preenche o que veio; depois tenta escolher a cidade da lista (FK).
-  async function applyLookup(patch: ReturnType<typeof companyPatchFromViaCep>) {
+  async function applyLookup(received: ReturnType<typeof companyPatchFromViaCep>) {
+    const patch = dropStaleCity(received, lookupStamp.current, cityEdits.current);
     setForm((current) => applyLookupPatch(current, patch));
     if (!patch.addrCity || !patch.addrState) {
       return;
@@ -260,6 +266,7 @@ function CompanyEditPageContent() {
                 inputProps={{ value: form.cpfCnpj }}
                 onChange={(value) => {
                   setField("cpfCnpj", value);
+                  lookupStamp.current = cityEdits.current;
                   setDocumentExists(false);
                 }}
                 onExit={() => checkDocument()}
@@ -286,7 +293,10 @@ function CompanyEditPageContent() {
                   viaCepErrorMessage="CEP não encontrado."
                   onViaCepResult={(data: ViaCepData) => applyLookup(companyPatchFromViaCep(data))}
                   inputProps={{ value: form.addrPostalCode }}
-                  onChange={(value) => setField("addrPostalCode", value)}
+                  onChange={(value) => {
+                    setField("addrPostalCode", value);
+                    lookupStamp.current = cityEdits.current;
+                  }}
                 />
                 <SgInputText
                   id="company-street"
@@ -321,18 +331,20 @@ function CompanyEditPageContent() {
                 cityId={form.cityId}
                 cityName={form.cityName}
                 legacyCityText={form.addrCity}
-                onUfChange={(uf) =>
-                  setForm((current) => ({ ...current, addrState: uf, cityId: null, cityName: "", addrCity: "" }))
-                }
+                onUfChange={(uf) => {
+                  cityEdits.current += 1;
+                  setForm((current) => ({ ...current, addrState: uf, cityId: null, cityName: "", addrCity: "" }));
+                }}
                 onTextChange={setCityText}
-                onCityChange={(city) =>
+                onCityChange={(city) => {
+                  cityEdits.current += 1;
                   setForm((current) => ({
                     ...current,
                     cityId: city?.id ?? null,
                     cityName: city?.name ?? "",
                     addrCity: city ? city.name : current.addrCity,
-                  }))
-                }
+                  }));
+                }}
               />
               <SgInputPhone
                 id="company-address-phone"

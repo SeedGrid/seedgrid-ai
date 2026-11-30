@@ -1,7 +1,7 @@
 {
   "repositorio": "https://github.com/SeedGrid/boilerplate.git",
   "ref": "origin/main",
-  "commit": "bf158584f0a35f53c1f92865815465e0d93c0392",
+  "commit": "fdcf80c70906e21e8579d589a08c724fa1bf8df8",
   "modelos": [
     "login-tenancy-b2b",
     "login-tenancy-b2c",

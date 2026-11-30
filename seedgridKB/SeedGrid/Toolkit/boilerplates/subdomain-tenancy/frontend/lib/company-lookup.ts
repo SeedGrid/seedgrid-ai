@@ -8,7 +8,7 @@
 import { normalizeCityText, type CityOption } from "./cities";
 import type { CompanyForm } from "./companies";
 
-type LookupPatch = Partial<
+export type LookupPatch = Partial<
   Pick<
     CompanyForm,
     | "corporateName"
@@ -128,6 +128,20 @@ export function applyLookupPatch(form: CompanyForm, patch: LookupPatch): Company
     next.cityName = "";
   }
   return next;
+}
+
+/**
+ * Resposta tardia de consulta (CNPJ/CEP): se a pessoa escolheu ou editou a cidade/UF DEPOIS de disparar a consulta, a resposta
+ * nao pode trocar cidade e UF (nem, por consequencia, zerar a cidade escolhida). Os demais campos entram como sempre.
+ * `stampAtLookup` e' o contador de edicoes de cidade/UF no instante em que a pessoa digitou o CNPJ/CEP; `currentStamp`, o de agora.
+ * Digitar outro CNPJ/CEP renova o carimbo do disparo, entao uma consulta nova de proposito ainda preenche a cidade.
+ */
+export function dropStaleCity(patch: LookupPatch, stampAtLookup: number, currentStamp: number): LookupPatch {
+  if (stampAtLookup === currentStamp) {
+    return patch;
+  }
+  const { addrCity: _city, addrState: _state, ...rest } = patch;
+  return rest;
 }
 
 /** A cidade da lista (FK) que tem exatamente o nome da consulta, sem diferenciar acento nem maiúsculas; senão null. */
