@@ -148,6 +148,13 @@ for (const f of walk(root)) {
     const achado = semComentario.match(/SeedGrid (App|Report)\b/);
     if (achado) add('nome-do-produto-fixo', f, `texto fixo "${achado[0]}": use PRODUCT_NAME de lib/brand.ts (NEXT_PUBLIC_PRODUCT_NAME) (P180.F2.T17)`);
   }
+  if (/(^|\/)(frontend|admin)\/(app|lib)\/.+\.(tsx|ts)$/.test(r) && !/\.(test|spec)\./.test(r)) {
+    // P194.F1.T11: os tokens do tema sao tripletos RGB (rgb(var(--sg-surface))); `var(--sg-color-*)` nao existe no tema e cai
+    // no fallback claro fixo (texto claro sobre fundo claro no dark mode). Ignora comentarios.
+    const semComentario = read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+    const achado = semComentario.match(/var\(\s*--sg-color-[a-z-]+/);
+    if (achado) add('token-de-tema-inexistente', f, `"${achado[0]})" nao existe no tema: use rgb(var(--sg-surface|--sg-text|--sg-border|--sg-muted)) (P194.F1.T11)`);
+  }
   if (/\.tsx$/.test(r) && !/\.(test|spec)\./.test(r)) {
     const GRAVA = /(save|submit|salvar|confirm|delete|remove|excluir|create|criar|send|enviar|pay|pagar|update|reactivate|reativar|cancel|downgrade|register|apply|aplicar|publish|revoke|invite|approve|reject|rotate|regenerate|toggle|restore|import|export|finish|signup|login|logout)/i;
     const re = /on(?:Click|Submit)=\{\s*(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>\s*void\s+([A-Za-z_$][\w$.]*)\s*\(/g;
