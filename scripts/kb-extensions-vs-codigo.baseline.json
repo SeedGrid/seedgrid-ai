@@ -2,8 +2,7 @@
   "comentario": "Divergências conhecidas entre os catálogos de Extensions e o código Java (P161.F4.T2). Cada item precisa de motivo. `*` casa qualquer trecho. Item novo aqui exige que alguém tenha conferido o código.",
   "propriedades": {
     "codigoSemCatalogo": [
-      { "padrao": "seedgrid.filemanagement.max-upload-size", "motivo": "pendente de documentar no catalogo (filemanagement): o dono do modulo confirma padrao e precedencia do host; MaxUploadSizePadraoTest existe no codigo" },
-      { "padrao": "seedgrid.filemanagement.minio.", "motivo": "prefixo das propriedades do MinIO do filemanagement: pendente de documentar no catalogo" },
+      { "padrao": "seedgrid.filemanagement.minio.", "motivo": "prefixo lido em MinIOTimeouts com o nome do timeout concatenado em execucao; as 4 chaves (connect/read/write/call-timeout) estao no catalogo, uma a uma" },
       { "padrao": "seedgrid.security.access-current-company", "motivo": "atributo interno de requisição (CompanyAccessFilter.CURRENT_COMPANY_PROPERTY), não é configuração" },
       { "padrao": "seedgrid.security.company-required-handled-by-module", "motivo": "atributo interno de requisição entre filtros (security e business-days), não é configuração" },
       { "padrao": "seedgrid.security.admin-guard.lock", "motivo": "nome do recurso de lock em LastAdminGuard, não é configuração (a configuração é admin-guard.lock-timeout)" },
@@ -11,6 +10,7 @@
       { "padrao": "seedgrid.subdomain-tenancy.*.migrations.location", "motivo": "falso positivo conhecido (dev-2): @WithName(\"location.additional\") compõe com location; a KB está certa" }
     ],
     "catalogoSemCodigo": [
+      { "padrao": "seedgrid.filemanagement.minio.*-timeout", "motivo": "lidas por prefixo + nome montado em execucao (MinIOTimeouts), nao por literal; conferidas por dev-5 em 2026-11-30" },
       { "padrao": "seedgrid.cache.*", "motivo": "fachada dinâmica sobre quarkus.redis.* e sufixos montados em tempo de execução; não há leitura literal" },
       { "padrao": "seedgrid.ratelimit.*", "motivo": "chaves dinâmicas por @RateLimited(configKey); o sufixo vem da anotação" },
       { "padrao": "seedgrid.circuitbreaker.*", "motivo": "chaves dinâmicas por nome do circuit breaker" },
