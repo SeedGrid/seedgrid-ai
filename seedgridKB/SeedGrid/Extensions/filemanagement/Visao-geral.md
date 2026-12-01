@@ -121,6 +121,10 @@ Cada um desses três providers aceita `auth-mode=credentials` (padrão, o de sem
 
 Quem grava um arquivo deve **guardar o `StorageKey` que o `store` devolveu** e usá-lo para ler, apagar e gerar URL. Recompor o caminho no host (`<prefixo>/<arquivo>`) ignora a pasta do tenant que as extensions põem na frente (`backup` e `security` a partir de 2026.11.21) e pode apontar para outro lugar. A pasta do tenant vem de `commons.TenantProvider.getStorageNamespace()`, sanitizada; não derive a pasta do tenant de outro dado. Trocar a pasta não move arquivos antigos: chaves antigas continuam válidas e as novas gravações usam a pasta nova.
 
+## Layout dos arquivos e a versão 2026.11.7
+
+A **2026.11.7** (commit `2e27560`, tag `v2026.11.7`, publicada no Nexus em 2026-12-01) **não tem prefixo-raiz**: a propriedade `seedgrid.filemanagement.root-prefix` e o decorator `RootPrefixFileStorage`, que existiram só na 2026.11.6, saíram, e o código volta a ser o da 2026.11.5. O layout é **um bucket por tipo** (por exemplo `display-backups`, `display-avatars`, `display-media`, cada um com a variável de bucket do seu módulo) com **a pasta do tenant dentro**, escolhida por quem grava: backup `<tenant>/exports/<arquivo>`, avatar `<ns>/avatars/...`, mídia `media/<tenant>/<id>/<arquivo>`. Não use mais `SEEDGRID_FILEMANAGEMENT_ROOT_PREFIX`; se existir no ambiente, apague. Validado em produção pelo dono (variável apagada, serviço reiniciado, pastas por tenant conferidas) em 2026-12-01. As extensions `security`, `backup`, `login-tenancy` e `subdomain-tenancy` publicadas continuam pinando a 2026.11.6; ela é inofensiva (o prefixo-raiz vinha vazio por padrão) e passam a .7 no próximo release natural de cada uma.
+
 ## Limitações
 
 - `publicRead` só tem efeito no S3 (ACL `public-read`). **Confirmado.**
