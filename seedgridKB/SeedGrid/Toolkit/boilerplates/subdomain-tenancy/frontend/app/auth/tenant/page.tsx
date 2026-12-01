@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { SgButton, SgInputText, SgStack } from "@seedgrid/fe-components";
-import { lowerSubdomainWhileTyping, normalizeSubdomain } from "@/lib/subdomain-input";
+import { lowerSubdomainWhileTyping, trimSubdomainEdges } from "@/lib/subdomain-input";
 import { AuthCard, AuthMessage } from "../AuthCard";
 
 export default function TenantPage() {
@@ -11,7 +11,7 @@ export default function TenantPage() {
   const [error, setError] = useState<string | null>(null);
 
   function enter() {
-    const tenant = normalizeSubdomain(subdomain);
+    const tenant = trimSubdomainEdges(subdomain);
     // Entrar: aceita o que o host resolve (inclusive contas antigas com "_"); a regra estrita e' do cadastro.
     if (!/^[a-z0-9-]{1,50}$/.test(tenant) || tenant === "master") {
       setError("Informe o subdominio cadastrado para sua empresa.");

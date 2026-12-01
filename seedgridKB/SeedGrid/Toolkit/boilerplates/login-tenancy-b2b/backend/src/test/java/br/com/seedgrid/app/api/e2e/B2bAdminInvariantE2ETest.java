@@ -57,7 +57,7 @@ class B2bAdminInvariantE2ETest extends E2eBase {
         Session platform = platformAdmin();
         // um perfil sem poder administrativo
         String readOnlyRole = expect(json(a.session().token()).body(Map.of("name", "LEITOR",
-                "description", "So le", "permissionPublicIds", List.of(permissionId(a.session(), "BUSINESS_DAY_READ"))))
+                "description", "So le", "permissionPublicIds", List.of(permissionId(a.session(), "USER_READ"))))
                 .post("/me/security/roles"), 201).jsonPath().getString("publicId");
 
         // o perfil efetivo na empresa e' o do VINCULO: trocar o ADMIN do vinculo zeraria os ADMIN da empresa
@@ -99,7 +99,7 @@ class B2bAdminInvariantE2ETest extends E2eBase {
         int delete = json(second.token()).delete("/me/security/users/" + a.session().publicId()).statusCode();
         org.junit.jupiter.api.Assertions.assertTrue(delete >= 400 && delete < 500, "excluir o root: " + delete);
         String leitor = expect(json(a.session().token()).body(Map.of("name", "LEITOR", "description", "So le",
-                "permissionPublicIds", List.of(permissionId(a.session(), "BUSINESS_DAY_READ"))))
+                "permissionPublicIds", List.of(permissionId(a.session(), "USER_READ"))))
                 .post("/me/security/roles"), 201).jsonPath().getString("publicId");
         json(second.token()).body(Map.of("email", a.email(), "name", "Ana Silva", "active", false,
                 "rolePublicIds", List.of(leitor))).put("/me/security/users/" + a.session().publicId());

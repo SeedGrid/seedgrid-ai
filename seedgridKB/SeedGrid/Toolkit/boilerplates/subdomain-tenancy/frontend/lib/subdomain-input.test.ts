@@ -10,6 +10,7 @@ import {
   lowerSubdomainWhileTyping,
   normalizeSubdomain,
   subdomainError,
+  trimSubdomainEdges,
 } from "./subdomain-input";
 
 describe("subdominio filtrado ao digitar (P194.T1)", () => {
@@ -66,22 +67,43 @@ describe("regra unica do subdominio (SubdomainRules)", () => {
   });
 });
 
+describe("hifen nas pontas ao sair do campo (P194.F1.T12)", () => {
+  it("tira o hifen do comeco e do fim; o do meio fica", () => {
+    expect(trimSubdomainEdges("-abcde-")).toBe("abcde");
+    expect(trimSubdomainEdges("--abcde")).toBe("abcde");
+    expect(trimSubdomainEdges("abcde-")).toBe("abcde");
+    expect(trimSubdomainEdges("ab-cd")).toBe("ab-cd");
+    expect(trimSubdomainEdges("  -Infotec Ltda- ")).toBe("infotec-ltda");
+  });
+  it("depois de aparado vale; -- nas posicoes 3 e 4 segue recusado", () => {
+    expect(subdomainError(trimSubdomainEdges("-abcde-"))).toBeNull();
+    expect(subdomainError(trimSubdomainEdges("ab--cde"))).not.toBeNull();
+    expect(subdomainError(trimSubdomainEdges("a--bcde"))).toBeNull();
+  });
+  it("o campo do cadastro limpa as pontas no onExit e antes de enviar; Entrar tambem limpa antes de validar", () => {
+    const signup = readFileSync(join(__dirname, "../app/auth/SignupForm.tsx"), "utf8");
+    expect(signup).toMatch(/id="signup-subdomain"[\s\S]*?onExit=\{\(\) => \{[\s\S]*?trimSubdomainEdges\(atual\)[\s\S]*?applyValue\("subdomain", limpo\)/);
+    const tenant = readFileSync(join(__dirname, "../app/auth/tenant/page.tsx"), "utf8");
+    expect(tenant).toContain("const tenant = trimSubdomainEdges(subdomain);");
+  });
+});
+
 describe("telas do subdominio", () => {
   const read = (rel: string) => readFileSync(join(__dirname, rel), "utf8");
 
   it("o cadastro usa a regra unica, filtra ao digitar e limpa o aviso ao mexer no campo", () => {
     const src = read("../app/auth/SignupForm.tsx");
-    expect(src).toContain("const subdomain = normalizeSubdomain(values.subdomain);");
+    expect(src).toContain("const subdomain = trimSubdomainEdges(values.subdomain);");
     expect(src).toContain("subdomainError(subdomain)");
     expect(src).not.toMatch(/a-z0-9_\]\{5,50\}/);
-    expect(src).toContain("subdomain: normalizeSubdomain(form.subdomain)");
+    expect(src).toContain("subdomain: trimSubdomainEdges(form.subdomain)");
     expect(src).toContain('applyValue("subdomain", lower)');
     expect(src).toMatch(/onChange=\{\(value\) => \{[\s\S]*?setError\(null\);[\s\S]*?lowerSubdomainWhileTyping\(value\)/);
   });
 
   it("'Entrar na sua empresa' filtra ao digitar, limpa o aviso e so aceita [a-z0-9-]", () => {
     const src = read("../app/auth/tenant/page.tsx");
-    expect(src).toContain("normalizeSubdomain(subdomain)");
+    expect(src).toContain("trimSubdomainEdges(subdomain)");
     expect(src).toMatch(/setError\(null\);\s*setSubdomain\(lowerSubdomainWhileTyping\(value\)\)/);
     expect(src).toContain("[a-z0-9-]{1,50}");
   });

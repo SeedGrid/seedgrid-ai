@@ -34,7 +34,7 @@ flock /d/tmp/infra.lock ~/.sdkman/candidates/maven/current/bin/mvn.cmd -o -Dgpg.
 | Termos (exigencia, versao vigente, aceite gravado, versao errada = 409) | `B2cTermsE2ETest` (3) |
 | Estado de acesso: READ_ONLY (le, nao grava, outra pessoa intacta), volta a ACTIVE; DISABLED e desativar o titular recusados (unica empresa / ultimo ADMIN); cliente sem acesso ao endpoint | `B2cAccessStateE2ETest` (3) |
 | Planos GRATIS/PREMIUM semeados, trial na assinatura, sem BASICO/PRO | `B2cAccountE2ETest.personalDemoPlansAreSeeded...` |
-| Isolamento entre duas pessoas (empresa pessoal, calendario, chave de API) | `B2cAccountE2ETest.twoPeopleNeverSeeEachOthers...` |
+| Isolamento entre duas pessoas (empresa pessoal, chave de API) | `B2cAccountE2ETest.twoPeopleNeverSeeEachOthers...` |
 | Ausencia dos endpoints de equipe/convite | `B2cAccountE2ETest.teamAndInviteEndpointsAreAbsentInThePersonalProduct` (verde: self-enter, convite e `/me/security/*` desligados por config) |
 | Login social com provedor OIDC simulado (`quarkus-test-oidc-server` no lugar do Google): provedor anunciado, outro desligado (404 `SOCIAL_PROVIDER_DISABLED`), `returnTo` fora da lista (400), fluxo completo sem e-mail -> pedir e confirmar e-mail por codigo -> conta PF sem senha e sem CPF -> novo login com ticket de uso unico (`/exchange`) | `B2cSocialLoginE2ETest` (3) |
 | Social + termos, 2FA no social, Facebook, provedor real | Nao coberto: termos no social e 2FA ja tem guardiao no security (`SocialLoginTermsGuardianIT`, `SocialLoginPolicyGuardianIT`); login real com Google/Facebook e manual do dono (E2E.M1/E2E.M2). |

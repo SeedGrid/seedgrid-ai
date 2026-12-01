@@ -28,12 +28,9 @@ flock /d/tmp/infra.lock ~/.sdkman/candidates/maven/current/bin/mvn.cmd -o -Dgpg.
 | Isolamento de tokens/contas (usuarios, empresas, ids alheios = 404) | `B2bIsolationE2ETest.eachAccountSeesOnlyItsOwnCompanyAndMembers`, `aTokenCannotSelectOrBorrowTheOtherCompany` |
 | Isolamento de perfis da conta | `B2bIsolationE2ETest.accountRolesAreInvisibleAndUntouchableByTheOtherAccount` |
 | Isolamento de chaves de API (escopo da empresa, perfil de integracao, revogar a alheia, revogada cai) | `B2bIsolationE2ETest.anApiKeyOnlyWorksForTheCompanyThatCreatedIt...` |
-| Isolamento do calendario ("vai trabalhar") | `B2bIsolationE2ETest.theBusinessCalendarOfOneCompanyIsInvisibleToTheOther` |
 | Sessao revogada so do usuario afetado (troca de senha) | `B2bIsolationE2ETest.revokingOneUserSessionsDoesNotTouchAnotherUserOrAnotherCompany` |
 | Role global sem atraso (edicao vale na hora, nos dois sentidos) | `B2bIsolationE2ETest.editingAGlobalRoleReachesTheAccountsImmediately` |
 | Invariante do ADMIN por empresa (desativar, desvincular, excluir, trocar perfil do vinculo; sucessao; ADMIN de outra empresa nao conta; root da conta) | `B2bAdminInvariantE2ETest` (4). A variante "por banco" (`admin-guard.scope=database`) nao se aplica: o boilerplate usa o escopo por empresa. |
-| `company-required` do calendario | `B2bCompanyRequiredE2ETest` (4, verde: o `BusinessDaysCompanyRequiredDeferFilter` faz o 403 `COMPANY_REQUIRED` chegar; o defeito 1 abaixo esta resolvido) |
-| Calendario por UF da empresa logada (provider REAL, sem `X-Uf`) | `B2bCompanyRegionE2ETest` (4): contas SP e RJ sem vazamento, login com 2 empresas de UFs diferentes segue a escolhida, UF alterada SP/RJ muda na hora, 403 `COMPANY_REQUIRED` em `check`/`reference`/`calendar` e 401 sem token. Sem endereco nao se aplica (UF obrigatoria no cadastro): coberto no subdomain-tenancy (`BusinessDaysRegionE2eTest`) |
 | Estado de acesso READ_ONLY / DISABLED / ACTIVE (sessao cai, COMPANY_READ_ONLY, COMPANY_DISABLED, chave de API, outra empresa intacta, nunca todas desligadas, empresa da plataforma imutavel, cliente sem acesso ao endpoint, motivo visivel) | `B2bAccessStateE2ETest` (6) |
 | Planos de demonstracao semeados, trial na assinatura | `B2bBillingLimitsE2ETest.demoPlansAreSeededAndEveryNewAccountStartsOnTheTrial` |
 | Limites da condicao comercial visiveis; selecao de usuarios do downgrade | `B2bBillingLimitsE2ETest.theCommercialTermLimitsAreVisible...` |

@@ -50,22 +50,21 @@ class B2cAccessStateE2ETest extends E2eBase {
         Session s = login(p.email(), PASSWORD);
         assertEquals("READ_ONLY", ((Map<?, ?>) s.raw().get("currentCompany")).get("accessMode"));
 
-        json(s.token()).get("/business-days/calendar?year=2026&month=12").then().statusCode(200);
         json(s.token()).get("/me/subscription").then().statusCode(200);
-        Response write = json(s.token()).body(Map.of("date", "2027-03-07", "weight", 1))
-                .post("/business-days/work-overrides");
+        Response write = json(s.token()).body(Map.of("name", "chave bloqueada", "expiresDays", 30))
+                .post("/apikeys/role/INTEGRACAO_USUARIOS");
         assertEquals(403, write.statusCode(), write.asString());
         assertEquals("COMPANY_READ_ONLY", write.jsonPath().getString("code"), write.asString());
 
         // outra pessoa grava normalmente
-        json(other.session().token()).body(Map.of("date", "2027-03-07", "weight", 1))
-                .post("/business-days/work-overrides").then().statusCode(201);
+        json(other.session().token()).body(Map.of("name", "chave da outra", "expiresDays", 30))
+                .post("/apikeys/role/INTEGRACAO_USUARIOS").then().statusCode(201);
 
         expect(setMode(operator, p.companyPublicId(), "ACTIVE"), 200);
         afterRevocation();
         Session back = login(p.email(), PASSWORD);
-        json(back.token()).body(Map.of("date", "2027-03-07", "weight", 1))
-                .post("/business-days/work-overrides").then().statusCode(201);
+        json(back.token()).body(Map.of("name", "chave de volta", "expiresDays", 30))
+                .post("/apikeys/role/INTEGRACAO_USUARIOS").then().statusCode(201);
     }
 
     @Test

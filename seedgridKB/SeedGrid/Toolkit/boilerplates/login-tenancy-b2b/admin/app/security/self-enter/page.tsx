@@ -6,6 +6,7 @@ import {
   SgConfirmationDialog,
   SgDatatable,
   SgDialog,
+  SgInputEmail,
   SgInputText,
   SgMultiSelectChips,
   SgSkeleton,
@@ -573,10 +574,10 @@ export default function SelfEnterPage() {
         title="Novo convite"
       >
         <SgStack gap={16}>
-          <SgInputText
+          <SgInputEmail
             id="invite-email"
             label="E-mail"
-            inputProps={{ value: form.email, type: "email" }}
+            inputProps={{ value: form.email }}
             onChange={(email) => setForm((current) => ({ ...current, email }))}
           />
           <SgInputText

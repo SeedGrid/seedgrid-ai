@@ -50,7 +50,7 @@ import type { CnpjSignupStatus } from "@/lib/ported/billingTypes";
 import { readError } from "@/lib/ported/clientError";
 import { cnpjKey } from "@/lib/cnpj-key";
 import { cityIdForSignup, lookupCityByIbge, type PublicCity } from "@/lib/public-cities";
-import { lowerSubdomainWhileTyping, normalizeSubdomain, subdomainError } from "@/lib/subdomain-input";
+import { lowerSubdomainWhileTyping, subdomainError, trimSubdomainEdges } from "@/lib/subdomain-input";
 import { AuthCard, AuthMessage } from "./AuthCard";
 
 interface SignupFormProps {
@@ -186,7 +186,7 @@ function toIsoDate(value: string): string {
 
 function buildPayload(form: SignupFormValues, cityId?: number): SignupPayload {
   return {
-    subdomain: normalizeSubdomain(form.subdomain),
+    subdomain: trimSubdomainEdges(form.subdomain),
     cnpj: cnpjKey(form.cnpj),
     corporateName: form.corporateName.trim(),
     tradeName: form.tradeName.trim(),
@@ -562,7 +562,7 @@ export function SignupForm({
 
   async function submitSignup(values: SignupFormValues) {
     // Maiuscula nao e' erro: converte (o campo ja converte ao digitar; isto cobre colar/autopreencher).
-    const subdomain = normalizeSubdomain(values.subdomain);
+    const subdomain = trimSubdomainEdges(values.subdomain);
     const subdomainProblem = subdomainError(subdomain);
     if (subdomainProblem) {
       setError(subdomainProblem);
@@ -747,6 +747,12 @@ export function SignupForm({
                 setError(null);
                 const lower = lowerSubdomainWhileTyping(value);
                 if (lower !== value) applyValue("subdomain", lower);
+              }}
+              // Ao sair do campo: tira o hifen do comeco e do fim e mostra o valor ja limpo (P194.F1.T12).
+              onExit={() => {
+                const atual = getValues("subdomain") ?? "";
+                const limpo = trimSubdomainEdges(atual);
+                if (limpo !== atual) applyValue("subdomain", limpo);
               }}
             />
             <SgInputCNPJ

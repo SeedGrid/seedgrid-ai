@@ -29,7 +29,8 @@ export function resolveTenantHost(rawHostHeader: string | null | undefined): str
   if (!host.endsWith(suffix)) throw new TenantHostError("Dominio de acesso invalido.");
   const tenant = host.slice(0, -suffix.length);
   // So letras minusculas, numeros e hifen (RFC 1123), 5 a 50; `_` nunca e aceito no host (o backend recusa).
-  if (!/^[a-z0-9-]{5,50}$/.test(tenant) || tenant === "master") {
+  // Sem hifen no comeco nem no fim (RFC 1123; mesma regra do backend, SubdomainRules): Host nunca e' "limpo", senao um tenant teria dois hosts.
+  if (!/^(?!-)[a-z0-9-]{5,50}(?<!-)$/.test(tenant) || tenant === "master") {
     throw new TenantHostError("Subdominio de acesso invalido.");
   }
   return `${tenant}.${domain}`;

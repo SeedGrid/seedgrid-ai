@@ -38,7 +38,7 @@ class B2cAccountE2ETest extends E2eBase {
     }
 
     @Test
-    void twoPeopleNeverSeeEachOthersCompanyCalendarOrKeys() {
+    void twoPeopleNeverSeeEachOthersCompanyOrKeys() {
         Person a = newPerson("pf-a", false);
         Person b = newPerson("pf-b", true);
 
@@ -49,14 +49,6 @@ class B2cAccountE2ETest extends E2eBase {
         int select = json(a.session().token()).body(Map.of("companyPublicId", b.companyPublicId()))
                 .post("/me/select-company").statusCode();
         assertTrue(select == 403 || select == 404, "select-company de conta alheia: " + select);
-
-        // calendario: "vai trabalhar" e' de cada pessoa
-        String date = "2027-01-03";
-        json(a.session().token()).body(Map.of("date", date, "weight", 1, "reason", "Plantao"))
-                .post("/business-days/work-overrides").then().statusCode(201);
-        json(a.session().token()).get("/business-days/check?date=" + date).then().body("businessDay", equalTo(true));
-        json(b.session().token()).get("/business-days/check?date=" + date).then().body("businessDay", equalTo(false));
-        json(b.session().token()).get("/business-days/work-overrides").then().body("date", not(hasItem(date)));
 
         // chave de API: cada uma so' abre a conta que a criou
         Response keyA = expect(json(a.session().token()).body(Map.of("name", "chave A", "expiresDays", 30))

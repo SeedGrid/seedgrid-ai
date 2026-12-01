@@ -21,7 +21,7 @@ import io.restassured.response.Response;
 
 /**
  * E2E de isolamento entre DUAS contas (empresas) no b2b, tudo por HTTP: quem esta logado na conta A nunca le nem altera
- * dados da B (usuarios, perfis, chaves de API, calendario); uma chave de API vale so para a empresa que a criou; e a
+ * dados da B (usuarios, perfis, chaves de API); uma chave de API vale so para a empresa que a criou; e a
  * edicao de um perfil global vale na hora para as contas (sem esperar o cache de RBAC).
  */
 @QuarkusTest
@@ -129,9 +129,8 @@ class B2bIsolationE2ETest extends E2eBase {
         http().header("x-api-key", keyAValue).get("/apikeys/me").then().statusCode(200)
                 .body("roleName", equalTo("INTEGRACAO_USUARIOS"))
                 .body("permissions", hasItem("USER_READ"))
-                .body("permissions", not(hasItem("BUSINESS_DAY_UPDATE")));
-        // fora do perfil: nada de calendario, de perfis nem de chaves
-        http().header("x-api-key", keyAValue).get("/business-days/calendar?year=2026&month=12").then().statusCode(403);
+                .body("permissions", not(hasItem("ROLE_READ")));
+        // fora do perfil: nada de perfis nem de chaves
         http().header("x-api-key", keyAValue).get("/me/security/roles").then().statusCode(403);
 
         // a B nao ve nem revoga a chave da A
@@ -148,32 +147,12 @@ class B2bIsolationE2ETest extends E2eBase {
     }
 
     @Test
-    void theBusinessCalendarOfOneCompanyIsInvisibleToTheOther() {
-        Account a = newCompanyAccount("Alfa");
-        Account b = newCompanyAccount("Beta");
-        // 2027-01-03 e domingo: so a A "vai trabalhar" neste dia
-        String date = "2027-01-03";
-        json(a.session().token()).body(Map.of("date", date, "weight", 1, "reason", "Inventario"))
-                .post("/business-days/work-overrides").then().statusCode(201);
-
-        json(a.session().token()).get("/business-days/check?date=" + date).then().statusCode(200)
-                .body("businessDay", equalTo(true));
-        json(b.session().token()).get("/business-days/check?date=" + date).then().statusCode(200)
-                .body("businessDay", equalTo(false));
-        json(a.session().token()).get("/business-days/work-overrides").then().statusCode(200)
-                .body("date", hasItem(date));
-        json(b.session().token()).get("/business-days/work-overrides").then().statusCode(200)
-                .body("date", not(hasItem(date)));
-    }
-
-    @Test
     void editingAGlobalRoleReachesTheAccountsImmediately() {
         Account a = newCompanyAccount("Alfa");
         Session operator = platformAdmin();
         String roleName = "GLOBAL" + letters(8);
         String userRead = permissionId(a.session(), "USER_READ");
         String roleRead = permissionId(a.session(), "ROLE_READ");
-        String businessRead = permissionId(a.session(), "BUSINESS_DAY_READ");
         String globalRole = expect(json(operator.token()).body(Map.of("name", roleName,
                 "description", "Perfil global de teste", "permissionPublicIds", List.of(userRead, roleRead)))
                 .post("/roles"), 201).jsonPath().getString("publicId");
@@ -189,10 +168,10 @@ class B2bIsolationE2ETest extends E2eBase {
         json(member.token()).get("/me/security/users").then().statusCode(200);
 
         // a plataforma tira USER_READ do perfil global: a mesma sessao perde o acesso JA na proxima chamada
-        expect(json(operator.token()).body(Map.of("permissionPublicIds", List.of(businessRead)))
+        expect(json(operator.token()).body(Map.of("permissionPublicIds", List.of(roleRead)))
                 .patch("/roles/" + globalRole), 200);
         json(member.token()).get("/me/security/users").then().statusCode(403);
-        json(member.token()).get("/business-days/check?date=2026-12-30").then().statusCode(200);
+        json(member.token()).get("/me/security/roles").then().statusCode(200);
 
         // e devolver a permissao tambem vale na hora
         expect(json(operator.token()).body(Map.of("permissionPublicIds", List.of(userRead)))

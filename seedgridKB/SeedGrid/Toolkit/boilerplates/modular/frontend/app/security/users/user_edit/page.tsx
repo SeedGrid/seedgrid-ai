@@ -7,6 +7,7 @@ import {
   SgCheckboxGroup,
   SgInputPassword,
   SgInputPhone,
+  SgInputEmail,
   SgInputText,
   SgSkeleton,
   SgStack,
@@ -349,9 +350,10 @@ function UserEditPageContent() {
                 inputProps={{ value: editor.cargo, placeholder: "Ex.: Analista" }}
                 onChange={(cargo) => setEditor((current) => ({ ...current, cargo }))}
               />
-              <SgInputText
+              <SgInputEmail
                 id="user-email"
                 label="E-mail"
+                required
                 inputProps={{ value: editor.email }}
                 onChange={(email) => setEditor((current) => ({ ...current, email }))}
               />

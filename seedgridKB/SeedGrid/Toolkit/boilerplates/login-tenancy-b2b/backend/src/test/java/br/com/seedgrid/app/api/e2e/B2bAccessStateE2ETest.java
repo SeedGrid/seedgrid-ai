@@ -55,13 +55,8 @@ class B2bAccessStateE2ETest extends E2eBase {
         assertEquals("READ_ONLY", ((Map<?, ?>) s.raw().get("currentCompany")).get("accessMode"));
         json(s.token()).get("/me/companies").then().statusCode(200).body("[0].accessMode", equalTo("READ_ONLY"));
 
-        // ler pode; gravar nao (em dois modulos diferentes)
+        // ler pode; gravar nao
         json(s.token()).get("/me/security/users").then().statusCode(200);
-        json(s.token()).get("/business-days/calendar?year=2026&month=12").then().statusCode(200);
-        Response write = json(s.token()).body(Map.of("date", "2027-03-07", "weight", 1))
-                .post("/business-days/work-overrides");
-        assertEquals(403, write.statusCode(), write.asString());
-        assertEquals("COMPANY_READ_ONLY", write.jsonPath().getString("code"), write.asString());
         Response writeUser = json(s.token()).body(Map.of("email", uniqueEmail("x"), "name", "Maria Souza",
                 "password", PASSWORD, "rolePublicIds", List.of(roleId(s, "ADMIN")))).post("/me/security/users");
         assertEquals(403, writeUser.statusCode(), writeUser.asString());
@@ -72,15 +67,13 @@ class B2bAccessStateE2ETest extends E2eBase {
                 .body("accessMode", equalTo("READ_ONLY")).body("accessModeReason", equalTo("E2E READ_ONLY"));
 
         // a outra empresa grava normalmente
-        json(b.session().token()).body(Map.of("date", "2027-03-07", "weight", 1))
-                .post("/business-days/work-overrides").then().statusCode(201);
+        addMember(b.session(), uniqueEmail("outra"), List.of(roleId(b.session(), "ADMIN")));
 
         // volta ao normal: novo login grava de novo
         expect(setMode(operator, a.companyPublicId(), "ACTIVE"), 200);
         afterRevocation();
         Session back = login(a.email(), PASSWORD);
-        json(back.token()).body(Map.of("date", "2027-03-07", "weight", 1))
-                .post("/business-days/work-overrides").then().statusCode(201);
+        addMember(back, uniqueEmail("volta"), List.of(roleId(back, "ADMIN")));
     }
 
     @Test

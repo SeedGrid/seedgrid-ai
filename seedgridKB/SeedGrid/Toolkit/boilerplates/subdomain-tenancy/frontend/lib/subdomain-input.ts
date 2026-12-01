@@ -21,6 +21,14 @@ export function lowerSubdomainWhileTyping(value: string): string {
 }
 
 /**
+ * Ao SAIR do campo (blur) e antes de enviar: normaliza e tira o hifen do comeco e do fim ("-abcde-" -> "abcde").
+ * O hifen no meio ou provisorio enquanto se digita continua livre; so as pontas sao aparadas aqui. P194.F1.T12.
+ */
+export function trimSubdomainEdges(value: string): string {
+  return normalizeSubdomain(value).replace(/^-+/, "").replace(/-+$/, "");
+}
+
+/**
  * Regra unica do subdominio (SubdomainRules da extension, KB subdomain-tenancy): minusculas, digitos e hifen
  * (RFC 1123); sem hifen no comeco nem no fim; sem `--` nas posicoes 3 e 4; 5 a 50 caracteres. `_` NAO e aceito.
  */

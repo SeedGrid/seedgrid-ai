@@ -1,9 +1,7 @@
 package br.com.seedgrid.app.api.e2e;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -65,12 +63,6 @@ class B2bCompanyCityE2ETest extends E2eBase {
         return new Account(email, cnpj, s.currentCompanyPublicId(), s);
     }
 
-    private boolean isStateHoliday(String token) {
-        Response r = json(token).queryParam("date", NINE_JULY).get("/business-days/check");
-        assertEquals(200, r.statusCode(), r.asString());
-        return r.jsonPath().getBoolean("holiday") && "STATE".equals(r.jsonPath().getString("holidaySource"));
-    }
-
     @Test
     void signupWithCityIdCreatesACompanyWithTheCityAndTheDerivedUf() {
         Account sp = signUpWithCity("Paulistana", SAO_PAULO, "RJ"); // o texto diz RJ, a cidade diz SP
@@ -90,33 +82,6 @@ class B2bCompanyCityE2ETest extends E2eBase {
         assertEquals(cityId(SAO_PAULO).longValue(), city.jsonPath().getLong("id"), city.asString());
         assertEquals("São Paulo", city.jsonPath().getString("name"), city.asString());
         assertEquals(401, http().get("/cities-api/cities/by-ibge-code/" + SAO_PAULO).statusCode());
-    }
-
-    @Test
-    void theCalendarFollowsTheUfOfTheCityAndNotTheLegacyText() {
-        Account sp = signUpWithCity("Paulista", SAO_PAULO, "RJ");
-        Account rj = signUpWithCity("Carioca", RIO, "SP");
-        for (int i = 0; i < 3; i++) {
-            assertTrue(isStateHoliday(sp.session().token()));
-            assertFalse(isStateHoliday(rj.session().token()));
-        }
-    }
-
-    @Test
-    void changingTheCityChangesTheCalendarAtOnce() {
-        Account acc = signUpWithCity("Mudou", RIO, "RJ");
-        Session platform = platformAdmin();
-        String token = acc.session().token();
-        assertFalse(isStateHoliday(token));
-
-        Response patched = expect(json(platform.token()).body(Map.of("cityId", cityId(SAO_PAULO)))
-                .patch("/companies/" + acc.companyPublicId()), 200);
-        assertEquals("SP", patched.jsonPath().getString("addrState"), patched.asString());
-        assertTrue(isStateHoliday(token));
-
-        expect(json(platform.token()).body(Map.of("cityId", cityId(RIO)))
-                .patch("/companies/" + acc.companyPublicId()), 200);
-        assertFalse(isStateHoliday(token));
     }
 
     @Test
@@ -146,6 +111,5 @@ class B2bCompanyCityE2ETest extends E2eBase {
         assertNull(company.jsonPath().get("city"), company.asString());
         assertEquals("Sao Paulo", company.jsonPath().getString("addrCity"), company.asString());
         assertEquals("SP", company.jsonPath().getString("addrState"), company.asString());
-        assertTrue(isStateHoliday(legacy.session().token()));
     }
 }

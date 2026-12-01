@@ -26,7 +26,7 @@ class B2cBearerAuthWithSocialModuleE2ETest extends E2eBase {
         Response perms = json(p.session().token()).get("/me/permissions");
         assertEquals(200, perms.statusCode(), "GET /me/permissions com o token do login: " + perms.asString());
         perms.then().body("roles", hasItem("ADMIN"));
-        Response calendar = json(p.session().token()).get("/business-days/check?date=2026-12-30");
-        assertEquals(200, calendar.statusCode(), "GET /business-days/check: " + calendar.asString());
+        Response companies = json(p.session().token()).get("/me/companies");
+        assertEquals(200, companies.statusCode(), "GET /me/companies: " + companies.asString());
     }
 }

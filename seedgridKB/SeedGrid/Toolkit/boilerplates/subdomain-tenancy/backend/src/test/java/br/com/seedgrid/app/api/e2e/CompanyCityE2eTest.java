@@ -6,10 +6,8 @@ import static br.com.seedgrid.app.api.e2e.E2eWorld.PASSWORD;
 import static br.com.seedgrid.app.api.e2e.E2eWorld.host;
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -27,8 +25,7 @@ import io.restassured.response.Response;
 /**
  * Cidade no endereco no subdomain-tenancy (plano cidade-no-endereco, TCI.9), pilha real: a cities migrada no MASTER e em
  * CADA banco de tenant; o cadastro do tenant aceita {@code address.cityId} (o tenant guarda a cidade no master e a
- * empresa do tenant aponta para a {@code sg_cities} do banco do tenant); o CRUD de empresas aceita {@code cityId}; o
- * calendario por UF segue a UF da cidade.
+ * empresa do tenant aponta para a {@code sg_cities} do banco do tenant); o CRUD de empresas aceita {@code cityId}.
  */
 @QuarkusTest
 @QuarkusTestResource(value = E2ePostgresResource.class, restrictToAnnotatedClass = true)
@@ -65,12 +62,6 @@ class CompanyCityE2eTest extends E2eBase {
         return as(host, admin).body(body).post("/companies");
     }
 
-    private boolean isStateHoliday(String token) {
-        Response r = as(host, token).queryParam("date", NINE_JULY).get("/business-days/check");
-        assertEquals(200, r.statusCode(), r.body().asString());
-        return r.jsonPath().getBoolean("holiday") && "STATE".equals(r.jsonPath().getString("holidaySource"));
-    }
-
     @Test
     void citiesIsMigratedInTheMasterAndInTheTenantDatabase() throws Exception {
         assertEquals("5571", masterText("select count(*) from sg_cities"));
@@ -89,7 +80,7 @@ class CompanyCityE2eTest extends E2eBase {
     }
 
     @Test
-    void companyCreatedWithCityIdHasTheCityTheDerivedUfAndTheCalendarOfThatUf() throws Exception {
+    void companyCreatedWithCityIdHasTheCityAndTheDerivedUf() throws Exception {
         Map<String, Object> address = new HashMap<>();
         address.put("cityId", cityId(SAO_PAULO));
         address.put("addrState", "RJ"); // ignorada: a cidade manda
@@ -99,18 +90,6 @@ class CompanyCityE2eTest extends E2eBase {
         assertEquals(SAO_PAULO, created.jsonPath().getString("city.ibgeCode"), created.body().asString());
         assertEquals("SP", created.jsonPath().getString("city.uf"), created.body().asString());
         assertEquals("SP", created.jsonPath().getString("addrState"), created.body().asString());
-
-        String token = selectCompany(host, admin, created.jsonPath().getString("publicId"));
-        assertTrue(isStateHoliday(token), "9/7 e' feriado estadual para uma empresa com cidade de SP");
-
-        Map<String, Object> rio = new HashMap<>();
-        rio.put("cityId", cityId(RIO));
-        rio.put("addrState", "SP"); // ignorada
-        Response other = createCompany(cnpj(72), "Carioca", rio);
-        assertEquals(201, other.statusCode(), other.body().asString());
-        String tokenRio = selectCompany(host, admin, other.jsonPath().getString("publicId"));
-        assertFalse(isStateHoliday(tokenRio), "uma empresa com cidade do RJ nao tem o feriado de SP");
-        assertTrue(isStateHoliday(token), "e o resultado da empresa de SP nao muda");
     }
 
     @Test
