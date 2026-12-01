@@ -319,3 +319,7 @@ Origem: baterias E2E dos boilerplates (backend + Playwright) e testes de integra
 ## Pendente neste ciclo
 
 - Fase 6 (Rust): só depois; os tipos e macros Rust ficam fora desta nota.
+
+## CNPJ alfanumérico (security 2026.11.21)
+
+A partir de 2026-07 o CNPJ pode ter letras (A-Z) nas 12 primeiras posições e dois dígitos verificadores numéricos (regra oficial: módulo 11, valor de cada caractere = código ASCII − 48; exemplo `12.ABC.345/01DE-35`). O `DocumentValidator.normalize` do security **2026.11.21** mantém só `[0-9A-Za-z]` e põe em maiúsculas (não descarta mais as letras) e é chamado nos cinco pontos que normalizam documento: `PlatformScopeFilter`, `AuthService`, `CallerAccessGuard`, `FirstAdminBootstrapService` e `PlatformCompanyService`. O CNPJ só de dígitos continua igual. **A validação do formato no cadastro não é do security:** é o `@CNPJ(format=ALPHANUMERIC)` do Hibernate Validator nos DTOs das tenancies (ver login-tenancy 2026.11.31 e subdomain-tenancy 2026.11.32). Provado por consumidor limpo (teste 5 de 5 com `12.ABC.345/01DE-35` válido e `-36` inválido) em 2026-12-01.

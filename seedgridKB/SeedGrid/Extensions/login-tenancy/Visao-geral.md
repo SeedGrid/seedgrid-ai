@@ -180,3 +180,7 @@ public class MeuLoginTenancyTemplateProvider implements LoginTenancyTemplateProv
 - `bootstrap.admin.enabled=false` não impede o security de criar o admin se `seedgrid.security.first-admin-user.email` estiver preenchido (só gera WARN).
 - Company default é sempre garantida (sem flag).
 - `seeAll` é global para membros da default company.
+
+## CNPJ alfanumérico no cadastro (login-tenancy 2026.11.31)
+
+O `InstitutionalSignupRequest` do `POST /public/signup` valida `cpfCnpj` com `@CNPJ(format=ALPHANUMERIC)` (Hibernate Validator 9): aceita CNPJ com letras e só com dígitos, com ou sem máscara, e recusa dígito verificador errado. A normalização para gravar fica no security 2026.11.21 (ver `security/Escopo-e-acesso.md`). Provado por leitura de bytecode e por teste num consumidor limpo (2026-12-01); o cadastro ponta a ponta com letras foi provado em produção no Display (subdomain-tenancy), não no login-tenancy.

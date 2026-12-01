@@ -208,3 +208,7 @@ A .28 pina `security` 2026.11.19, `backup` 2026.11.19 e `filemanagement` 2026.11
 - Teto de `max-active-datasources` sem pool ocioso → `TenantProvisioningException` na resolução.
 - `TenantCleanupScheduler` remove só o registro em `sg_tenants`, não o banco físico (contradiz o Javadoc). Se houver banco criado para cadastro não validado, ele fica órfão (o provisionamento só ocorre após validação, então na prática isso só acontece em cenários de falha — **Inferência**).
 - Vários literais `"master"` fixos: `default-tenant` diferente de `master` não é consistente.
+
+## CNPJ alfanumérico no cadastro (subdomain-tenancy 2026.11.32)
+
+O `TenantSignupRequest` valida `cnpj` com `@CNPJ(format=ALPHANUMERIC)` (campo e builder). **Validado em produção pelo dono no Display (2026-12-01):** o cadastro de uma empresa do zero com `00.000.000/E08G-12` passou, e `00.000.000/E08G-13` (dígito verificador errado) foi recusado. O documento é gravado sem máscara, só `[0-9A-Z]`, pelo `DocumentValidator.normalize` do security 2026.11.21; mostrar com máscara é da tela (`maskCpfCnpj` da biblioteca de componentes, que já trata letras).
