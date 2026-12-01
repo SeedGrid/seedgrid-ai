@@ -45,8 +45,8 @@ importers:
         specifier: 2026.11.17
         version: 2026.11.17(react@19.1.0)
       '@seedgrid/fe-theme':
-        specifier: 2026.11.15
-        version: 2026.11.15(react@19.1.0)
+        specifier: 2026.11.17
+        version: 2026.11.17(react@19.1.0)
       lucide-react:
         specifier: ^1.18.0
         version: 1.43.0(react@19.1.0)
@@ -907,18 +907,13 @@ packages:
       react: ^18.2.0 || ^19.0.0
       react-hook-form: ^7.0.0
 
-  '@seedgrid/fe-core@2026.11.15':
-    resolution: {integrity: sha512-jvFrQfoJyTt0Ub+XxJdv9gWODDpY44m8wwzza4e37l7FnuYWiTAqbZ1OzhYktcys/ZDgoCi3zXm9c/aiYzCJbg==}
-    peerDependencies:
-      react: ^18.2.0 || ^19.0.0
-
   '@seedgrid/fe-core@2026.11.17':
     resolution: {integrity: sha512-xb1dl2i0/cJGg55jMq+FDb3++2waN+Ly+uOto18KEryZT4AwY8FmZGuMv1teW1JVxFYlO0kIuJf9VCVwEMd0jw==}
     peerDependencies:
       react: ^18.2.0 || ^19.0.0
 
-  '@seedgrid/fe-theme@2026.11.15':
-    resolution: {integrity: sha512-m6kdSxxWVVgp+rWMF7tp59pswpceHWWxXAEkmvhvGbuwaUFGzEGCDy6FpmwSia76S86j37AxTVpCAkuNpRBHUQ==}
+  '@seedgrid/fe-theme@2026.11.17':
+    resolution: {integrity: sha512-Kcj2GA1Oo+AyXVSNWvTWHEPVK7j4hBSV0RRNjxSuhk22lMv3zijZ68ZJI89pm0rC3OCLfqitr5i98I8tm1roGg==}
     peerDependencies:
       react: ^18.2.0 || ^19.0.0
 
@@ -2605,17 +2600,13 @@ snapshots:
     transitivePeerDependencies:
       - react-dom
 
-  '@seedgrid/fe-core@2026.11.15(react@19.1.0)':
-    dependencies:
-      react: 19.1.0
-
   '@seedgrid/fe-core@2026.11.17(react@19.1.0)':
     dependencies:
       react: 19.1.0
 
-  '@seedgrid/fe-theme@2026.11.15(react@19.1.0)':
+  '@seedgrid/fe-theme@2026.11.17(react@19.1.0)':
     dependencies:
-      '@seedgrid/fe-core': 2026.11.15(react@19.1.0)
+      '@seedgrid/fe-core': 2026.11.17(react@19.1.0)
       react: 19.1.0
 
   '@seedgrid/pulse-subscriber-react@3.0.0(react-dom@19.1.0(react@19.1.0))(react@19.1.0)':
