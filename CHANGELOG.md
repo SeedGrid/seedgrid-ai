@@ -4,6 +4,18 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não publicado]
 
+> Rascunho da doc (2026-12-01) para a próxima release (sugestão 0.8.5; FIM.T1 do P180). Só registra o que já está commitado desde a 0.8.4. **Falta antes de publicar:** sync dos boilerplates com a  do boilerplate , verify dos backends e o "pode" do dono no chat da doc.
+
+### Adicionado
+- **Regras de front**:  (, nunca , com ),  (Empresas e Segurança por último no menu),  (Configurações no ),  (botão que grava devolve a Promise; gravação só pelo botão),  (nunca imprimir requisição, cabeçalho, corpo, token ou senha no console),  (ação do sino registrada pelo módulo dono do tipo) e  (Salvar só habilitado quando válido na criação ou alterado na edição, ).
+- **** com as regras: campo mascarado, menu de segurança solto, instrução de admin no cliente, contador  por padrão, , ,  (corrigido o  da expressão), , , , ,  e , todas com teste e controle negativo.
+- **Toolkit**: roteiro de prova de comportamento (12 passos),  (branches e worktrees esquecidos, só leitura) e script sob demanda de prova de receita.
+
+### Alterado
+- **Boilerplates sincronizados** com a  do boilerplate até : 353 handlers devolvem a Promise (P190), tokens do tema em  (P194), CNPJ alfanumérico no cadastro e specs 16/17 (P180.F2.T22), marca do produto em  (P180.F2.T17), fila de export (P191).
+- ****: sem , apaga os 4 testes do host e tira o pacote de entidade do Hibernate (P180.F2.T6); receitas do backup no frontend com linhas opcionais.
+- **KB** (37 commits): sino com  (user-notifications 2026.11.6, backup 2026.11.12),  2026.11.16 ( em transação própria), pasta por tenant do export (backup 2026.11.21) e do avatar (security 2026.11.21),  2026.11.7 sem prefixo-raiz (bucket por tipo mais pasta do tenant) e CNPJ alfanumérico (security .21, login-tenancy .31, subdomain-tenancy .32; validado em produção no Display).
+
 ## [0.8.4] — 2026-11-19
 
 ### Alterado
