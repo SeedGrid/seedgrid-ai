@@ -117,6 +117,10 @@ Com `seedgrid.filemanagement.registry-table.enabled=true`, cada `store` grava um
 
 Cada um desses três providers aceita `auth-mode=credentials` (padrão, o de sempre) ou `auth-mode=consent`: o arquivo vai para o armazenamento **do usuário que concedeu acesso** (OAuth), e não para uma conta do aplicativo. A lib **não conhece usuário, tenant nem permission** e não depende de `security`: o host implementa o SPI `StorageCredentialSource` e guarda só o *refresh token* cifrado; a lib renova o token de acesso. Sem fonte de credencial, o modo `consent` falha fechado (`StorageCredentialSourceMissingException`). O fluxo completo (início, retorno, URL fixa por produto, o que o front faz) está em [[SeedGrid/Extensions/filemanagement/Guia-do-host-consentimento|Guia do host: consentimento]]; a decisão, na ADR 57 da KB de plataforma.
 
+## Guarde a chave que o `store` devolveu (não recomponha à mão)
+
+Quem grava um arquivo deve **guardar o `StorageKey` que o `store` devolveu** e usá-lo para ler, apagar e gerar URL. Recompor o caminho no host (`<prefixo>/<arquivo>`) ignora a pasta do tenant que as extensions põem na frente (`backup` e `security` a partir de 2026.11.21) e pode apontar para outro lugar. A pasta do tenant vem de `commons.TenantProvider.getStorageNamespace()`, sanitizada; não derive a pasta do tenant de outro dado. Trocar a pasta não move arquivos antigos: chaves antigas continuam válidas e as novas gravações usam a pasta nova.
+
 ## Limitações
 
 - `publicRead` só tem efeito no S3 (ACL `public-read`). **Confirmado.**

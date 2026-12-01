@@ -192,6 +192,8 @@ Todas são `String` não-`Optional`; `SecurityLinkBuilder` ainda valida em uso: 
 
 ### 2.10 Avatar (`seedgrid.security.avatar.*`)
 
+**Pasta do tenant (`security` 2026.11.21, plano P200).** O `UserAvatarService` põe na frente do caminho a pasta devolvida por `commons.TenantProvider.getStorageNamespace()`: `<namespace>/avatars/users/<publicId>/<UUID>.<ext>` e `<namespace>/avatars/defaults/<UUID>.<ext>` (os trechos `avatars/users` e `avatars/defaults` continuam sendo `user-prefix` e `default-prefix`). Sem tenancy (login-tenancy, standalone) o `SingleTenantProvider` devolve vazio e o caminho fica como antes. O valor vem de fora e é sanitizado ao montar o caminho. **Confirmado:** `UserAvatarService#safeNamespace`. **Não provado:** em nuvem real (os testes são unitários, com mocks); avatares gravados antes da .21 ficam no caminho antigo (**Inferência**: a leitura usa o endereço gravado no usuário; não foi testada a leitura de um avatar antigo depois do upgrade).
+
 O mapa por backend é repassado ao `FileStorageRegistry` da lib filemanagement (`fileStorageRegistry.get(storageType, config)`), com as chaves internas `base-path`, `bucket`, `region`, `access-key`, `secret-key`, `endpoint`, `connection-string`, `container`, `account-name`, `account-key`, `root-folder-id`, `credentials-file`, `credentials-json`, `client-id`, `client-secret`, `tenant-id`, `root-folder-path`, `project-id`. Validação de obrigatoriedade por backend fica na filemanagement (não confirmada aqui — ver [[SeedGrid/Extensions/filemanagement/Configuracao|Configuração da filemanagement]]).
 
 | Propriedade | Tipo | Valores aceitos | Padrão | Obrigatória | Comportamento | Uso | Relações | Fase | Origem |

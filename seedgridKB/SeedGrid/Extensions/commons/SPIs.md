@@ -119,7 +119,7 @@ Gerência de tenant para os módulos que funcionam em ambiente single-tenant e m
 
 **Padrão (`@DefaultBean`):**
 
-- `SingleTenantProvider` — Devolve sempre um único tenant `default` e não faz nada ao definir ou limpar o tenant.
+- `SingleTenantProvider` — Devolve sempre um único tenant `default` e não faz nada ao definir ou limpar o tenant; o `getStorageNamespace()` dele é vazio.
 
 **Outras implementações no repositório** (para consultar como exemplo):
 
@@ -133,6 +133,7 @@ Gerência de tenant para os módulos que funcionam em ambiente single-tenant e m
 | `void setCurrentTenant(String tenantId)` | Define o tenant da thread/requisição corrente. |
 | `void clearCurrentTenant()` | Limpa o tenant corrente. |
 | `String getCurrentTenant()` | Identificador do tenant corrente, ou `null` se não houver. |
+| `default Optional<String> getStorageNamespace()` (commons 2026.11.5) | Pasta do tenant para montar caminhos de arquivo. O padrão é `Optional.ofNullable(getCurrentTenant())`: todo provider multitenant, inclusive de hosts de terceiros, ganha a pasta sem mudar código. Só o `SingleTenantProvider` sobrescreve e devolve `Optional.empty()` (sem tenancy, o caminho fica como antes). **Quem usa deve sanitizar o valor** (`/`, `\`, `..`), porque o nome vem de fora. |
 
 **Exemplo de implementação:**
 

@@ -86,7 +86,7 @@ sequenceDiagram
     end
     W->>S: claimJob → RUNNING
     S->>E: validate + export(ExportContext)
-    E->>FS: store(zip) em <schema>/exports
+    E->>FS: store(zip) em <tenant>/exports
     S->>S: DONE, expiresAt = agora + retention-days, SgUserEvent
     N->>C: e-mail "backup pronto" (retry) → DONE_NOTIFIED
     C->>API: GET /exports/{jobId}/download
@@ -168,10 +168,22 @@ public class MeuBackupExporter implements BackupExporter {
 
 - **Exports antigos** (sem UUID) continuam baixáveis: o download usa a `storage_key` do artefato.
 - **Exports já sobrescritos não têm como ser recuperados** (o conteúdo original se perdeu).
-- O `backup` segue **agnóstico de tenant**: não há prefixo por tenant no diretório (isso exigiria um SPI novo; descartado). Com o UUID não há colisão, mas todos os tenants gravam em `public/exports`.
+- O `backup` segue **agnóstico de produto**, mas a pasta do export passou a ser a do **tenant** a partir da 2026.11.21 (ver a seção abaixo); com o UUID no nome não há colisão de arquivo, e a pasta separa os tenants no bucket.
 - **Detecção em produção:** a consulta de leitura `scripts/p200-detecta-exports-misturados.sql` (repositório de trabalho) procura a mesma `storage_key` em bancos de tenants diferentes, divergência de sha256 e nomes do mesmo segundo entre tenants.
 
 **Provas:** `ExportFileNamesTest` (mesmo schema no mesmo segundo gera nomes diferentes; 2000 gerações concorrentes em 16 threads sem colisão; formato; schema nulo); o guardião `TenantBackupIsolationGuardianIT` (10 casos HTTP, 2 tenants reais; ver [[SeedGrid/Extensions/subdomain-tenancy/Visao-geral]]), que reprova no `backup` antigo e passa 10/10 no .19; e a spec de e2e de export concorrente, que passou contra os pacotes publicados (5 rodadas, cada ZIP só com dados do próprio tenant). **Não testado:** Mongo no `backup`; exports `DOMAIN` e `SQL_DUMP` concorrentes (só RAW e CSV_ZIP); o espelho Rust, que **ainda tem o mesmo defeito** (plano P35, tarefa TRP.13).
+
+## Pasta do export por tenant (`backup` 2026.11.21, plano P200)
+
+Os exporters `CSV_ZIP` e `SQL_DUMP_ZIP` gravam em `<tenant>/exports/<arquivo>` (`ExportStoragePrefix.of(tenant, databaseSchema)`, **Confirmado**). Antes (até a 2026.11.20) a pasta era `<schema>/exports`, e em banco dedicado por tenant o schema é `public` para todos, então todos os tenants caíam em `public/exports`.
+
+- **Subdomain-tenancy com banco por tenant:** a pasta é o nome do tenant (`tokeninfo/exports/...`).
+- **Host schema-por-tenant:** tenant = schema, igual ao comportamento anterior.
+- **Backup sozinho e login-tenancy** (host sem tenancy): `public/exports`, igual ao anterior.
+- **Sanitização:** o nome do tenant vem de fora, então só passam letras, dígitos, `.`, `_` e `-`; qualquer outro caractere (inclusive `/` e `\`) vira `_`, e um nome vazio ou só de pontos é recusado. Sem tenant utilizável, cai no schema (mesma regra) e, sem ele, em `exports`.
+- **Não há propriedade nova:** a pasta vem do `TenantProvider` do host. O nome do arquivo (`export_<schema>_<data>_<uuid>.zip`) não mudou.
+- **O que não mudou:** exports antigos continuam baixáveis, porque o download usa a `storage_key` gravada no artefato.
+- **Não provado:** em nuvem real (MinIO, S3, GCS etc.). Os testes usam Postgres e o storage filesystem. **Verificado em produção pelo dono (Display, 2026-12-01):** o export gravou em `<tenant>/exports/...` dentro do bucket do backup.
 
 ## Anotações
 
