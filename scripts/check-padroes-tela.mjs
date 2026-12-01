@@ -12,6 +12,8 @@
 //  8. `console.log/debug/info` que imprime requisicao, cabecalho, corpo, token, cookie ou senha (FE-47, P193): vaza segredo no console do navegador.
 //  9. cadastro de empresa (company_edit/page.tsx e SignupForm.tsx; FE-39): sem SgInputText para documento, telefone, CEP ou e-mail; SgInputCNPJ com validateWithPublicaCnpj e onPublicaCnpjResult; SgInputPostalCode com validateWithViaCep e onViaCepResult; sem seletor PF/PJ (Tipo de pessoa).
 // 10. FE-45: se o sgUserMenu tem "Configuracoes" e a rota dela TAMBEM e' item do menu lateral (data.ts), reprova; sem "Configuracoes" no sgUserMenu nao reprova.
+// 11. FE-49 (P194.F1.T2): tela `*_edit/page.tsx` com SgButton que GRAVA (onClick com submit/save/salvar/gravar ou `onClick={onSubmit}`) precisa de ao menos um
+//     SgButton com `enabled={... saveReady ...}` (Salvar desabilitado ate ser valido na criacao ou alterado na edicao). Excecoes: export_edit e model_edit.
 // Sem dependencias.  node scripts/check-padroes-tela.mjs [--dir <pasta>] [--baseline <arquivo>|--no-baseline]
 // Baseline: violacoes ja conhecidas das copias da KB ainda nao sincronizadas com o boilerplate corrigido.
 // Violacao nova reprova; entrada do baseline que deixou de ocorrer tambem reprova (apague-a: o baseline so encolhe).
@@ -66,6 +68,14 @@ for (const f of walk(root)) {
       const campo = hit.find((h) => MASCARADO.test(h));
       if (campo) add('campo-mascarado', f, `SgInputText para ${campo.replace(/\s+/g, ' ')}: use o componente com mascara (documento, telefone, CEP)`);
     }
+  }
+  if (/_edit\/page\.tsx$/.test(r) && !/(^|\/)(export_edit|model_edit)\//.test(r)) {
+    // FE-49: o Salvar so habilita quando valido (criacao) ou alterado (edicao): `enabled={saveReady}` (use-dirty), sem guarda extra
+    const src = read(f);
+    const botoes = [...src.matchAll(/<SgButton\b/g)].map((m) => tagAttrs(src, m.index + m[0].length));
+    const grava = botoes.some((a) => /\bonClick\s*=\s*\{\s*(?:onSubmit\b|\(\s*\)\s*=>\s*(?:void\s+)?(?:submit|save|salvar|gravar)\w*\s*\()/i.test(a));
+    const gate = botoes.some((a) => /\benabled\s*=\s*\{[^}]*saveReady/.test(a));
+    if (grava && !gate) add('salvar-sem-gate', f, 'SgButton que grava sem `enabled={saveReady}`: o Salvar tem de nascer desabilitado e so habilitar quando valido (criacao) ou alterado (edicao); use lib/use-dirty (FE-49)');
   }
   if (/(^|\/)(security\/companies\/company_edit\/page|auth\/SignupForm)\.tsx$/.test(r) && !/(^|\/)admin\//.test(r)) {
     // FE-39: cadastro de empresa e' sempre pessoa juridica, com os componentes certos e a busca ligada
@@ -174,7 +184,7 @@ for (const f of walk(root)) {
   }
   if (/\.(tsx?|mjs|js)$/.test(r) && !/\.(test|spec)\./.test(r)) {
     // 8. console.log/debug/info que imprime requisicao, cabecalho, corpo, token ou senha (FE-47, P193)
-    const SENSIVEL = /(authorization|headers?|body|token|password|senha|cookie|api[-_ ]?key|curl|requestinit)/i;
+    const SENSIVEL = /(authorization|headers?|\bbody\b|token|password|senha|cookie|api[-_ ]?key|\bcurl\b|requestinit)/i;
     for (const m of read(f).matchAll(/console\.(?:log|debug|info)\s*\(([^;]*?)\)\s*;?\s*$/gm)) {
       if (SENSIVEL.test(m[1])) add('console-log-sensivel', f, `console.${m[0].slice(8, 12).replace(/\W/g, '')} com dado sensivel (requisicao, cabecalho, corpo, token ou senha): nao logue isso (FE-47)`);
     }

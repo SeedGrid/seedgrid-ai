@@ -175,3 +175,25 @@ test('P180.F2.T17: nome fixo do produto em tela reprova; brand.ts, logo, comenta
     assert.equal(r.code, 0, r.out);
   });
 });
+
+test('FE-49 (P194.F1.T2): Salvar que grava sem enabled={saveReady} reprova; com saveReady e as excecoes passam', () => {
+  const sem = '<SgButton\n  label="Salvar"\n  enabled={!submitting}\n  onClick={() => submitUser()}\n/>';
+  withTree({ 'frontend/app/security/users/user_edit/page.tsx': sem }, (dir) => {
+    const r = run(dir);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /salvar-sem-gate/);
+  });
+  withTree({ 'admin/app/plans/plan_edit/page.tsx': '<SgButton label="Salvar" onClick={onSubmit} />' }, (dir) => {
+    assert.equal(run(dir).code, 1);
+  });
+  withTree({ 'frontend/app/security/users/user_edit/page.tsx': '<SgButton\n  label="Salvar"\n  enabled={saveReady}\n  onClick={() => submitUser()}\n/>' }, (dir) => {
+    assert.equal(run(dir).code, 0);
+  });
+  // sem botao que grava (so navega) e telas de excecao nao reprovam
+  withTree({ 'frontend/app/x/x_edit/page.tsx': '<SgButton label="Voltar" onClick={() => router.push("/x")} />' }, (dir) => {
+    assert.equal(run(dir).code, 0);
+  });
+  withTree({ 'frontend/app/backup/export_edit/page.tsx': sem, 'admin/app/ai/models/model_edit/page.tsx': sem }, (dir) => {
+    assert.equal(run(dir).code, 0);
+  });
+});
