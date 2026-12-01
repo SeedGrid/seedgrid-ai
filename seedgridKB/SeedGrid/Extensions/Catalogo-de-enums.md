@@ -128,6 +128,7 @@ Como ler: **Quarkus** = enum Java; **Rust** = enum do crate equivalente (variant
 | `SignupOutcome` | Quarkus | subdomain-tenancy | CREATED, UPDATED_PENDING | JSON de POST /public/tenants | [[SeedGrid/Extensions/subdomain-tenancy/Enums#SignupOutcome\|subdomain-tenancy/SignupOutcome]] |
 | `TenantHealthCode` | Quarkus | subdomain-tenancy | OK, INVALID_TENANT, TENANT_NOT_FOUND, TENANT_INACTIVE, DATABASE_UNREACHABLE, MIGRATION_PENDING, MIGRATION_RUNNING, MIGRATION_FAILED | idem | [[SeedGrid/Extensions/subdomain-tenancy/Enums#TenantHealthCode\|subdomain-tenancy/TenantHealthCode]] |
 | `TenantHealthStatus` | Quarkus | subdomain-tenancy | UP, DOWN, OUT_OF_SERVICE | JSON de GET /internal/health/tenants/{id} | [[SeedGrid/Extensions/subdomain-tenancy/Enums#TenantHealthStatus\|subdomain-tenancy/TenantHealthStatus]] |
+| `TenantLoginEligibility.Status` | Quarkus | subdomain-tenancy | OK, NOT_FOUND, NOT_ACTIVATED | retorno de TenantLoginEligibility.check(tenantId), usado pelo TenantMigrationGateFilter antes de enfileirar migração | [[SeedGrid/Extensions/subdomain-tenancy/Enums#TenantLoginEligibility.Status\|subdomain-tenancy/TenantLoginEligibility.Status]] |
 | `TenantMigrationDecision` | Quarkus | subdomain-tenancy | READY, IN_PROGRESS, FAILED | retorno de TenantMigrationCoordinator; JSON de POST /internal/migrations/tenants/{id}/trigger | [[SeedGrid/Extensions/subdomain-tenancy/Enums#TenantMigrationDecision\|subdomain-tenancy/TenantMigrationDecision]] |
 | `TenantMigrationStatus` | Quarkus | subdomain-tenancy | PENDING, READY, MIGRATING, FAILED | coluna sg_tenant_migration_state.status; JSON de /internal/migrations, /internal/health; resposta 503 do gate de login | [[SeedGrid/Extensions/subdomain-tenancy/Enums#TenantMigrationStatus\|subdomain-tenancy/TenantMigrationStatus]] |
 | `AssemblyError` | Rust | subdomain-tenancy | Migration | erros | [[SeedGrid/Extensions/subdomain-tenancy/Rust#Enums\|subdomain-tenancy/AssemblyError]] |
@@ -189,7 +190,7 @@ Como ler: **Quarkus** = enum Java; **Rust** = enum do crate equivalente (variant
 | runtime | 2 |
 | security | 13 |
 | security-social | 1 |
-| subdomain-tenancy | 15 |
+| subdomain-tenancy | 16 |
 | user-notifications | 1 |
 | whatsapp | 25 |
-| **Total** | **151** |
+| **Total** | **152** |

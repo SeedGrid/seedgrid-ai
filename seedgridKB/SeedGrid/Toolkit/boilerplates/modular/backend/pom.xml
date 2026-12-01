@@ -20,13 +20,13 @@
         <quarkus.package.jar.type>fast-jar</quarkus.package.jar.type>
 
         <!-- Modelo "modular": sem tenancy, logo sem o BOM do login-tenancy. As versoes da foundation
-             ficam explicitas aqui, as mesmas do seedgrid-login-tenancy-parent 2026.11.9. Cada
+             ficam explicitas aqui, as mesmas do seedgrid-login-tenancy-parent 2026.11.31 (e do subdomain-tenancy-parent 2026.11.32). Cada
              extension opcional que o sg-new-product acrescentar traz a sua <version> junto da
              dependencia; mantenha-as alinhadas com estas. -->
-        <seedgrid.security.version>2026.11.20</seedgrid.security.version>
+        <seedgrid.security.version>2026.11.21</seedgrid.security.version>
         <seedgrid.audit.version>2026.11.16</seedgrid.audit.version>
         <seedgrid.privacy.version>2026.11.1</seedgrid.privacy.version>
-        <seedgrid.commons.version>2026.11.4</seedgrid.commons.version>
+        <seedgrid.commons.version>2026.11.5</seedgrid.commons.version>
         <seedgrid.resilience.version>2026.11.0</seedgrid.resilience.version>
         <seedgrid.user-notifications.version>2026.11.9</seedgrid.user-notifications.version>
         <!-- No seedgrid-filemanagement o minio e <optional>: nao chega transitivo. -->

@@ -21,6 +21,7 @@ Nenhuma propriedade de configuração desta extension é tipada por enum (todas 
 | [[#TenantHealthStatus]] | `health/TenantHealthStatus.java` | JSON de `GET /internal/health/tenants/{id}` | Sim |
 | [[#TenantHealthCode]] | `health/TenantHealthCode.java` | idem | Sim |
 | [[#SignupOutcome]] | `services/TenantService.java` (aninhado) | JSON de `POST /public/tenants` | Sim |
+| [[#TenantLoginEligibility.Status]] | `services/TenantLoginEligibility.java` (aninhado) | retorno de `TenantLoginEligibility.check(tenantId)`, usado pelo `TenantMigrationGateFilter` antes de enfileirar migração | Sim |
 
 Caminhos relativos a `java/seedgrid-quarkus-ext-subdomain-tenancy/runtime/src/main/java/br/com/seedgrid/subdomaintenancy/`.
 
@@ -105,6 +106,18 @@ stateDiagram-v2
 | `UPDATED_PENDING` | Já existia cadastro pendente (e-mail não validado) com o mesmo `subdomain`; foi atualizado e o OTP reenviado | HTTP **200** | — |
 
 - **JSON:** `name()` em `status` do corpo de `POST /public/tenants` (com `emailDelivered` e `result`). Não persistido.
+
+## TenantLoginEligibility.Status
+
+`br.com.seedgrid.subdomaintenancy.services.TenantLoginEligibility.Status` (enum aninhado público; **Confirmado**). Responde "o tenant do host pode tentar login?" consultando só o master (`sg_tenants`): nunca abre o banco do tenant e nunca grava estado de migração.
+
+| Valor | Significado | Efeito / onde é tratado | Observações |
+|---|---|---|---|
+| `OK` | Cadastrado e com e-mail validado (banco criado em `validateTenant`) | O gate segue o fluxo normal | — |
+| `NOT_FOUND` | Não há linha em `sg_tenants` para o subdomínio | O gate recusa antes de enfileirar migração | — |
+| `NOT_ACTIVATED` | Há linha, mas o e-mail ainda não foi validado: o banco do tenant ainda não foi criado | O gate recusa antes de enfileirar migração | — |
+
+- **JSON:** não é serializado; é só retorno interno de `check(tenantId)` (subdomínio normalizado em minúsculas).
 
 ## Enums de outras bibliotecas expostos pela extension
 

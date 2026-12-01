@@ -723,7 +723,7 @@ test('planos: omitidos, o padrao e um plano de assinatura (P125.F1.T5)', async (
   assert.deepEqual(JSON.parse(ler(destino, 'produto.json')).billing.planos, ['Assinatura']);
 });
 
-test('business-days ausente: o gerador apaga os testes do host que exercitam a extension e tira o pacote de entidade do Hibernate (host nao testa extension)', async () => {
+test('business-days: o host gerado nao tem testes de business-days (com ou sem a opcao) e o pacote de entidade do Hibernate so entra com a opcao (host nao testa extension)', async () => {
   const E2E = 'backend/src/test/java/br/com/acme/portal/api/e2e/';
   const PACOTE = 'br.com.seedgrid.businessdays.entities';
   const props = 'backend/src/main/resources/application.properties';
@@ -737,8 +737,8 @@ test('business-days ausente: o gerador apaga os testes do host que exercitam a e
   // b2b sem a extension: os 2 testes de empresa obrigatoria/regiao saem
   const b2b = await gerar({ ...B2B, extensoes: [] });
   for (const t of ['B2bCompanyRequiredE2ETest', 'B2bCompanyRegionE2ETest']) assert.ok(!existsSync(join(b2b.destino, E2E + t + '.java')), t);
-  // com a extension marcada nada disso muda
+  // com a extension marcada o pacote continua; os testes de business-days NAO voltam ao host (b5b91f8: o host nao testa extension; a cobertura vive no modulo integration-tests-host-real do subdomain-tenancy)
   const com = await gerar({ ...SUB, extensoes: ['business-days'] });
-  for (const t of ['BusinessDaysE2eTest', 'BusinessDaysRegionE2eTest']) assert.ok(existsSync(join(com.destino, E2E + t + '.java')), t);
+  for (const t of ['BusinessDaysE2eTest', 'BusinessDaysRegionE2eTest']) assert.ok(!existsSync(join(com.destino, E2E + t + '.java')), t);
   assert.ok(ler(com.destino, props).includes(PACOTE), 'com a extension o pacote continua');
 });
