@@ -10,6 +10,9 @@ import { levantarReferencias } from '../src/core/pins.js';
 import { bundledContentDir } from '../src/core/env.js';
 import type { BuildRunner } from '../src/core/pins.js';
 import { cleanupAll, copyContent, editManifest, snapshot, tempProject, writeText } from './helpers.js';
+import { CASOS } from './varredura-casos.js';
+
+const registro = JSON.parse(await readFile(path.join(bundledContentDir(), 'SeedGrid', 'Toolkit', 'skills', 'sg-diagnostico', 'data', 'regras-por-versao.json'), 'utf8'));
 
 after(cleanupAll);
 
@@ -136,6 +139,32 @@ describe('update varre o produto, sobe os pins e cria o plano de correção (P20
     await writeText(project, 'frontend/app/a/page.tsx', LIMPOS['frontend/app/a/page.tsx']!);
     const v = spawnSync(process.execPath, [path.join(project, '.ai', 'skills', 'sg-diagnostico', 'scripts', 'varredura.mjs'), '--dir', project, '--regra', 'FE-43', '--json'], { encoding: 'utf8' });
     assert.equal(v.status, 0, v.stdout);
+  });
+
+  test('uma violação plantada de CADA regra com check: tabela e plano cobrem todas; controle.mjs status sem aviso', async () => {
+    const plantadas: Record<string, string> = {};
+    Object.values(CASOS).forEach((c, i) => {
+      for (const [rel, txt] of Object.entries(c.ruim)) plantadas[`c${i}/${rel}`] = txt;
+    });
+    const project = await produtoDefasado(plantadas, '0.8.0');
+    const res = await updateCommand({ project, semPins: true });
+    const out = res.lines.join('\n');
+    const ids = (registro.regras as { id: string; check?: unknown }[]).filter((r) => r.check).map((r) => r.id);
+    assert.ok(ids.length >= 14);
+    for (const id of ids) assert.match(out, new RegExp(`^\\s+${id}\\s+[1-9]\\d*x`, 'm'), `${id} ausente da tabela`);
+    const nomes = await planos(project);
+    assert.equal(nomes.length, 1);
+    const arq = path.join(project, 'docs', 'ai', 'plans', nomes[0]!);
+    const plano = await readFile(arq, 'utf8');
+    for (const id of ids) assert.match(plano, new RegExp(`Corrigir ${id}:`), `${id} ausente do plano`);
+    const ctl = path.join(project, '.ai', 'skills', 'sg-plan-goal', 'scripts', 'controle.mjs');
+    const st = spawnSync(process.execPath, [ctl, arq, 'status'], { encoding: 'utf8' });
+    assert.equal(st.status, 0, st.stderr);
+    assert.equal(st.stderr.trim(), '', st.stderr);
+    // uma fase por tema, mais a conferência à mão e a fase FIM
+    const fases = [...plano.matchAll(/^## Fase (\S+) — (.+)$/gm)].map((m) => m[2]!);
+    assert.ok(fases.includes('Botões e formulários') && fases.includes('Menu e navegação'), fases.join(' | '));
+    assert.ok(fases.some((f) => /Conferir à mão/.test(f)));
   });
 
   test('segundo update (produto em dia): nenhuma regra nova, nenhum pin, nenhum plano novo (controle negativo)', async () => {
