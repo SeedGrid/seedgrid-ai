@@ -2,9 +2,9 @@
 
 Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão do pacote (`package.json`) é a mesma do conteúdo (`seedgridKB/manifest.json`). Atualize este arquivo no mesmo commit do bump.
 
-## [Não publicado]
+## [0.8.5] — 2026-12-02
 
-> Rascunho da doc (2026-12-01) para a próxima release (sugestão 0.8.5; P180.FIM.T1). Só registra o que já está commitado desde a 0.8.4. Boilerplates sincronizados com a `main` `7e89a63`; `npm test` 363/363, `check-catalogo-pins` ok e 0 pacotes atrasados. **Falta para publicar:** o "pode" do dono no chat da doc.
+> Release 0.8.5 (P180.FIM.T1). Só registra o que já está commitado desde a 0.8.4. Boilerplates sincronizados com a `main` `7e89a63`; `npm test` 363/363, `check-catalogo-pins` ok e 0 pacotes atrasados.
 
 ### Adicionado
 - **Regras de front**: `FE-43` (`enabled`, nunca `disabled`, com `check-sg-enabled`), `FE-44` (Empresas e Segurança por último no menu), `FE-45` (Configurações no `sgUserMenu`), `FE-46` (botão que grava devolve a Promise; gravação só pelo botão), `FE-47` (nunca imprimir requisição, cabeçalho, corpo, token ou senha no console), `FE-48` (ação do sino registrada pelo módulo dono do tipo) e `FE-49` (Salvar só habilitado quando válido na criação ou alterado na edição, `saveReady`).
