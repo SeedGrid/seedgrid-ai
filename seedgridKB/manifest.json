@@ -45,7 +45,9 @@
         "templates/decisao-arquitetura.md",
         "templates/relatorio-validacao.md",
         "templates/especificacao-de-tela.md",
-        "templates/demanda.md"
+        "templates/demanda.md",
+        "templates/spec-entidade.md",
+        "templates/spec-fluxo.md"
       ]
     },
     {
@@ -60,7 +62,8 @@
         "references/fluxo-de-trabalho.md",
         "references/mcp-de-componentes-react-e-flutter.md",
         "references/mock-do-back-com-mockoon.md",
-        "references/roteiro-de-prova-de-comportamento.md"
+        "references/roteiro-de-prova-de-comportamento.md",
+        "references/spec-de-dominio.md"
       ]
     },
     {
