@@ -238,6 +238,14 @@
       ]
     },
     {
+      "id": "skill:sg-auditar-produto",
+      "type": "skill",
+      "name": "sg-auditar-produto",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
       "id": "skill:sg-diagnostico",
       "type": "skill",
       "name": "sg-diagnostico",

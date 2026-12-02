@@ -17,7 +17,7 @@ import { TK, cleanupAll, copyContent, editManifest, readText, snapshot, tempProj
 
 after(cleanupAll);
 
-const SKILLS = ['sg-adr', 'sg-branch-status', 'sg-bump', 'sg-check-secrets', 'sg-code-review', 'sg-componente', 'sg-crud-back', 'sg-crud-front', 'sg-crud-front-flutter', 'sg-dev-env', 'sg-diagnostico', 'sg-docs-index', 'sg-new-product', 'sg-new-screen', 'sg-new-skill', 'sg-plan-change', 'sg-plan-goal', 'sg-release', 'sg-review', 'sg-validate-change'];
+const SKILLS = ['sg-adr', 'sg-auditar-produto', 'sg-branch-status', 'sg-bump', 'sg-check-secrets', 'sg-code-review', 'sg-componente', 'sg-crud-back', 'sg-crud-front', 'sg-crud-front-flutter', 'sg-dev-env', 'sg-diagnostico', 'sg-docs-index', 'sg-new-product', 'sg-new-screen', 'sg-new-skill', 'sg-plan-change', 'sg-plan-goal', 'sg-release', 'sg-review', 'sg-validate-change'];
 const AGENTS = ['a11y-i18n', 'arquiteto', 'backend-java', 'backend-rust', 'dados-migracao', 'documentador', 'frontend-flutter', 'frontend-react', 'frontend-tester', 'qa', 'revisor', 'seguranca', 'ux-design'];
 
 /** Gera uma nova versão de conteúdo alterando uma regra. */
