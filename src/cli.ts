@@ -30,7 +30,7 @@ const HELP = `seedgrid-ai — instala o SeedGrid AI Toolkit em projetos locais (
 Comandos:
   install   Instala o comando seedgrid-ai nesta máquina (npm install -g), para usar sem npx; não altera nenhum projeto
   init      Instala o toolkit (regras, papéis, skills, base de conhecimento) no projeto; idempotente
-  update    Leva o projeto ao conteúdo da versão do CLI em execução (use npx @seedgrid/ai-toolkit@latest para a mais nova)
+  update    Leva o projeto ao conteúdo da versão do CLI em execução (use npx @seedgrid/ai-toolkit@latest para a mais nova), varre o produto contra as regras novas, sobe os pins de extension/npm (git limpo) e cria o plano de correção
   status    Mostra versões, opções e divergências da instalação
   doctor    Diagnostica sintaxe, consistência e limitações; --probe confirma a descoberta real no Codex
   remove    Remove só o que o toolkit instalou e continua intacto
@@ -41,7 +41,7 @@ Comandos:
 Uso:
   seedgrid-ai install  [--dry-run]
   seedgrid-ai init     [--target claude|codex|both] [--mode shared|native] [--source <pasta>] [--dry-run] [--no-develop]
-  seedgrid-ai update   [--target ...] [--mode ...] [--source <pasta>] [--dry-run]
+  seedgrid-ai update   [--target ...] [--mode ...] [--source <pasta>] [--dry-run] [--sem-varredura] [--sem-pins]
   seedgrid-ai status
   seedgrid-ai doctor   [--probe]
   seedgrid-ai remove   [--dry-run]
@@ -52,6 +52,8 @@ Opções comuns:
   --project <caminho>  Projeto alvo (padrão: pasta atual)
   --json               Saída JSON para scripts
   --dry-run            Mostra o plano sem escrever nenhum arquivo
+  --sem-varredura      (update) Não varre o produto contra as regras novas do AIDLC nem cria o plano de correção
+  --sem-pins           (update) Não atualiza os pins de extension (pom.xml) e de pacote npm (package.json) do produto
   --no-develop         (init) Em pasta nova cria só a branch main, sem a develop (usado pelo seedgrid-ai-plt)
   --probe              (doctor) Confirma a descoberta real onde a ferramenta oferece sonda local
                        (Codex: codex debug prompt-input; não chama o modelo, mas inicia a CLI com sua configuração)
@@ -72,7 +74,7 @@ type Handler = (opts: CommandOptions) => Promise<CommandResult>;
 const COMMANDS: Record<string, { handler: Handler; allowed: string[] }> = {
   install: { handler: selfInstallCommand, allowed: ['dry-run'] },
   init: { handler: initCommand, allowed: ['target', 'mode', 'source', 'dry-run', 'no-develop'] },
-  update: { handler: updateCommand, allowed: ['target', 'mode', 'source', 'dry-run'] },
+  update: { handler: updateCommand, allowed: ['target', 'mode', 'source', 'dry-run', 'sem-varredura', 'sem-pins'] },
   status: { handler: statusCommand, allowed: [] },
   doctor: { handler: doctorCommand, allowed: ['probe'] },
   remove: { handler: removeCommand, allowed: ['dry-run'] },
@@ -123,6 +125,8 @@ export async function main(argv: string[]): Promise<number> {
         tool: { type: 'string' },
         full: { type: 'boolean' },
         'no-develop': { type: 'boolean' },
+        'sem-varredura': { type: 'boolean' },
+        'sem-pins': { type: 'boolean' },
         'no-update-check': { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
@@ -147,7 +151,7 @@ export async function main(argv: string[]): Promise<number> {
     console.error(`Comando desconhecido: ${positionals.join(' ')}\n\n${HELP}`);
     return EXIT_ERROR;
   }
-  for (const opt of ['target', 'mode', 'source', 'dry-run', 'probe', 'tool', 'full', 'no-develop'] as const) {
+  for (const opt of ['target', 'mode', 'source', 'dry-run', 'probe', 'tool', 'full', 'no-develop', 'sem-varredura', 'sem-pins'] as const) {
     if (values[opt] !== undefined && !command.allowed.includes(opt)) {
       console.error(`A opção --${opt} não se aplica ao comando ${name}.`);
       return EXIT_ERROR;
@@ -165,6 +169,8 @@ export async function main(argv: string[]): Promise<number> {
     tool: values.tool,
     full: values.full ?? false,
     noDevelop: values['no-develop'] ?? false,
+    semVarredura: values['sem-varredura'] ?? false,
+    semPins: values['sem-pins'] ?? false,
   };
   // Consulta somente leitura ao npm; nunca com --source (conteúdo local em teste).
   const checkUpdates = ['init', 'update', 'status', 'doctor'].includes(name) && !values['no-update-check'] && !opts.source;

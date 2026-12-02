@@ -31,6 +31,16 @@ Ao mudar conteúdo, aumente `contentVersion` e, para publicar, a versão do paco
 - Skill: crie `seedgridKB/SeedGrid/Toolkit/skills/<nome>/SKILL.md` (+ recursos) e um componente `skill:<nome>`.
 - Rode `node dist/cli.js validate` e `npm test`.
 
+## Regra nova do AIDLC: check, significado e versão no registro (P206)
+
+O `seedgrid-ai update` só enxerga, nos produtos já gerados, o que tem check. Toda regra nova (ou correção de regra) entra **no mesmo commit** com:
+
+1. uma entrada em `seedgridKB/SeedGrid/Toolkit/skills/sg-diagnostico/data/regras-por-versao.json`: `id`, `titulo`, `versao` (a próxima versão do AIDLC, ou a do check se a regra é mais antiga), `tema` (vira a fase do plano de correção), `significado`, `exemplo`, `correcao` e `nota` (nota da KB que **existe**);
+2. um check em `sg-diagnostico/scripts/checks/` (`--dir`, `--json`, `--regra`, `--ignore`; reaproveite `check-padroes-tela.mjs`) listado em `check.regras`, **ou** `conferirAMao` com o que olhar, ou `verificadoPor` quando outro check já cobre;
+3. o caso ruim e o bom da regra em `tests/varredura-casos.ts` (controle negativo; o teste reprova regra de check sem caso).
+
+O `update` roda as regras com `de < versao <= ate`; `versao` acima do conteúdo reprova o teste. Mudou o comportamento do `update`? Rode também `tests/update-varredura.test.ts` (produto defasado de ponta a ponta, com o build injetado: nenhum teste sobe Maven nem produto).
+
 ## Ampliando os adaptadores
 
 Antes de gerar qualquer campo novo para uma ferramenta, confira a documentação oficial atual e a versão instalada, faça o smoke test e registre o resultado em [compatibilidade.md](compatibilidade.md). Não acrescente versões a `validatedVersions` sem esse teste.

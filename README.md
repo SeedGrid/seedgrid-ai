@@ -84,7 +84,9 @@ seedgrid-ai status                               # versões, opções e divergê
 seedgrid-ai doctor                               # diagnóstico de sintaxe, consistência e limitações
 seedgrid-ai doctor --probe                       # + confirma descoberta real no Codex (sem chamar o modelo)
 seedgrid-ai update --dry-run                     # plano da atualização
-seedgrid-ai update                               # aplica o conteúdo empacotado no CLI em execução
+seedgrid-ai update                               # aplica o conteúdo empacotado no CLI em execução, varre o produto, sobe os pins e cria o plano de correção
+seedgrid-ai update --sem-varredura               # só o conteúdo (sem varredura nem plano)
+seedgrid-ai update --sem-pins                    # não sobe as versões de extension/pacote npm
 seedgrid-ai remove --dry-run
 seedgrid-ai remove
 seedgrid-ai validate --source ./seedgridKB          # valida uma fonte de conteúdo
@@ -111,6 +113,16 @@ Executa a skill `sg-review` na ferramenta de IA instalada, em modo não interati
 - Exige o toolkit instalado (`init`) com a skill `sg-review` (`update` leva as skills novas a projetos já instalados).
 
 Depois de instalar ou atualizar, **abra uma nova sessão** do Claude Code ou do Codex. Não há recarga garantida em todas as ferramentas.
+
+## O que o `update` faz no produto (P206)
+
+Além de levar o conteúdo do toolkit (skills, regras, KB), o `update` olha o código do produto, **sem alterá-lo além das versões**:
+
+1. **Varredura das regras novas.** Lê o `contentVersion` anterior do `.ai/toolkit-lock.json` e roda só as regras do AIDLC que entraram entre ele e a versão instalada (registro `regras-por-versao.json`, na skill `sg-diagnostico`). Imprime uma tabela: regra, o que significa, quantidade e arquivos. Regras sem check aparecem como "Conferir à mão". Violação já aceita fica em `.ai/local/auditoria-baseline.json` e não conta. `--dry-run` mostra sem gravar; `--sem-varredura` desliga.
+2. **Versões direto, sem perguntar.** Com o repositório git **limpo** (conferido antes do update), sobe os pins de extension (`<seedgrid.*.version>` e dependências `br.com.seedgrid` no `pom.xml`) e de pacote npm (`@seedgrid/*` no `package.json`) para as versões que o toolkit já traz (boilerplates e catálogo; sem rede), nunca para baixo. Mostra o antes e o depois e roda o build do produto (`mvn package` e instalar + `build` do front). **Build quebrado: desfaz só os pins** (e o lockfile) e o motivo vai para o plano. Árvore suja ou fora do git: só relata. `--sem-pins` desliga.
+3. **Plano de correção.** Com violações ou pins desfeitos, grava `docs/ai/plans/P<n>-AAAA-MM-DD-correcao-aidlc-<versão>.md` (status `proposto`, uma fase por tema, "conferir à mão" para regras sem check). O que o `update` **não** muda: qualquer outro código do produto; isso é trabalho das tarefas do plano.
+
+Sem push e sem publicação em nenhum produto: as mudanças ficam no disco para você revisar e fazer o commit. A skill `sg-auditar-produto` roda a varredura sob demanda e explica cada regra (`varredura.mjs --explicar <id>`).
 
 ## Conflitos e segurança
 
