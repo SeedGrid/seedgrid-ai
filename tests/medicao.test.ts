@@ -76,6 +76,17 @@ test('linha-do-tempo: sintetico com subagente, tokens e releitura', () => {
   assert.equal(a.contexto.primeiroTurnoTokens, 106);
 });
 
+test('linha-do-tempo: sessao pausada por mais de 30 min e retomada conta como espera humana, nao como geracao', () => {
+  const t = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
+  const a = LT.analisar([
+    { type: 'user', timestamp: t(0), message: { role: 'user', content: 'oi' } },
+    { type: 'assistant', timestamp: t(2), message: { id: 'a', role: 'assistant', content: [{ type: 'text', text: 'ola' }] } },
+    { type: 'assistant', timestamp: t(7200), message: { id: 'b', role: 'assistant', content: [{ type: 'text', text: 'voltei' }] } },
+  ]);
+  assert.equal(a.categorias.humana, 7198000);
+  assert.equal(a.maquinaMs, 2000);
+});
+
 test('linha-do-tempo: subagentes lidos da pasta (meta.json) viram tempo, papel e tokens por agente', () => {
   const d = pasta();
   const t = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();

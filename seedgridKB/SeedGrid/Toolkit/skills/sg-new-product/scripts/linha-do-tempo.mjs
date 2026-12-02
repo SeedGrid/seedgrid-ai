@@ -35,6 +35,8 @@ export const ETAPAS = {
   outros: { rotulo: 'Outros', papelDoFluxo: 'coordenador' },
 };
 
+/** Intervalo acima disto, terminando em geracao ou resultado, e sessao pausada e retomada (conta como espera humana). */
+const PAUSA_MS = 30 * 60 * 1000;
 const SHELL = new Set(['Bash', 'PowerShell']);
 const ARQ_AGENTE = /[\\/]\.(?:ai|claude)[\\/]agents[\\/]([a-z0-9-]+)\.md$/i;
 const CARGA = /[\\/]\.(?:ai|claude)[\\/](?:rules|skills|templates|references|agents|brain)[\\/]/i;
@@ -247,7 +249,10 @@ export function analisar(linhas, { papelPadrao = 'coordenador' } = {}) {
   let prev = eventos[0];
   for (const e of eventos.slice(1)) {
     const d = Math.max(0, e.t - prev.t);
-    if (e.tipo === 'A') {
+    if (d > PAUSA_MS && (e.tipo === 'A' || e.tipo === 'R')) {
+      // Sessao parada e retomada depois (o dono saiu): nao e tempo de maquina nem de geracao.
+      soma(ultimaEtapa, 'dono', 'pausa-da-sessao', 'humana', d);
+    } else if (e.tipo === 'A') {
       const etapa = etapaMsg.get(e.msgId) ?? ultimaEtapa; const m = porMsg.get(e.msgId);
       const papel = m?.chamadas[0]?.papel ?? ultimoPapel;
       soma(etapa, papel, m?.chamadas[0]?.subpasso, 'gerar', d); ultimaEtapa = etapa; ultimoPapel = papel;
