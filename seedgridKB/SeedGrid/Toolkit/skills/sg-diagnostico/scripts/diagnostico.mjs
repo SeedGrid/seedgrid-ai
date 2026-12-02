@@ -14,10 +14,28 @@
 //        igual a --saida, mas o destino e calculado: docs/ai/plans/P<n>-AAAA-MM-DD-<assunto>.md na raiz do projeto (a pasta
 //        com .ai/toolkit-lock.json acima da pasta atual), com <n> = proximo numero livre da pasta. Nunca grava fora do projeto.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const args = process.argv.slice(2);
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
+
+// P206.F2.T4: `diagnostico.mjs --correcao <entrada.json> [--projeto <dir>]` grava o plano de correcao do produto
+// (docs/ai/plans/P<n>-AAAA-MM-DD-correcao-aidlc-<versao>.md, status proposto) a partir da varredura do `seedgrid-ai update`
+// (entrada: { de, ate, varredura, pins }). Mesma numeracao e mesmas recusas do --novo; imprime `PLANO: <arquivo>`.
+if (opt('--correcao')) {
+  const entrada = JSON.parse(readFileSync(resolve(opt('--correcao')), 'utf8'));
+  const projeto = resolve(opt('--projeto') ?? process.cwd());
+  const lock = join(projeto, '.ai', 'toolkit-lock.json');
+  const aidlc = existsSync(lock) ? (JSON.parse(readFileSync(lock, 'utf8')).contentVersion ?? entrada.ate) : entrada.ate;
+  const { montarPlanoCorrecao } = await import(pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), 'plano-correcao.mjs')).href);
+  const { saida, n } = destinoNovo(`correcao-aidlc-${entrada.ate}`, projeto, true);
+  if (existsSync(saida)) { console.error(`Já existe: ${saida}. Nunca sobrescrevo.`); process.exit(2); }
+  const arquivoRel = relative(projeto, saida).split(/[\\/]/).join('/');
+  writeFileSync(saida, montarPlanoCorrecao({ numero: n, aidlc, de: entrada.de, ate: entrada.ate, varredura: entrada.varredura, pins: entrada.pins, hoje: new Date().toISOString().slice(0, 10), arquivoRel }));
+  console.log(`PLANO: ${saida}`);
+  process.exit(0);
+}
 const arquivo = args.find((a) => !a.startsWith('--') && a !== opt('--saida') && a !== opt('--plano') && a !== opt('--novo'));
 if (!arquivo || !existsSync(arquivo)) {
   console.error('Uso: node diagnostico.mjs <plano.md> [--json] [--saida <novo.md> [--plano <numero>]]');
@@ -176,8 +194,8 @@ function esqueleto(numero) {
   return o.join('\n');
 }
 
-function destinoNovo(assunto) {
-  let d = resolve(process.cwd());
+function destinoNovo(assunto, inicio = process.cwd(), manterPontos = false) {
+  let d = resolve(inicio);
   let raiz = null;
   for (let i = 0; i < 8 && !raiz; i++) { if (existsSync(join(d, '.ai', 'toolkit-lock.json'))) raiz = d; else d = dirname(d); }
   if (!raiz) { console.error('Nao achei .ai/toolkit-lock.json acima da pasta atual: rode dentro do projeto ou use --saida.'); process.exit(2); }
@@ -189,7 +207,7 @@ function destinoNovo(assunto) {
     return [a, b].filter(Boolean).map(Number);
   });
   const n = Math.max(0, ...usados) + 1;
-  const slug = assunto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const slug = assunto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(manterPontos ? /[^a-z0-9.]+/g : /[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   return { saida: join(dir, `P${n}-${new Date().toISOString().slice(0, 10)}-${slug}.md`), n };
 }
 

@@ -245,6 +245,7 @@
         "SKILL.md",
         "scripts/diagnostico.mjs",
         "scripts/varredura.mjs",
+        "scripts/plano-correcao.mjs",
         "scripts/checks/check-padroes-tela.mjs",
         "scripts/checks/check-sg-enabled.mjs",
         "data/regras-por-versao.json"

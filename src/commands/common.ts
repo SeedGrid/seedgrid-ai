@@ -19,6 +19,12 @@ export interface CommandOptions {
   scope?: string;
   tool?: string;
   full?: boolean;
+  /** update: não varre o produto contra as regras novas do AIDLC nem gera o plano de correção. */
+  semVarredura?: boolean;
+  /** update: não atualiza os pins de extension (pom.xml) e de pacote npm (package.json) do produto. */
+  semPins?: boolean;
+  /** Somente testes: substitui a execução do build do produto depois de atualizar os pins. */
+  buildRunner?: import('../core/pins.js').BuildRunner;
   /** Somente testes: substitui a execução de comandos npm (install). */
   npmRunner?: (command: string, timeoutMs: number) => Promise<import('./selfinstall.js').NpmRun>;
   /** Somente testes: substitui a execução do comando de revisão. */
