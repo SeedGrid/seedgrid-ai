@@ -411,3 +411,35 @@ Os campos `extensions: [apikeys]` e `extension` só citam o nome: o que a extens
 ## Modelos para copiar
 
 `templates/spec-entidade.md` e `templates/spec-fluxo.md` (no produto, `.ai/templates/`). Para o registro de decisões, o scaffold já cria o `decisoes.md`.
+## Do critério ao teste de aceite
+
+Cada critério (`dado`, `quando`, `entao`) vira **um teste executável que só fala HTTP**: é o que sobrevive à troca da implementação e o que prova que um produto refeito é equivalente. Regra de derivação, no backend:
+
+| Parte do critério | Vira, no teste |
+| --- | --- |
+| `dado` | Montagem do estado **só pela API pública** (criar o autor, criar o livro), com os valores concretos do critério (ou valores únicos gerados, quando o critério pede "um autor" e a unicidade atrapalha). Nunca por repositório, SQL ou classe do produto |
+| `quando` | Uma chamada HTTP (método e caminho da `api` da entidade ou do fluxo) |
+| `entao` | Asserção do status (`http`), do `code` do corpo (`erro`) e, quando o critério fala de estado ("o autor continua cadastrado"), de uma **consulta posterior** pela API |
+| permissão do critério | `@TestSecurity(permissions = {...})` com exatamente as permissões do `dado` (e sem login, para o 401) |
+
+Teste de integração (`@QuarkusTest`, RestAssured, Postgres real por Testcontainers) é o padrão. Regra que é função pura (um cálculo, um formato) pode ter também teste unitário, mas o teste HTTP do critério continua sendo o de aceite. Critério de tela vira teste de componente ou e2e do front (`*.test.tsx`, `e2e/*.spec.ts`), com o mesmo comentário `sg-spec`; o `check-spec` só confere o vínculo, não o conteúdo.
+
+Os testes de aceite ficam em um pacote próprio (`aceite`) e **não importam classe do produto**: só HTTP e um apoio com métodos como `criarAutor()`. Assim eles podem ser entregues sozinhos, junto da spec, a quem vai refazer o produto.
+
+Exemplo (critério `AUTOR-R2-C1` da spec acima):
+
+```java
+// sg-spec: AUTOR-R2-C1
+@Test
+void autorComLivrosNaoEhExcluido() {
+    String autor = criarAutor();                 // dado: o autor tem um livro
+    criarLivro(autor);
+    delete("/api/autores/" + autor)              // quando: se exclui o autor
+        .statusCode(409)                         // entao: recusa (http: 409)
+        .body("code", equalTo("AUTOR_COM_LIVROS")); //       com o erro do criterio
+    get("/api/autores/" + autor).statusCode(200);   //       e o autor continua cadastrado
+}
+```
+
+**O teste tem de falhar quando o código viola a regra.** O `qa` prova isso com um mutante: desfaz a regra no código (por exemplo, remove o `if` que lança `AUTOR_COM_LIVROS`), roda o teste do critério, **vê falhar**, restaura e vê passar; as duas saídas entram no relatório de validação. Teste que passa com a regra desfeita é fraco e volta ao implementador.
+
