@@ -14,6 +14,7 @@ import { removerModulosFront, validarAlvos } from './modulos-front.mjs';
 import { comoRodarMd, lerPortas, quadro } from './portas.mjs';
 import { composeMockoon, montarMockoon } from './mockoon.mjs';
 import { readmeProduto } from './readme-produto.mjs';
+import { ARQ_DECISOES, criarSpec } from './spec-produto.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const ASSETS = join(AQUI, '..', 'assets');
@@ -289,7 +290,10 @@ function composeTexto({ slug, db, portas, servicos, buckets }) {
 export const SEGREDO_LOCAL = (rel) => rel === 'backend/dev.env' || rel === '.env' || /\.env\.local$/.test(rel) || rel.endsWith('.pem');
 export const hashArquivo = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
 
-export async function scaffold({ respostas, destino, boilerplates, dataDir, sementes = {} }) {
+// decisoes.md e um registro vivo (decisoes novas entram depois): fica fora do manifesto, e a reconfiguracao o sincroniza a parte.
+export const REGISTRO_VIVO = (rel) => rel === ARQ_DECISOES;
+
+export async function scaffold({ respostas, destino, boilerplates, dataDir, sementes = {}, data = new Date().toISOString().slice(0, 10) }) {
   const { matriz, catalogo, modulosFront } = carregar(dataDir);
   const res = resolver(matriz, catalogo, respostas);
   if (res.erros.length) return { ok: false, erros: res.erros };
@@ -472,6 +476,8 @@ export async function scaffold({ respostas, destino, boilerplates, dataDir, seme
 
   // 8. docs/ai
   for (const d of ['plans', 'adrs', 'handoffs', 'reports', 'demands']) gravar(destino, `docs/ai/${d}/.gitkeep`, '', criados);
+  // 8-0. spec de dominio (docs/ai/spec): README das convencoes do contrato e decisoes.md com a entrevista (origem: dono)
+  criados.push(...(await criarSpec({ destino, matriz, respostas, data })));
   // 8-1. primeiro indice geral de docs/ai (skill irma sg-docs-index; sem ela, o produto fica sem indice ate rodar a skill)
   const docsIndex = join(AQUI, '..', '..', 'sg-docs-index', 'scripts', 'docs-index.mjs');
   if (existsSync(docsIndex)) {
@@ -492,7 +498,7 @@ export async function scaffold({ respostas, destino, boilerplates, dataDir, seme
 
   // 9. manifesto: as respostas e o hash de cada arquivo versionado gerado; e a base da reconfiguracao (nao tem segredo)
   const arquivos = {};
-  for (const rel of [...new Set(criados)].sort()) if (!SEGREDO_LOCAL(rel) && existsSync(join(destino, rel))) arquivos[rel] = hashArquivo(join(destino, rel));
+  for (const rel of [...new Set(criados)].sort()) if (!SEGREDO_LOCAL(rel) && !REGISTRO_VIVO(rel) && existsSync(join(destino, rel))) arquivos[rel] = hashArquivo(join(destino, rel));
   gravar(destino, '.seedgrid/manifesto.json', JSON.stringify({ schema: 1, respostas, arquivos }, null, 2) + '\n', criados);
 
   const unicos = [...new Set(criados)].sort();

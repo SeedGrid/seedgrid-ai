@@ -39,7 +39,7 @@ function arquivos(raiz: string, dir = raiz): string[] {
   });
 }
 // O que vai para o git: tudo menos os arquivos que o proprio .gitignore do produto ignora.
-const IGNORADOS = (rel: string) => rel === 'backend/dev.env' || rel === '.env' || /\.env\.local$/.test(rel) || rel.endsWith('.pem');
+const IGNORADOS = (rel: string) => rel === 'docs/ai/spec/decisoes.md' || rel === 'backend/dev.env' || rel === '.env' || /\.env\.local$/.test(rel) || rel.endsWith('.pem');
 const versionados = (raiz: string) => arquivos(raiz).filter((r) => !IGNORADOS(r));
 const hashArvore = (raiz: string) => {
   const h = createHash('sha256');

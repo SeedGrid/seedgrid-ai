@@ -27,6 +27,10 @@ Crie uma ADR quando a decisão: muda um comportamento observável; cria, remove 
 
 Para saber por que algo foi feito: leia `docs/ai/adrs/INDEX.md`, filtre pelo domínio ou pelo módulo e abra só as ADRs relevantes (`grep -l "dominio: .*seguranca" docs/ai/adrs/*.md`). Se a ADR estiver `substituida`, siga o `substituida-por`. Não use planos concluídos para responder "por quê".
 
+## ADR e registro de decisões da spec
+
+Em produto com `docs/ai/spec/`, a decisão do dono sobre **regra de negócio, correção ou tela** mora no registro de decisões da spec (`docs/ai/spec/decisoes.md`, criado com `spec-decisao.mjs`), com data, pergunta, resposta e o que ela afetou, e **não** exige ADR. A ADR continua sendo o lugar das decisões de **arquitetura, contrato e propriedade**. Uma decisão que é das duas coisas (por exemplo, mudou um contrato **e** uma regra) tem a ADR e a entrada no registro, uma citando a outra. Dúvida respondida não pode ficar só no plano ou no handoff (regra `.ai/rules/spec-de-dominio.md`).
+
 ## Regras
 
 - ADR aceita não se edita; erro de digitação óbvio pode ser corrigido, mudança de decisão gera outra ADR.
