@@ -4,7 +4,7 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não publicado]
 
-> Rascunho da doc (2026-12-01) para a próxima release (sugestão 0.8.5; P180.FIM.T1). Só registra o que já está commitado desde a 0.8.4. **Falta antes de publicar:** corrigir o `check-catalogo-pins` (o `catalogo.json` e o pom do boilerplate modular fixam `seedgrid-security` .20 e `seedgrid-commons` .4; a plataforma está em .21 e .5) para o `npm test` passar, e o "pode" do dono no chat da doc.
+> Rascunho da doc (2026-12-01) para a próxima release (sugestão 0.8.5; P180.FIM.T1). Só registra o que já está commitado desde a 0.8.4. Boilerplates sincronizados com a `main` `7e89a63`; `npm test` 363/363, `check-catalogo-pins` ok e 0 pacotes atrasados. **Falta para publicar:** o "pode" do dono no chat da doc.
 
 ### Adicionado
 - **Regras de front**: `FE-43` (`enabled`, nunca `disabled`, com `check-sg-enabled`), `FE-44` (Empresas e Segurança por último no menu), `FE-45` (Configurações no `sgUserMenu`), `FE-46` (botão que grava devolve a Promise; gravação só pelo botão), `FE-47` (nunca imprimir requisição, cabeçalho, corpo, token ou senha no console), `FE-48` (ação do sino registrada pelo módulo dono do tipo) e `FE-49` (Salvar só habilitado quando válido na criação ou alterado na edição, `saveReady`).
@@ -12,9 +12,9 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 - **Toolkit**: roteiro de prova de comportamento (12 passos), `check-sobras` (branches e worktrees esquecidos, só leitura) e script sob demanda de prova de receita.
 
 ### Alterado
-- **Boilerplates sincronizados** com a `main` do boilerplate até `b5b91f8` (sync de 2026-12-01: 30 arquivos alterados, 4 testes de business-days removidos do host, repin login-tenancy .31 e subdomain-tenancy .32): 353 handlers devolvem a Promise (P190), tokens do tema em `rgb(var(--sg-x))` (P194), CNPJ alfanumérico no cadastro e specs 16/17 (P180.F2.T22), marca do produto em `PRODUCT_NAME` (P180.F2.T17), fila de export (P191).
-- **`sg-new-product`**: sem `business-days`, apaga os 4 testes do host e tira o pacote de entidade do Hibernate (P180.F2.T6); receitas do backup no frontend com linhas opcionais.
-- **KB** (37 commits): sino com `actionable` (user-notifications 2026.11.6, backup 2026.11.12), `audit` 2026.11.16 (`AuditGateway` em transação própria), pasta por tenant do export (backup 2026.11.21) e do avatar (security 2026.11.21), `filemanagement` 2026.11.7 sem prefixo-raiz (bucket por tipo mais pasta do tenant) e CNPJ alfanumérico (security .21, login-tenancy .31, subdomain-tenancy .32; validado em produção no Display).
+- **Boilerplates sincronizados** com a `main` do boilerplate até `7e89a63` (sync de 2026-12-01: 4 testes de business-days removidos do host, repin login-tenancy .31 e subdomain-tenancy .32, modular com security .21 e commons .5, `@seedgrid/fe-theme` 2026.11.17 nos 7 apps, spec 23 de 2FA ligado no e2e-web do subdomain-tenancy): 353 handlers devolvem a Promise (P190), tokens do tema em `rgb(var(--sg-x))` (P194), CNPJ alfanumérico no cadastro e specs 16/17 (P180.F2.T22), marca do produto em `PRODUCT_NAME` (P180.F2.T17), fila de export (P191).
+- **`sg-new-product`**: o host gerado nunca traz testes de business-days (com ou sem a opção; teste do gerador atualizado); sem `business-days`, apaga os 4 testes do host e tira o pacote de entidade do Hibernate (P180.F2.T6); receitas do backup no frontend com linhas opcionais.
+- **KB** (37 commits): sino com `actionable` (user-notifications 2026.11.6, backup 2026.11.12), `audit` 2026.11.16 (`AuditGateway` em transação própria), pasta por tenant do export (backup 2026.11.21) e do avatar (security 2026.11.21), `filemanagement` 2026.11.7 sem prefixo-raiz (bucket por tipo mais pasta do tenant) e CNPJ alfanumérico (security .21, login-tenancy .31, subdomain-tenancy .32; validado em produção no Display); enum `TenantLoginEligibility.Status` documentado e `Catalogo-de-enums` regenerado.
 
 ## [0.8.4] — 2026-11-19
 
