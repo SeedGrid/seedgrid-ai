@@ -14,6 +14,7 @@ import { removerModulosFront, validarAlvos } from './modulos-front.mjs';
 import { comoRodarMd, lerPortas, quadro } from './portas.mjs';
 import { composeMockoon, montarMockoon } from './mockoon.mjs';
 import { readmeProduto } from './readme-produto.mjs';
+import { criarMedidor } from './medicao.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const ASSETS = join(AQUI, '..', 'assets');
@@ -289,9 +290,22 @@ function composeTexto({ slug, db, portas, servicos, buckets }) {
 export const SEGREDO_LOCAL = (rel) => rel === 'backend/dev.env' || rel === '.env' || /\.env\.local$/.test(rel) || rel.endsWith('.pem');
 export const hashArquivo = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
 
-export async function scaffold({ respostas, destino, boilerplates, dataDir, sementes = {} }) {
+// Medicao (P196): so grava marcas em docs/ai/meter/ se a chave do produto estiver ligada (.seedgrid/medicao.json); desligada, nada muda.
+export async function scaffold(opcoes) {
+  const med = criarMedidor(opcoes.destino, 'scaffold-produto');
+  const fim = med.inicio('scaffold');
+  try {
+    const r = await scaffoldInterno(opcoes, med);
+    fim({}, r.ok);
+    return r;
+  } finally { med.fecharAbertas(false); }
+}
+
+async function scaffoldInterno({ respostas, destino, boilerplates, dataDir, sementes = {} }, med) {
+  const fimResolver = med.inicio('resolver-matriz');
   const { matriz, catalogo, modulosFront } = carregar(dataDir);
   const res = resolver(matriz, catalogo, respostas);
+  fimResolver();
   if (res.erros.length) return { ok: false, erros: res.erros };
   const R = res.respostas;
   const modeloOpcao = matriz.perguntas.find((p) => p.id === 'modelo').opcoes.find((o) => o.id === R.modelo);
@@ -321,6 +335,7 @@ export async function scaffold({ respostas, destino, boilerplates, dataDir, seme
   const exts = new Set(res.extensoes);
 
   // 1. codigo do boilerplate
+  const fimBoilerplate = med.inicio('copiar-boilerplate');
   if (origem) {
     copiarBoilerplate(origem, destino, { pacote: R.pacote }, criados);
     for (const t of ['.gitignore', '.gitattributes']) {
@@ -335,7 +350,9 @@ export async function scaffold({ respostas, destino, boilerplates, dataDir, seme
   const faltam = extraIgnore.filter((l) => l && !gi.split('\n').includes(l));
   if (faltam.length) { gi = gi.replace(/\n*$/, '\n') + extraIgnore.filter((l) => l === '' || faltam.includes(l) || l.startsWith('#')).join('\n') + '\n'; writeFileSync(giPath, gi); if (!criados.includes('.gitignore')) criados.push('.gitignore'); }
 
+  fimBoilerplate();
   // 2. pom
+  const fimGeracao = med.inicio('pom-front-e-arquivos-gerados');
   const adicionar = [...exts].filter((id) => (catalogo.extensions[id].pom ?? []).length && !r.extRemover.includes(id) && ['business-days', 'cache', 'exchange', 'ai-pricing', 'cities'].includes(id));
   const artefatoApi = `${slug}-api`;
   const feitoPom = origem ? ajustarPom(destino, { artefatoApi, nome: R.nome, r, catalogo, removerPom: r.pomRemover, adicionar }) : [];
@@ -470,7 +487,9 @@ export async function scaffold({ respostas, destino, boilerplates, dataDir, seme
   }
   gravar(destino, 'produto.json', JSON.stringify(JSON.parse(JSON.stringify(produto)), null, 2) + '\n', criados);
 
+  fimGeracao();
   // 8. docs/ai
+  const fimDocs = med.inicio('docs-ai-indice-mock-readme');
   for (const d of ['plans', 'adrs', 'handoffs', 'reports', 'demands']) gravar(destino, `docs/ai/${d}/.gitkeep`, '', criados);
   // 8-1. primeiro indice geral de docs/ai (skill irma sg-docs-index; sem ela, o produto fica sem indice ate rodar a skill)
   const docsIndex = join(AQUI, '..', '..', 'sg-docs-index', 'scripts', 'docs-index.mjs');
@@ -490,6 +509,7 @@ export async function scaffold({ respostas, destino, boilerplates, dataDir, seme
   // 8c. README.md do produto (so dominio do host): esqueleto com C1/C2/C3 derivados e marcadores para a skill preencher
   gravar(destino, 'README.md', readmeProduto(produto, portas), criados);
 
+  fimDocs();
   // 9. manifesto: as respostas e o hash de cada arquivo versionado gerado; e a base da reconfiguracao (nao tem segredo)
   const arquivos = {};
   for (const rel of [...new Set(criados)].sort()) if (!SEGREDO_LOCAL(rel) && existsSync(join(destino, rel))) arquivos[rel] = hashArquivo(join(destino, rel));
