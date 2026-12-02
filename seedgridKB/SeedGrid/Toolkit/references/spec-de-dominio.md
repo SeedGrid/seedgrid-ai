@@ -53,7 +53,7 @@ O script aceita um subconjunto de YAML, o suficiente para o Obsidian e para o `y
 | `regras` | sim | lista de regras (abaixo); pode ser `[]` |
 | `telas` | sim, salvo `tecnica` | lista de telas (abaixo); pode ser `[]` |
 
-**Campo** (`campos[]`): `nome` e `tipo` obrigatórios. `tipo` é `texto`, `inteiro`, `decimal`, `booleano`, `data`, `data-hora`, `enum` ou `referencia`. Opcionais: `obrigatorio`, `unico`, `somente-leitura` (o cliente não grava; o produto calcula), `padrao`, `descricao`, `formato` (texto livre curto), `tamanho-min` e `tamanho-max` (só `texto`), `minimo` e `maximo` (só `inteiro` e `decimal`), `valores` (obrigatório e só em `enum`), `ref` (obrigatório e só em `referencia`: o `id` de outra entidade).
+**Campo** (`campos[]`): `nome` e `tipo` obrigatórios. `tipo` é `texto`, `inteiro`, `decimal`, `booleano`, `data`, `data-hora`, `enum` ou `referencia`. Opcionais: `obrigatorio`, `unico`, `somente-leitura` (o cliente não grava; o produto calcula), `padrao`, `descricao`, `formato` (texto livre curto), `tamanho-min` e `tamanho-max` (só `texto`), `minimo` e `maximo` (só `inteiro` e `decimal`), `valores` (obrigatório e só em `enum`), `ref` (obrigatório e só em `referencia`: o `id` de outra entidade), `erro` (código `MAIUSCULO_COM_UNDERLINE` que o produto devolve quando o próprio campo é violado: ausente, nulo, tamanho, formato, limite; sem `erro`, vale a regra do campo com critério e `erro` próprio). Um campo com regra de negócio e critério usa o `erro` do critério.
 
 ## Fluxo (`fluxo-<id>.md`)
 
@@ -83,7 +83,27 @@ Escreva `dado` com valores concretos (`o autor Ana tem o e-mail ana@exemplo.com`
 
 ## Permissão
 
-**Permissão** (`permissoes[]`): `codigo` (`[A-Z][A-Z0-9_]*`, único em toda a spec) e **uma** destas: `descricao` (a permissão é do domínio do produto e o produto a cria) ou `extension` (o nome da extension que a define; o produto só a usa).
+**Permissão** (`permissoes[]`): `codigo` (`[A-Z][A-Z0-9_]*`, único em toda a spec) e **uma** destas: `descricao` (a permissão é do domínio do produto e o produto a cria) ou `extension` (o nome da extension que a define; o produto só a usa). `perfis` (opcional, só com `descricao`): lista dos perfis (roles) que **recebem** a permissão no produto; sem `perfis`, só o perfil de administrador (`ADMIN`) a recebe.
+
+## Convenções do formato
+
+O que a spec **não diz**, vale este padrão; quem refaz o produto o aplica sem perguntar, e quem escreve a spec só precisa dizer o que **foge** dele. Foi o que um refazer às cegas (F4.T2 do P198) mais precisou adivinhar.
+
+| Assunto | Padrão |
+| --- | --- |
+| Perfis | A permissão do domínio é concedida só ao perfil `ADMIN`, salvo `perfis` |
+| Erro de regra | HTTP do critério (`http`), corpo `{ "code": <erro>, "message": <texto> }` |
+| Campo ausente, nulo ou fora do limite | O `erro` do campo; sem `erro`, o do critério da regra daquele campo |
+| Várias violações | Só a primeira é informada, na ordem em que os campos aparecem em `campos`; o erro de unicidade vem depois dos de formato |
+| Espaços | Os das pontas de todo campo `texto` são removidos antes de validar e gravar |
+| Atualização (`PUT`) | Substitui todos os campos (todos os obrigatórios continuam obrigatórios) e vale toda regra da criação; campo `somente-leitura` enviado é ignorado |
+| Registro inexistente (obter, atualizar, excluir, passo de fluxo) | 404, `code` `NAO_ENCONTRADO` |
+| JSON malformado ou de tipo errado | Resposta padrão da plataforma; a spec não garante o formato |
+| Listagem | Na ordem de `api.ordenacao`, empate pelo id interno, sem paginação |
+| Identificador exposto | `publicId`; referência a outra entidade vai como `<ref>PublicId` (ex.: `autorPublicId`) |
+| Migração de correção | Quando uma correção muda dado já gravado, a decisão diz como os dados existentes são tratados; em banco novo a migração não tem efeito |
+
+O que a IA decidir fora destas convenções e da spec é **decisão** (`origem: ia`, `revisada: false`, regra 3), e a regra entra na spec.
 
 ## Registro de decisões (`decisoes.md`)
 
@@ -425,6 +445,8 @@ Cada critério (`dado`, `quando`, `entao`) vira **um teste executável que só f
 Teste de integração (`@QuarkusTest`, RestAssured, Postgres real por Testcontainers) é o padrão. Regra que é função pura (um cálculo, um formato) pode ter também teste unitário, mas o teste HTTP do critério continua sendo o de aceite. Critério de tela vira teste de componente ou e2e do front (`*.test.tsx`, `e2e/*.spec.ts`), com o mesmo comentário `sg-spec`; o `check-spec` só confere o vínculo, não o conteúdo.
 
 Os testes de aceite ficam em um pacote próprio (`aceite`) e **não importam classe do produto**: só HTTP e um apoio com métodos como `criarAutor()`. Assim eles podem ser entregues sozinhos, junto da spec, a quem vai refazer o produto.
+
+**Autenticação no teste HTTP (backend com `seedgrid-security`).** O filtro do security exige um JWT de verdade e o `@TestSecurity` do Quarkus não o substitui. O apoio faz: (1) uma classe de recursos de teste que estende o `BootPostgresResource` do boilerplate e acrescenta `seedgrid.security.first-admin-user.*` e `quarkus.mailer.mock=true` (não use um `application.properties` de teste: ele esconde o do produto e quebra o teste de nível de log do boilerplate); (2) uma classe base de teste que, antes de cada teste, emite um token com o `TokenService` para esse administrador (`clearChangePasswordRequired()` antes, porque o primeiro administrador nasce com troca de senha pendente) e o põe no cabeçalho `Authorization: Bearer`; (3) para um critério de permissão, cria um perfil de teste com só aquelas permissões e emite o token com ele; para o 401, não manda cabeçalho. O apoio só usa classes da plataforma, nunca do domínio.
 
 Exemplo (critério `AUTOR-R2-C1` da spec acima):
 

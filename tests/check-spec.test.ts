@@ -127,6 +127,10 @@ const casos: Caso[] = [
     mutar: (a) => { a[SPEC('anotacoes.md')] = '# solto\n'; } },
   { nome: 'falta o registro de decisoes', esperado: /falta o registro de decisoes/, formato: true,
     mutar: (a) => { delete a[SPEC('decisoes.md')]; } },
+  { nome: 'perfis vazio', esperado: /perfis .* so vale em permissao do dominio/, formato: true,
+    mutar: (a) => trocar(a, SPEC('entidade-autor.md'), 'codigo: AUTOR_READ\n', 'codigo: AUTOR_READ\n    perfis: []\n') },
+  { nome: 'erro do campo fora do padrao de codigo', esperado: /erro deve ser um codigo MAIUSCULO_COM_UNDERLINE/, formato: true,
+    mutar: (a) => trocar(a, SPEC('entidade-livro.md'), '    minimo: 1\n', '    minimo: 1\n    erro: pagina-invalida\n') },
   // deriva com o codigo
   { nome: 'entidade so no codigo', esperado: /entidade Editora esta no codigo e nao tem arquivo/,
     mutar: (a) => { a['backend/src/main/java/br/com/x/entities/Editora.java'] = '@Entity\npublic class Editora { }\n'; } },
@@ -150,6 +154,15 @@ for (const c of casos) {
     assert.match(r.problemas.join('\n'), c.esperado);
   });
 }
+
+test('perfis na permissao e erro no campo (conclusoes do refazer as cegas) sao aceitos', () => {
+  const raiz = produto({}, (a) => {
+    trocar(a, SPEC('entidade-autor.md'), 'codigo: AUTOR_READ\n', 'codigo: AUTOR_READ\n    perfis: [ADMIN, BIBLIOTECARIO]\n');
+    trocar(a, SPEC('entidade-livro.md'), '    minimo: 1\n', '    minimo: 1\n    erro: LIVRO_PAGINAS_INVALIDAS\n');
+  });
+  const r = checar({ raiz, formato: true, fechamento: false });
+  assert.deepEqual(r.problemas, []);
+});
 
 test('a duvida aberta so reprova no fechamento; antes disso e aviso', () => {
   const mutar = (a: Arvore) => trocar(a, SPEC('decisoes.md'), '  - id: D-0006', '  - id: D-0007\n    data: 2026-12-03\n    origem: dono\n    tipo: regra\n    status: aberta\n    pergunta: "Livro pode ter dois autores?"\n  - id: D-0006');

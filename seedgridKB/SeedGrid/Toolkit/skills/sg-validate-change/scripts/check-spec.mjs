@@ -131,8 +131,9 @@ export function checar({ raiz = '.', dir, formato = false, fechamento = false } 
     if (!lista(arq, caminho, v, { vazia: true })) return;
     v.forEach((p, i) => {
       const c = `${caminho}[${i}]`;
-      if (!chaves(arq, c, p, ['codigo'], ['descricao', 'extension'])) return;
+      if (!chaves(arq, c, p, ['codigo'], ['descricao', 'extension', 'perfis'])) return;
       if (!COD.test(String(p.codigo))) { P(arq, c, 'codigo deve ser MAIUSCULO_COM_UNDERLINE'); return; }
+      if (p.perfis !== undefined && (p.descricao === undefined || !soTextos(p.perfis) || !p.perfis.length)) P(arq, c, 'perfis (lista de nomes de perfil) so vale em permissao do dominio, com descricao');
       const tem = ['descricao', 'extension'].filter((k) => p[k] !== undefined);
       if (tem.length !== 1) P(arq, c, 'informe exatamente um de descricao (permissao do dominio) ou extension (nome da extension que a define)');
       else if (!ehTexto(p[tem[0]])) P(arq, c, `${tem[0]} deve ser texto`);
@@ -222,7 +223,8 @@ export function checar({ raiz = '.', dir, formato = false, fechamento = false } 
       if (lista(arq, 'campos', d.campos)) {
         d.campos.forEach((f, i) => {
           const c = `campos[${i}]${f && f.nome ? ` (${f.nome})` : ''}`;
-          if (!chaves(arq, c, f, ['nome', 'tipo'], ['obrigatorio', 'unico', 'somente-leitura', 'padrao', 'descricao', 'formato', 'tamanho-min', 'tamanho-max', 'minimo', 'maximo', 'valores', 'ref'])) return;
+          if (!chaves(arq, c, f, ['nome', 'tipo'], ['obrigatorio', 'unico', 'somente-leitura', 'padrao', 'descricao', 'formato', 'tamanho-min', 'tamanho-max', 'minimo', 'maximo', 'valores', 'ref', 'erro'])) return;
+          if (f.erro !== undefined && (!ehTexto(f.erro) || !COD.test(f.erro))) P(arq, c, 'erro deve ser um codigo MAIUSCULO_COM_UNDERLINE');
           if (!ehTexto(f.nome) || !/^[a-z][A-Za-z0-9]*$/.test(f.nome)) P(arq, c, 'nome do campo em camelCase');
           else if (nomesCampos.includes(f.nome)) P(arq, c, `campo repetido: ${f.nome}`);
           else nomesCampos.push(f.nome);
