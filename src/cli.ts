@@ -12,7 +12,7 @@ import { statusCommand } from './commands/status.js';
 import { updateCommand } from './commands/update.js';
 import { validateCommand } from './commands/validate.js';
 import { bundledContentDir, cliVersion, resolveProject } from './core/env.js';
-import { loadContent } from './core/content.js';
+import { readContentVersion } from './core/content.js';
 import { readLock } from './core/lock.js';
 import { TOOL_NAME } from './core/lock.js';
 import { ToolkitError } from './core/types.js';
@@ -82,12 +82,7 @@ const COMMANDS: Record<string, { handler: Handler; allowed: string[] }> = {
 
 /** --version: o que há na máquina e, se a pasta já tem o toolkit, o que está instalado nela. */
 async function versionCommand(project: string | undefined, json: boolean): Promise<number> {
-  let bundled: string | null = null;
-  try {
-    bundled = (await loadContent(bundledContentDir())).contentVersion;
-  } catch {
-    bundled = null;
-  }
+  const bundled = await readContentVersion(bundledContentDir());
   const lockState = await readLock(resolveProject(project));
   const installed = lockState.status === 'ok' ? lockState.lock.contentVersion : null;
   const outdated = installed !== null && bundled !== null && installed !== bundled;
