@@ -28,7 +28,7 @@ async function criar(respostas: Record<string, unknown>) {
   assert.ok(r.ok, (r.erros ?? []).join('\n'));
   return destino;
 }
-const IGNORADO = (rel: string) => rel === 'backend/dev.env' || rel === '.env' || /\.env\.local$/.test(rel) || rel.endsWith('.pem');
+const IGNORADO = (rel: string) => rel === 'docs/ai/spec/decisoes.md' || rel === 'backend/dev.env' || rel === '.env' || /\.env\.local$/.test(rel) || rel.endsWith('.pem');
 function arquivos(raiz: string, dir = raiz): string[] {
   return readdirSync(dir).sort().flatMap((n) => {
     const p = join(dir, n);

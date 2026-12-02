@@ -65,7 +65,7 @@ node .ai/skills/sg-new-product/scripts/scaffold-produto.mjs --respostas docs/ai/
 ```
 
 - Resposta inválida ou fora da matriz: o script **recusa com a lista de problemas e não grava nada**. Corrija só o que ele apontou e rode de novo.
-- Sucesso: ele cria `backend/`, `frontend/`, `admin/`, `produto.json`, `docker-compose.yml`, `.env` e `.env.example`, `backend/dev.env` e `backend/dev.env.example`, `.github/workflows/publicar.yml`, `.gitignore` e `docs/ai/{plans,adrs,handoffs,reports,demands}/`. As mesmas respostas geram sempre a mesma árvore versionada.
+- Sucesso: ele cria `backend/`, `frontend/`, `admin/`, `produto.json`, `docker-compose.yml`, `.env` e `.env.example`, `backend/dev.env` e `backend/dev.env.example`, `.github/workflows/publicar.yml`, `.gitignore`, `docs/ai/{plans,adrs,handoffs,reports,demands}/` e a **spec de domínio** `docs/ai/spec/` (`README.md` com as convenções do contrato e `decisoes.md` com a entrevista inicial: cada resposta vira uma decisão `E-...` com `origem: dono`). As mesmas respostas geram sempre a mesma árvore versionada (a data das decisões de `decisoes.md` é a do dia, e esse arquivo é um registro vivo, fora do manifesto).
 - **O pipeline gerado reprova migration incompatível** (regra `BE-73`): o workflow `publicar.yml` tem o job `migrations`, que roda `.ai/skills/sg-validate-change/scripts/check-migrations.mjs` nas migrations do `backend/src/main/resources/db/migration` (só as novas desde o push anterior) e reprova `DROP`, `RENAME`, `ALTER COLUMN ... TYPE` e `NOT NULL` sem `DEFAULT` em tabela existente. Uma contração legítima leva, no próprio script, a linha `-- sg:contrair <motivo>` (o motivo é obrigatório). Nada é publicado antes desse job passar.
 - **Siga a matriz; não invente.** O produto é exatamente o que a entrevista e a matriz determinam. Não acrescente módulo, dependência, tela, camada de autenticação ou configuração que a matriz não prevê, e não "melhore" o gerado à mão; se o usuário pedir algo fora da matriz, registre como demanda em `docs/ai/demands/` e pergunte antes. Autenticação, permissões e auditoria vêm da `seedgrid-security` que a matriz já inclui.
 - **Como rodar (mostre ao usuário ao terminar):** o script imprime, no fim, o quadro de comandos e de portas lido do `docker-compose.yml` gerado (PostgreSQL, Mailpit, MinIO e console, Mongo, Redis e Mockoon (porta 3100, sem UI web) quando existirem; backend 8080, frontend 3000, admin 3001) e grava o mesmo quadro em `docs/COMO-RODAR.md`; `--json` traz em `portas`. Repasse o quadro ao usuário com os comandos de subida; não o escreva de memória.
@@ -94,7 +94,7 @@ Depois do script, siga `sg-plan-goal` para o plano do produto e escreva **apenas
 4. **Demandas** em `docs/ai/demands/`: o que o produto precisa e a extension ou a KB não entrega (nunca alterar a extension).
 5. **README.md** na raiz do produto (o script já gera o esqueleto): preencha **todos** os marcadores `<!-- sg:preencher: ... -->` com o **domínio do host** (o que o produto faz, como funciona, nomes dos componentes do domínio em C3, sistemas externos do domínio em C1, e `sequenceDiagram` dos fluxos que valem a pena). Só o domínio do host: não repita o que cada extension faz (isso está na KB, `.ai/brain/`); cite a extension pelo nome. C1, C2 e C3 em Mermaid (`C4Context`, `C4Container`, `C4Component`). Ao terminar não pode sobrar marcador (`marcadoresPendentes` em `scripts/readme-produto.mjs`).
 
-Depois acione o `arquiteto` com o plano do produto para a primeira feature de negócio; o resto do fluxo segue `.ai/rules/coordenacao.md`.
+A partir daqui vale a regra `.ai/rules/spec-de-dominio.md`: o domínio do produto (entidades, regras, fluxos, telas, permissões, toda correção e toda mudança de tela) entra em `docs/ai/spec/` **antes** do código, e cada dúvida respondida pelo dono vira uma decisão em `decisoes.md` (`spec-decisao.mjs`). Depois acione o `arquiteto` com o plano do produto para a primeira feature de negócio; o resto do fluxo segue `.ai/rules/coordenacao.md`.
 
 ## 3b. Subir e verificar (obrigatório antes de dar o produto por entregue)
 
@@ -133,6 +133,7 @@ Como funciona e o que esperar:
 - Remover um módulo apaga as telas do front ou do admin e as linhas do menu (receita provada em `data/modulos-front.json`); dependências entre extensions seguem a seção 1 (remover `security` exige remover o que depende dele). Módulo sem receita provada **não** é removido do front: a saída avisa, e o pedido vira demanda em `docs/ai/demands/`.
 - Sem `.seedgrid/manifesto.json` (produto criado antes desta função), não há reconfiguração: trate como mudança pelo `arquiteto`.
 - Depois de aplicar, atualize o plano e os ADRs afetados em `docs/ai/` (seção 3) e rode `pnpm install` onde o `package.json` mudou.
+- A spec acompanha: a resposta que mudou vira uma decisão nova em `docs/ai/spec/decisoes.md` (a antiga fica `substituida`, nunca é apagada); a saída traz `decisoes`.
 
 ## Limites
 
