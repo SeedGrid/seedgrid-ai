@@ -361,6 +361,19 @@ function checkSkillFrontmatter(ctx: Ctx, name: string, raw: string): string | nu
  * Carrega e valida a fonte de conteúdo. Todas as falhas são acumuladas e
  * lançadas juntas; nada é instalado a partir de conteúdo inválido.
  */
+export async function readContentVersion(root: string): Promise<string | null> {
+  // Só a versão: lê o manifest.json e não percorre os arquivos de conteúdo (loadContent leva segundos). Quem precisa do conteúdo
+  // validado continua usando loadContent; aqui, manifest ilegível, de outro schema ou sem semver dá null.
+  try {
+    const manifest = JSON.parse(await readFile(path.join(path.resolve(root), 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    const v = manifest.contentVersion;
+    if (manifest.schemaVersion !== CONTENT_SCHEMA_VERSION) return null;
+    return typeof v === 'string' && /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadContent(root: string): Promise<ContentBundle> {
   const absRoot = path.resolve(root);
   let rootReal: string;

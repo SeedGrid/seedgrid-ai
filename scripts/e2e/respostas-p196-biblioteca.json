@@ -1,0 +1,20 @@
+{
+  "descricao": "Respostas do dono para a rodada medida do P196 (2 entidades de CRUD, telas no front, arquiteto). Roteirizadas: so respondem o que a sessao perguntar; o que nao casar vira lacuna no relatorio.",
+  "maxTurnos": 40,
+  "continuarSemPergunta": true,
+  "continuar": "Continue de onde parou ate o produto estar completo e provado (backend e front subindo, CRUD de autores e livros funcionando).",
+  "fimQuando": "produto (est[aá] )?(completo|pronto)|tudo pronto|entrega conclu[ií]da|aplica[cç][aã]o (est[aá] )?pronta",
+  "respostaPadrao": "Decida pelo padrao do projeto, registre a decisao e siga.",
+  "respostas": [
+    { "espera": "medi[cç][aã]o|medir o AIDLC", "resposta": "Sim, a medicao ja esta ligada; nao rode mais nada dela." },
+    { "espera": "slug|pacote", "resposta": "Nome: SeedGrid Biblioteca. Slug: seedgrid-biblioteca. Pacote Java: br.com.seedgrid.biblioteca" },
+    { "espera": "modelo|login-tenancy|subdomain", "resposta": "E um produto de uso interno: sem cadastro publico, sem cobranca, sem painel admin web e sem tenancy. Modelo modular, com login (security) e auditoria." },
+    { "espera": "opcionais|extensions|extens", "resposta": "Nenhuma extension opcional alem da base (login e auditoria)." },
+    { "espera": "auditoria|avatar|armazen", "resposta": "Auditoria em PostgreSQL; avatar em filesystem." },
+    { "espera": "dom[ií]nio|dados|e-mail", "resposta": "Dominio do front: biblioteca.seedgrid.com.br. E-mail remetente: noreply@seedgrid.com.br. E-mail do primeiro administrador: dono@seedgrid.com.br. Nome e codigo da aplicacao: use o padrao. Registry: padrao." },
+    { "espera": "telas dispensadas|dispens", "resposta": "Nenhuma tela dispensada." },
+    { "espera": "confirm|posso (gerar|rodar)|pode gerar|gera[çc]", "resposta": "Confirmo, pode gerar." },
+    { "espera": "aprov.*(plano|premissa)|plano.*aprov", "resposta": "Plano e premissas aprovados, pode seguir." },
+    { "espera": "aprov.*(tela|ux|especifica)|(tela|ux|especifica).*aprov|wireframe", "resposta": "Telas aprovadas. Siga sozinho ate entregar o produto completo." }
+  ]
+}

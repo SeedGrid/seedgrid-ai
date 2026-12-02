@@ -40,6 +40,10 @@ function preparar() {
   const i = sh(process.execPath, [join(RAIZ, 'dist', 'cli.js'), 'init', '--project', destino, '--target', 'claude']);
   if (i.status !== 0) throw new Error(`init falhou:\n${i.stdout}${i.stderr}`);
   writeFileSync(join(saida, 'init.log'), i.stdout + i.stderr);
+  if (flag('medir')) {
+    const m = sh(process.execPath, [join(destino, '.ai', 'skills', 'sg-new-product', 'scripts', 'medicao.mjs'), 'ligar', '--destino', destino]);
+    if (m.status !== 0) throw new Error(`medicao.mjs ligar falhou:\n${m.stdout}${m.stderr}`);
+  }
 }
 
 // Ferramentas liberadas na sessao headless: o que um desenvolvedor usaria no produto, sem shell livre.
@@ -56,8 +60,10 @@ function turno(n, prompt, sessao) {
   writeFileSync(join(saida, `${nome}.prompt.txt`), prompt);
   writeFileSync(join(saida, `${nome}.json`), r.stdout ?? '');
   if (r.stderr) writeFileSync(join(saida, `${nome}.stderr.txt`), r.stderr);
+  // O processo pode morrer sem JSON (ex.: codigo 255 do piloto): guarda como terminou, para a causa nao se perder.
+  writeFileSync(join(saida, `${nome}.processo.json`), JSON.stringify({ status: r.status, sinal: r.signal, erro: r.error ? String(r.error.message ?? r.error) : null, codigo: r.error?.code ?? null, ms: Date.now() - t0, bytesStdout: (r.stdout ?? '').length, bytesStderr: (r.stderr ?? '').length }, null, 2));
   let j;
-  try { j = JSON.parse(r.stdout); } catch { return { n, ms: Date.now() - t0, texto: '', sessao, erro: true, motivo: `saida nao e JSON (status ${r.status}): ${(r.stdout || r.stderr || '').slice(0, 300)}`, custo: 0, turnosInternos: 0, negadas: [] }; }
+  try { j = JSON.parse(r.stdout); } catch { return { n, ms: Date.now() - t0, texto: '', sessao, erro: true, motivo: `saida nao e JSON (status ${r.status}, sinal ${r.signal ?? '-'}, erro ${r.error?.code ?? '-'}):${(r.stdout || r.stderr || '').slice(0, 300)}`, custo: 0, turnosInternos: 0, negadas: [] }; }
   return { n, ms: Date.now() - t0, texto: j.result ?? '', sessao: j.session_id ?? sessao, custo: j.total_cost_usd ?? 0, turnosInternos: j.num_turns ?? 0, erro: !!j.is_error, negadas: j.permission_denials ?? [] };
 }
 
@@ -71,15 +77,16 @@ function arquivos(raiz, dir = raiz, acc = []) {
   return acc;
 }
 
+// turnos e lacunas vivem fora da funcao: se um turno estourar, o que ja foi feito nao se perde (o piloto perdeu a saida assim).
+const turnos = [];
+const lacunas = [];
 function conduzir() {
-  const turnos = [];
-  const lacunas = [];
   const usadas = new Set();
   let t;
   let primeiro = 1;
   if (arg('retomar')) { primeiro = Number(arg('inicio', 1)); t = turno(primeiro, arg('mensagem', config.continuar ?? 'Continue.'), arg('retomar')); primeiro++; }
   else t = turno(0, pedido, null);
-  turnos.push(t);
+  turnos.push(t); gravarRelatorio();
   for (let i = primeiro; i < maxTurnos && !t.erro; i++) {
     const texto = t.texto.trim();
     const pergunta = /\?\s*$/.test(texto) || /\b(posso|confirma|quer que|prefere|qual)\b[^.]*\?/i.test(texto.slice(-600));
@@ -91,20 +98,51 @@ function conduzir() {
       resposta = pergunta ? (config.respostaPadrao ?? 'Decida pelo padrao do projeto e registre a decisao.') : (config.continuar ?? 'Continue.');
     }
     t = turno(i, resposta, t.sessao);
-    turnos.push(t);
+    turnos.push(t); gravarRelatorio();
   }
   return { turnos, lacunas };
 }
 
+
+function gravarRelatorio(parcial = true) {
+  const lista = existsSync(destino) ? arquivos(destino).filter((f) => !/^(\.ai|\.claude|\.agents)\//.test(f)) : [];
+  const relatorio = {
+    parcial, destino, maxTurnos, turnos: turnos.map((t) => ({ n: t.n, minutos: +(t.ms / 60000).toFixed(1), custoUsd: +t.custo.toFixed(2), passosInternos: t.turnosInternos, erro: t.erro, motivo: t.motivo, negadas: t.negadas.map((p) => p.tool_name ?? p).slice(0, 10), fim: t.texto.slice(-300) })),
+    lacunas, arquivosDoProduto: lista.length, custoTotalUsd: +Math.max(0, ...turnos.map((t) => t.custo)).toFixed(2),
+    produtoJson: existsSync(join(destino, 'produto.json')), backend: existsSync(join(destino, 'backend/pom.xml')), frontend: existsSync(join(destino, 'frontend/package.json')),
+  };
+  writeFileSync(join(saida, 'relatorio.json'), JSON.stringify(relatorio, null, 2));
+  return relatorio;
+}
+
+// Por etapa e por papel (P196): le os transcripts das sessoes do produto e usa a analise do toolkit instalado no proprio produto.
+async function etapas() {
+  const analise = join(destino, '.ai', 'skills', 'sg-new-product', 'scripts', 'linha-do-tempo.mjs');
+  const medicao = join(destino, '.ai', 'skills', 'sg-new-product', 'scripts', 'medicao.mjs');
+  if (!existsSync(analise)) return;
+  const lt = await import(pathToFileURL(analise).href);
+  const md = await import(pathToFileURL(medicao).href);
+  const pasta = md.pastaDeTranscritosDe(destino);
+  if (!existsSync(pasta)) { writeFileSync(join(saida, 'etapas.md'), `Sem transcripts em ${pasta}\n`); return; }
+  const sessoes = [...new Set(turnos.map((t) => t.sessao).filter(Boolean))];
+  const arqs = readdirSync(pasta).filter((n) => n.endsWith('.jsonl') && (!sessoes.length || sessoes.some((s) => n.startsWith(s))));
+  const out = [];
+  for (const n of arqs) {
+    const arq = join(pasta, n);
+    const a = lt.analisarTranscript(arq, { marcas: flag('medir') ? join(destino, 'docs', 'ai', 'meter', 'etapas.jsonl') : undefined });
+    out.push(a);
+    writeFileSync(join(saida, `etapas-${n.replace(/\.jsonl$/, '')}.md`), lt.paraMarkdown(a, { titulo: `Etapas e papeis da sessao ${n}` }));
+  }
+  writeFileSync(join(saida, 'etapas.json'), JSON.stringify(out, null, 2));
+  if (flag('medir')) { const r = await md.relatorio({ destino, transcrito: arqs[0] ? join(pasta, arqs[0]) : undefined }); if (r.gravou) writeFileSync(join(saida, 'meter-do-produto.txt'), `${r.md}\n`); }
+}
+
+// Sobe qualquer morte (excecao, sinal) com o que ja existe gravado.
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { gravarRelatorio(true); } catch { /* nada a fazer */ } process.exit(130); });
+process.on('uncaughtException', (e) => { try { writeFileSync(join(saida, 'erro.txt'), String(e?.stack ?? e)); gravarRelatorio(true); } catch { /* nada a fazer */ } console.error(e); process.exit(1); });
+
 if (!arg('retomar')) preparar();
-let turnos = [];
-let lacunas = [];
-try { ({ turnos, lacunas } = conduzir()); } catch (e) { writeFileSync(join(saida, 'erro.txt'), String(e.stack ?? e)); console.error(e); }
-const lista = arquivos(destino).filter((f) => !/^(\.ai|\.claude|\.agents)\//.test(f));
-const relatorio = {
-  destino, maxTurnos, turnos: turnos.map((t) => ({ n: t.n, minutos: +(t.ms / 60000).toFixed(1), custoUsd: +t.custo.toFixed(2), passosInternos: t.turnosInternos, erro: t.erro, motivo: t.motivo, negadas: t.negadas.map((p) => p.tool_name ?? p).slice(0, 10), fim: t.texto.slice(-300) })),
-  lacunas, arquivosDoProduto: lista.length, custoTotalUsd: +Math.max(0, ...turnos.map((t) => t.custo)).toFixed(2),
-  produtoJson: existsSync(join(destino, 'produto.json')), backend: existsSync(join(destino, 'backend/pom.xml')), frontend: existsSync(join(destino, 'frontend/package.json')),
-};
-writeFileSync(join(saida, 'relatorio.json'), JSON.stringify(relatorio, null, 2));
-console.log(JSON.stringify({ saida, turnos: turnos.length, lacunas: lacunas.length, custoTotalUsd: relatorio.custoTotalUsd, arquivosDoProduto: lista.length }, null, 2));
+try { conduzir(); } catch (e) { writeFileSync(join(saida, 'erro.txt'), String(e.stack ?? e)); console.error(e); }
+const relatorio = gravarRelatorio(false);
+try { await etapas(); } catch (e) { writeFileSync(join(saida, 'etapas-erro.txt'), String(e.stack ?? e)); }
+console.log(JSON.stringify({ saida, turnos: turnos.length, lacunas: lacunas.length, custoTotalUsd: relatorio.custoTotalUsd, arquivosDoProduto: relatorio.arquivosDoProduto }, null, 2));

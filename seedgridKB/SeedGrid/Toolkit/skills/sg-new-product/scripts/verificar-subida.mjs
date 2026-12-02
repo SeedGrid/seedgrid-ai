@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lerPortas } from './portas.mjs';
+import { criarMedidor } from './medicao.mjs';
 
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
 const windows = process.platform === 'win32';
@@ -100,7 +101,10 @@ async function emailChegou(portas, email) {
   return { token: tk ? decodeURIComponent(tk[1]) : null };
 }
 
-export async function verificar({ destino, runtime, timeout = 240, front = true, confirmarAdmin = false, log = () => {} }) {
+export async function verificar({ destino, runtime, timeout = 240, front = true, confirmarAdmin = false, log = () => {}, medidor }) {
+  // Medicao (P196): marcas por subpasso em docs/ai/meter/etapas.jsonl, so com a chave ligada; desligada e inerte e nao muda o comportamento.
+  const med = medidor ?? criarMedidor(destino, 'verificar-subida');
+  const fimTotal = med.inicio('verificar-subida');
   const passos = [];
   const registra = (id, estado, detalhe = '', extra = {}) => { passos.push({ id, estado, detalhe, ...extra }); log(`${estado === 'ok' ? 'OK   ' : estado === 'pulado' ? 'PULOU' : 'FALHA'} ${id}${detalhe ? ' - ' + detalhe : ''}`); return estado !== 'falha'; };
   const filhos = [];
@@ -116,6 +120,7 @@ export async function verificar({ destino, runtime, timeout = 240, front = true,
     const portaBack = (produto.servicos ?? []).find((s) => s.tipo === 'backend')?.porta ?? 8080;
 
     // 1. dependencias do compose (sem os servicos de perfil, como o Mockoon)
+    const fimBanco = med.inicio('banco-e-conteineres');
     const portas = lerPortas(destino);
     const deps = [...new Set(portas.servicos.filter((s) => !s.perfis.length).map((s) => s.servico))];
     if (deps.length) {
@@ -137,11 +142,13 @@ export async function verificar({ destino, runtime, timeout = 240, front = true,
       if (!todas) return (registra('dependencias', 'falha', `porta(s) nao abriram em ${timeout}s: ${publicadas.join(', ')}`), { ok: false, passos });
       registra('dependencias', 'ok', `${deps.join(', ')} (${rt})`);
     } else registra('dependencias', 'pulado', 'compose sem servicos');
+    fimBanco();
 
     // 2. backend
     if (await portaAberta(portaBack)) return (registra('backend', 'falha', `a porta ${portaBack} ja esta em uso por outro processo; pare-o e rode de novo`), { ok: false, passos });
     const backend = join(destino, 'backend');
     if (!existsSync(join(backend, 'run.sh'))) return (registra('backend', 'falha', 'backend/run.sh nao existe (modelo sem boilerplate de backend?)'), { ok: false, passos });
+    const fimBoot = med.inicio('boot-backend');
     const arqLog = join(tmp, 'backend.log');
     const fd = openSync(arqLog, 'w');
     const back = spawn('bash', ['run.sh'], { cwd: backend, stdio: ['ignore', fd, fd], detached: !windows, windowsHide: true });
@@ -151,6 +158,7 @@ export async function verificar({ destino, runtime, timeout = 240, front = true,
     const ate = Date.now() + timeout * 1000;
     const pronto = await esperar(async () => saiu === null && (await http(`http://127.0.0.1:${portaBack}/q/health/ready`)).status === 200, ate, 3000);
     const logTxt = existsSync(arqLog) ? readFileSync(arqLog, 'utf8') : '';
+    fimBoot({}, pronto);
     if (!pronto) {
       const cauda = logTxt.split(/\r?\n/).filter(Boolean).slice(-6).map((l) => l.slice(0, 200));
       return (registra('backend', 'falha', saiu !== null ? `run.sh saiu com codigo ${saiu}` : `/q/health/ready nao respondeu 200 em ${timeout}s`, { log: errosDoLog(logTxt).concat(cauda) }), { ok: false, passos });
@@ -160,6 +168,7 @@ export async function verificar({ destino, runtime, timeout = 240, front = true,
     else registra('backend', 'ok', `/q/health/ready 200 na porta ${portaBack}, log do boot sem ERROR`);
 
     // 3. seguranca: rota protegida sem token = 401; login do primeiro administrador conforme o estado dele
+    const fimProva = med.inicio('prova-fluxo-de-negocio');
     {
       const base = `http://127.0.0.1:${portaBack}`;
       const sem = await http(`${base}/me/profile`);
@@ -196,6 +205,7 @@ export async function verificar({ destino, runtime, timeout = 240, front = true,
         }
       }
     }
+    fimProva();
 
     // 4. frontend e admin
     if (!front) registra('frontend', 'pulado', '--sem-front');
@@ -206,22 +216,31 @@ export async function verificar({ destino, runtime, timeout = 240, front = true,
       const pnpm = spawnSync(windows ? 'pnpm.cmd' : 'pnpm', ['--version'], { encoding: 'utf8', shell: windows });
       if (pnpm.status !== 0) { registra(app.nome, 'pulado', 'pnpm nao encontrado (nao verificado)'); continue; }
       if (!existsSync(join(pasta, 'node_modules'))) {
+        const fimInstall = med.inicio('pnpm-install', { app: app.nome });
         const inst = spawnSync(windows ? 'pnpm.cmd' : 'pnpm', ['install', '--frozen-lockfile'], { cwd: pasta, encoding: 'utf8', timeout: 600000, shell: windows });
+        fimInstall({}, inst.status === 0);
         if (inst.status !== 0) { registra(app.nome, 'falha', 'pnpm install falhou: ' + String(inst.stderr || inst.stdout).trim().split('\n').slice(-2).join(' | ').slice(0, 240)); continue; }
       }
       const arq = join(tmp, `${app.nome}.log`); const fdf = openSync(arq, 'w');
       const f = spawn(windows ? 'pnpm.cmd' : 'pnpm', ['dev', '-p', String(app.porta)], { cwd: pasta, stdio: ['ignore', fdf, fdf], detached: !windows, windowsHide: true, shell: windows });
       closeSync(fdf); filhos.push(f);
+      const fimFront = med.inicio('front-subida-e-compilacao', { app: app.nome });
       const ok = await esperar(async () => (await http(`http://127.0.0.1:${app.porta}/`)).status > 0, Date.now() + timeout * 1000, 3000);
+      fimFront({}, ok);
       if (ok) registra(app.nome, 'ok', `responde na porta ${app.porta}`);
       else registra(app.nome, 'falha', `nao respondeu em ${timeout}s`, { log: readFileSync(arq, 'utf8').split(/\r?\n/).filter(Boolean).slice(-5).map((x) => x.slice(0, 200)) });
     }
-    return { ok: passos.every((p) => p.estado !== 'falha'), passos };
+    const resultado = { ok: passos.every((p) => p.estado !== 'falha'), passos };
+    fimTotal({}, resultado.ok);
+    return resultado;
   } finally {
+    const fimLimpeza = med.inicio('limpeza');
     fim();
     if (composeProjeto && rt) spawnSync(rt, ['compose', '-p', composeProjeto, 'down', '-v'], { cwd: destino, encoding: 'utf8' }); // projeto so da verificacao: sai com o volume, para o proximo teste nao herdar senha antiga
     else if (subiuServicos.length && rt) spawnSync(rt, ['compose', 'stop', ...subiuServicos], { cwd: destino, encoding: 'utf8' });
     try { rmSync(tmp, { recursive: true, force: true }); } catch { /* o log pode estar aberto no Windows */ }
+    fimLimpeza();
+    med.fecharAbertas(false);
   }
 }
 
