@@ -17,6 +17,7 @@ Todo documento de trabalho que a IA produzir (plano, handoff, decisão, especifi
 | Handoff | `docs/ai/handoffs/` | Estado e próximos passos para outra sessão, papel ou pessoa continuar (a pasta no singular, `handoff/`, também é lida) |
 | Demanda | `docs/ai/demands/` | Pedido do produto à plataforma quando a KB não responde (HO-08); termina quando respondida |
 | Decisão (ADR) | `docs/ai/adrs/` | Decisão que muda comportamento, propriedade, contrato ou arquitetura, e o porquê (skill `sg-adr`, modelo `decisao-arquitetura.md`) |
+| Spec de domínio | `docs/ai/spec/` | Memória do domínio do produto (entidades, fluxos, regras com critério de aceite, telas, permissões) e `decisoes.md`; escrita **antes** do código (regra `spec-de-dominio.md`; formato em `references/spec-de-dominio.md`). Não confundir com `specs/` |
 | Especificação | `docs/ai/specs/` | Especificação de tarefa (modelo: `especificacao-tarefa.md`) |
 | Design de tela | `docs/ai/designs/` | Especificação de tela feita **antes** do front (modelo: `especificacao-de-tela.md`, papel `ux-design`); o front recebe o design aprovado |
 | Validação | `docs/ai/reports/` | Relatórios de validação, revisão e testes (modelo: `relatorio-validacao.md`) |

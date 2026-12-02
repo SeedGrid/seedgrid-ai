@@ -18,6 +18,8 @@ Papéis novos não trazem script: a especificação de tela do `ux-design` usa o
 | `sg-plan-goal/scripts/varredura-componentes.mjs` | Gera, atualiza e confere a tabela de varredura de componentes (uma linha por componente, lida do código; componente novo aparece sozinho) | `node .ai/skills/sg-plan-goal/scripts/varredura-componentes.mjs gerar\|atualizar <plano>\|conferir <plano> [--completa] --plataforma <seedgrid-platform>` |
 | `sg-diagnostico/scripts/diagnostico.mjs` | Diagnostica um plano livre (briefing em prosa) contra o formato completo do `sg-plan-goal` (campo goal, Ferramentas, ondas, Fase FIM, checklist, Pendencia) e gera esqueleto nesse formato | `node .ai/skills/sg-diagnostico/scripts/diagnostico.mjs <plano> --saida <arquivo>` |
 | `sg-docs-index/scripts/docs-index.mjs` | Índice geral de `docs/ai/` | `node .../docs-index.mjs [--dir docs/ai] [--check]` |
+| `sg-validate-change/scripts/check-spec.mjs` | Confere a spec de domínio (`docs/ai/spec/`): formato, regra sem critério, critério sem teste (`sg-spec:`), entidade só no código ou só na spec, tela sem página, dúvida aberta (`--formato`, `--fechamento`, `--json`) | `node .ai/skills/sg-validate-change/scripts/check-spec.mjs [--raiz .] [--formato] [--fechamento]` |
+| `sg-validate-change/scripts/spec-decisao.mjs` | Registra, fecha, revisa ou substitui uma decisão em `docs/ai/spec/decisoes.md` e imprime o id | `node .ai/skills/sg-validate-change/scripts/spec-decisao.mjs --origem dono --tipo regra --pergunta "..." --resposta "..." --afeta ID` |
 | `sg-adr/scripts/adr-index.mjs` | Índice das ADRs | `node .ai/skills/sg-adr/scripts/adr-index.mjs [--dir docs/ai/adrs] [--check]` |
 
 ## Componentes e produto novo (A)

@@ -3,7 +3,7 @@ description: "Formato da spec de domínio do produto (docs/ai/spec/): entidade, 
 ---
 # Spec de domínio do produto
 
-A spec é a **memória do domínio do produto**: o que o produto é, em campos fixos que uma pessoa lê e um script confere. Com a spec e os testes de aceite (um por critério), o AIDLC consegue refazer o produto **na mesma linguagem**, sem ver o fonte atual. O processo (spec antes do código, fechamento de dúvida, decisão da IA, deriva) está em `spec-de-dominio` em `.ai/rules/` (spec primeiro); este documento é só o **formato**.
+A spec é a **memória do domínio do produto**: o que o produto é, em campos fixos que uma pessoa lê e um script confere. Com a spec e os testes de aceite (um por critério), o AIDLC consegue refazer o produto **na mesma linguagem**, sem ver o fonte atual. O processo (spec antes do código, fechamento de dúvida, decisão da IA, deriva) está em [spec primeiro](../rules/spec-de-dominio.md); este documento é só o **formato**.
 
 ## O que entra e o que fica de fora
 
@@ -79,7 +79,7 @@ Escreva `dado` com valores concretos (`o autor Ana tem o e-mail ana@exemplo.com`
 
 ## Tela
 
-**Tela** (`telas[]`): `id` (`[a-z][a-z0-9-]*`, único em toda a spec), `rota` (começa com `/`), `titulo`, `tipo` (`lista`, `formulario`, `detalhe` ou `painel`), `permissao` (código declarado), `campos` (nomes dos campos exibidos; em tela de entidade, têm de existir na entidade), `acoes` (lista de `nome`, `efeito` e `permissao` opcional) e `decisao` (**obrigatória**: a decisão que criou ou mudou a tela). Mudou a tela? Altere a tela aqui **e** registre uma decisão `mudanca-de-tela`.
+**Tela** (`telas[]`): `id` (`[a-z][a-z0-9-]*`, único em toda a spec), `rota` (começa com `/`), `titulo`, `tipo` (`lista`, `formulario`, `detalhe` ou `painel`), `permissao` (código declarado), `campos` (nomes dos campos exibidos; em tela de entidade, têm de existir na entidade), `acoes` (lista de `nome`, `efeito` e `permissao` opcional), `decisao` (**obrigatória**: a decisão que criou ou mudou a tela) e `status` opcional (`planejada`: a tela está na spec e ainda não foi construída, o check não procura a página; `implementada`, o padrão). Mudou a tela? Altere a tela aqui **e** registre uma decisão `mudanca-de-tela`.
 
 ## Permissão
 
@@ -126,7 +126,7 @@ Um teste pode cobrir mais de um critério (`sg-spec: LIVRO-R2-C1, LIVRO-R2-C2`),
 - **Regra sem critério** e critério sem `dado`, `quando` ou `entao`.
 - **Critério sem teste** (arquivos `implementada`): nenhum teste cita o id; e **teste que cita um critério que não existe**.
 - **Entidade só de um lado:** `@Entity` no backend sem arquivo na spec; arquivo `implementada` sem a classe no código.
-- **Tela `implementada`** sem a página no front (Next: `frontend/app/<rota>/page.tsx`).
+- **Tela `implementada`** (arquivo `implementada` e tela sem `status: planejada`) sem a página no front (Next: `frontend/app/<rota>/page.tsx`).
 - **Decisão aberta** (só com `--fechamento`) e decisão da IA ainda não revisada (aviso).
 
 O que o check **não** prova, e imprime como "não verificado": se o teste de fato exercita o `dado/quando/entao`, se a API tem o caminho declarado, se a tela tem os campos listados, e qualquer entidade fora de Java.
