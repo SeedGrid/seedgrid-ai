@@ -14,22 +14,8 @@ import { removerModulosFront, validarAlvos } from './modulos-front.mjs';
 import { comoRodarMd, lerPortas, quadro } from './portas.mjs';
 import { composeMockoon, montarMockoon } from './mockoon.mjs';
 import { readmeProduto } from './readme-produto.mjs';
-// decisoes.md e um registro vivo (decisoes novas entram depois): fica fora do manifesto, e a reconfiguracao o sincroniza a parte.
-export const REGISTRO_VIVO = (rel) => rel === ARQ_DECISOES;
-
-// Medicao (P196): so grava marcas em docs/ai/meter/ se a chave do produto estiver ligada (.seedgrid/medicao.json); desligada, nada muda.
-export async function scaffold(opcoes) {
-  const med = criarMedidor(opcoes.destino, 'scaffold-produto');
-  const fim = med.inicio('scaffold');
-  try {
-    const r = await scaffoldInterno(opcoes, med);
-    fim({}, r.ok);
-    return r;
-  } finally { med.fecharAbertas(false); }
-}
-
-async function scaffoldInterno({ respostas, destino, boilerplates, dataDir, sementes = {}, data = new Date().toISOString().slice(0, 10) }, med) {
-  const fimResolver = med.inicio('resolver-matriz');
+import { ARQ_DECISOES, criarSpec } from './spec-produto.mjs';
+import { criarMedidor } from './medicao.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const ASSETS = join(AQUI, '..', 'assets');
@@ -305,12 +291,9 @@ function composeTexto({ slug, db, portas, servicos, buckets }) {
 export const SEGREDO_LOCAL = (rel) => rel === 'backend/dev.env' || rel === '.env' || /\.env\.local$/.test(rel) || rel.endsWith('.pem');
 export const hashArquivo = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
 
-<<<<<<< HEAD
 // decisoes.md e um registro vivo (decisoes novas entram depois): fica fora do manifesto, e a reconfiguracao o sincroniza a parte.
 export const REGISTRO_VIVO = (rel) => rel === ARQ_DECISOES;
 
-export async function scaffold({ respostas, destino, boilerplates, dataDir, sementes = {}, data = new Date().toISOString().slice(0, 10) }) {
-=======
 // Medicao (P196): so grava marcas em docs/ai/meter/ se a chave do produto estiver ligada (.seedgrid/medicao.json); desligada, nada muda.
 export async function scaffold(opcoes) {
   const med = criarMedidor(opcoes.destino, 'scaffold-produto');
@@ -322,9 +305,8 @@ export async function scaffold(opcoes) {
   } finally { med.fecharAbertas(false); }
 }
 
-async function scaffoldInterno({ respostas, destino, boilerplates, dataDir, sementes = {} }, med) {
+async function scaffoldInterno({ respostas, destino, boilerplates, dataDir, sementes = {}, data = new Date().toISOString().slice(0, 10) }, med) {
   const fimResolver = med.inicio('resolver-matriz');
->>>>>>> worktree-agent-a3a10648ab6bed81e
   const { matriz, catalogo, modulosFront } = carregar(dataDir);
   const res = resolver(matriz, catalogo, respostas);
   fimResolver();
