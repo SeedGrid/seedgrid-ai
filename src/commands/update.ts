@@ -75,7 +75,7 @@ export async function updateCommand(opts: CommandOptions): Promise<CommandResult
     extra.push('', ...linhasPins(pins));
     report.versoes = pins;
   } else {
-    extra.push('', 'Versões de extension e de pacote npm não atualizadas (--sem-pins).');
+    extra.push('', 'Versões de extension e de pacote npm não atualizadas (--sem-pins).', 'ATENÇÃO: o conteúdo novo do AIDLC pode referenciar propriedade ou componente que só existe nas versões novas do seedgrid-platform (pom.xml) e do seedgrid-components (package.json); sem subir os pins o produto pode não compilar. Rode o update sem --sem-pins quando quiser atualizar.');
   }
 
   const violacoes = v?.varredura?.totalViolacoes ?? 0;

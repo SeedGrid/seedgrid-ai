@@ -236,22 +236,22 @@
       "check": { "script": "check-padroes-tela", "regras": ["salvar-sem-gate"] }
     },
     {
-      "id": "MARCA-DO-PRODUTO",
+      "id": "FE-55",
       "titulo": "O nome do produto vem de lib/brand.ts",
       "versao": "0.8.5",
       "tema": "Marca e tema",
-      "significado": "O nome do produto vem de PRODUCT_NAME (lib/brand.ts, NEXT_PUBLIC_PRODUCT_NAME); \"SeedGrid App\" ou \"SeedGrid Report\" fixo em tela, título ou metadado aparece no produto do cliente. Sem número de regra FE: nasceu do P180.F2.T17.",
+      "significado": "O nome do produto vem de PRODUCT_NAME (lib/brand.ts, NEXT_PUBLIC_PRODUCT_NAME); \"SeedGrid App\" ou \"SeedGrid Report\" fixo em tela, título ou metadado aparece no produto do cliente. Nasceu do P180.F2.T17.",
       "exemplo": "<title>SeedGrid App</title>.",
       "correcao": "Use PRODUCT_NAME de lib/brand.ts.",
       "nota": "SeedGrid/Toolkit/rules/frontend-seedgrid.md",
       "check": { "script": "check-padroes-tela", "regras": ["nome-do-produto-fixo"] }
     },
     {
-      "id": "TOKEN-DE-TEMA",
+      "id": "FE-56",
       "titulo": "Tokens do tema são tripletos RGB",
       "versao": "0.8.5",
       "tema": "Marca e tema",
-      "significado": "Os tokens do tema são tripletos RGB (rgb(var(--sg-surface))); var(--sg-color-*) não existe no tema e cai no fallback claro fixo (texto claro sobre fundo claro no modo escuro). Sem número de regra FE: nasceu do P194.F1.T11.",
+      "significado": "Os tokens do tema são tripletos RGB (rgb(var(--sg-surface))); var(--sg-color-*) não existe no tema e cai no fallback claro fixo (texto claro sobre fundo claro no modo escuro). Nasceu do P194.F1.T11.",
       "exemplo": "color: var(--sg-color-text).",
       "correcao": "Use rgb(var(--sg-surface|--sg-text|--sg-border|--sg-muted)).",
       "nota": "SeedGrid/SeedGrid-components/pacotes/fe-theme.md",
