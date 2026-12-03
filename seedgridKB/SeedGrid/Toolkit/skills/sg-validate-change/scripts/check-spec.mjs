@@ -19,6 +19,7 @@ const TIPOS_CAMPO = ['texto', 'inteiro', 'decimal', 'booleano', 'data', 'data-ho
 const OPERACOES = ['listar', 'obter', 'criar', 'atualizar', 'excluir'];
 const STATUS = ['rascunho', 'aprovada', 'implementada'];
 const TIPOS_TELA = ['lista', 'formulario', 'detalhe', 'painel'];
+const ESTADOS_TELA = ['vazio', 'carregando', 'erro', 'sem-permissao']; // P198.F4.T5: estados da tela que a spec pode fixar
 const METODOS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 const TIPOS_DECISAO = ['escolha-scaffold', 'regra', 'correcao', 'mudanca-de-tela', 'validacao', 'mensagem', 'ordenacao', 'outro'];
 const STATUS_DECISAO = ['aberta', 'fechada', 'substituida'];
@@ -181,7 +182,7 @@ export function checar({ raiz = '.', dir, formato = false, fechamento = false } 
     if (!lista(arq, caminho, v, { vazia: true })) return;
     v.forEach((t, i) => {
       const c = `${caminho}[${i}]${t && t.id ? ` (${t.id})` : ''}`;
-      if (!chaves(arq, c, t, ['id', 'rota', 'titulo', 'tipo', 'permissao', 'campos', 'acoes', 'decisao'], ['status'])) return;
+      if (!chaves(arq, c, t, ['id', 'rota', 'titulo', 'tipo', 'permissao', 'campos', 'acoes', 'decisao'], ['status', 'rotulos', 'estados', 'mensagens'])) return;
       if (t.status !== undefined && !['planejada', 'implementada'].includes(t.status)) P(arq, c, 'status da tela deve ser planejada ou implementada');
       if (!ID.test(String(t.id))) P(arq, c, 'id da tela deve ser [a-z][a-z0-9-]*');
       else { unico(telas, t.id, arq, c, 'id de tela'); unico(ids, t.id, arq, c, 'id'); }
@@ -190,6 +191,20 @@ export function checar({ raiz = '.', dir, formato = false, fechamento = false } 
       if (!TIPOS_TELA.includes(t.tipo)) P(arq, c, `tipo deve ser um de ${TIPOS_TELA.join(', ')}`);
       if (!soTextos(t.campos)) P(arq, c, 'campos deve ser lista de nomes (pode ser [])');
       else if (entidade) for (const nm of t.campos) if (!entidade.campos.includes(nm)) P(arq, c, `campo "${nm}" nao existe na entidade ${entidade.id}`);
+      // P198.F4.T5 (front): rotulos (campo -> texto exibido), estados (vazio, carregando, erro, sem-permissao -> texto) e mensagens (chave livre -> texto)
+      const mapaDeTextos = (chave, validarChave) => {
+        const m = t[chave];
+        if (m === undefined) return;
+        if (!m || typeof m !== 'object' || Array.isArray(m)) { P(arq, c, `${chave} deve ser um mapa de texto para texto`); return; }
+        for (const [k, v] of Object.entries(m)) {
+          if (!ehTexto(v)) P(arq, c, `${chave} > ${k}: o texto deve ser uma string nao vazia`);
+          const erro = validarChave(k);
+          if (erro) P(arq, c, `${chave} > ${k}: ${erro}`);
+        }
+      };
+      mapaDeTextos('rotulos', (k) => (Array.isArray(t.campos) && !t.campos.includes(k) ? 'nao e um dos campos da tela' : null));
+      mapaDeTextos('estados', (k) => (ESTADOS_TELA.includes(k) ? null : `estado invalido (use ${ESTADOS_TELA.join(', ')})`));
+      mapaDeTextos('mensagens', (k) => (/^[a-z][a-z0-9-]*$/.test(k) ? null : 'a chave deve ser [a-z][a-z0-9-]*'));
       if (!lista(arq, `${c} > acoes`, t.acoes, { vazia: true })) return;
       t.acoes.forEach((a, j) => {
         const ca = `${c} > acoes[${j}]`;

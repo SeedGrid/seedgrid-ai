@@ -209,3 +209,21 @@ test('spec-decisao cria, fecha, revisa e substitui, e o check continua aceitando
   assert.deepEqual(checar({ raiz, fechamento: true }).problemas, []);
   assert.ok(existsSync(join(dir, 'decisoes.md')));
 });
+
+// P198.F4.T5: a spec do front fixa rotulos, estados e mensagens da tela; cada defeito plantado e reprovado.
+test('front: rotulos, estados e mensagens aceitos no exemplo e reprovados quando mal formados', () => {
+  const ok = checar({ raiz: produto(), formato: true });
+  assert.deepEqual(ok.problemas, [], 'o exemplo da referencia (com rotulos, estados e mensagens) esta correto');
+  const defeitos: Array<[string, string | RegExp, string, RegExp]> = [
+    ['rotulo de campo que a tela nao tem', '      email: "E-mail"', '      telefone: "Telefone"', /rotulos > telefone: nao e um dos campos da tela/],
+    ['estado desconhecido', '      vazio: "Nenhum autor cadastrado"', '      parado: "Nenhum autor cadastrado"', /estados > parado: estado invalido/],
+    ['mensagem com chave invalida', '      excluir-confirmacao: "Excluir este autor?"', '      Excluir-Confirmacao: "Excluir este autor?"', /mensagens > Excluir-Confirmacao: a chave deve ser/],
+    ['texto vazio no rotulo', '      email: "E-mail"', '      email: ""', /rotulos > email: o texto deve ser uma string nao vazia/],
+  ];
+  for (const [nome, de, para, esperado] of defeitos) {
+    const r = checar({ raiz: produto({}, (a) => trocar(a, SPEC('entidade-autor.md'), de, para)), formato: true });
+    assert.ok(r.problemas.some((p) => esperado.test(p)), `${nome}: esperava ${esperado}, veio ${JSON.stringify(r.problemas)}`);
+  }
+  const mapa = checar({ raiz: produto({}, (a) => trocar(a, SPEC('entidade-autor.md'), 'estados:\n      vazio: "Nenhum autor cadastrado"', 'estados: [vazio]')), formato: true });
+  assert.ok(mapa.problemas.some((p) => /estados deve ser um mapa/.test(p)), JSON.stringify(mapa.problemas));
+});
