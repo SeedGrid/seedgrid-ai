@@ -14,7 +14,7 @@ metadata:
 1. **Princípios e restrições do dono**, escritos no topo do plano: fonte da verdade, falhar fechado, o que é agnóstico, KB e documentação atualizadas ao fim de cada passo. Tudo abaixo respeita esses princípios.
 2. **Reconhecimento somente leitura.** Leia o código e as migrations do próprio produto e a documentação; o contrato das extensions SeedGrid vem só da KB (`.ai/brain/`), e dúvida que a KB não responde vira demanda (HO-08), não leitura do fonte da extension; levante o "estado atual" e liste **hipóteses numeradas** (H1..Hn). Não altere nada em produção.
 3. **Prove as hipóteses com testes reais** (banco real via Testcontainers, HTTP real): um "livro de regras" que descreve como o sistema funciona **hoje**. Isso acha o que a leitura de código não acha. Resultado inesperado é um **achado**, não um teste a consertar.
-4. **Rodadas curtas de perguntas ao dono** (3 a 6 por vez), cada uma com a **sua recomendação** e uma decisão por pergunta. O dono responde, corrige ou diz que não entendeu (explique de novo). Cada decisão entra no plano na hora, com a data, **repetida em uma frase**. Em produto com `docs/ai/spec/`, a resposta **também** vai, na mesma hora, para a spec e para o registro de decisões (`.ai/skills/sg-validate-change/scripts/spec-decisao.mjs`, regra `.ai/rules/spec-de-dominio.md`): dúvida só está fechada quando a resposta entrou lá, antes de a implementação seguir.
+4. **Rodadas curtas de perguntas ao dono** (3 a 6 por vez), cada uma com a **sua recomendação** e uma decisão por pergunta. O dono responde, corrige ou diz que não entendeu (explique de novo). Cada decisão entra no plano na hora, com a data, **repetida em uma frase**. **Portão de decisões:** antes de liberar qualquer agente, varra o plano atrás de toda escolha que o executor teria de fazer sozinho (nome ou id novo, flag ou opção extra, rigor ou limiar, valor padrão, escopo, dependência nova, algo irreversível) e leve **todas** ao dono, cada uma como `P<plano>.F0.D<n>` com `Pergunta:` e `Recomendacao:`. A execução só começa com `controle.mjs <plano> portao` fechado (`[portao] fechado: 0 problema(s)`). Em produto com `docs/ai/spec/`, a resposta **também** vai, na mesma hora, para a spec e para o registro de decisões (`.ai/skills/sg-validate-change/scripts/spec-decisao.mjs`, regra `.ai/rules/spec-de-dominio.md`): dúvida só está fechada quando a resposta entrou lá, antes de a implementação seguir.
 5. **Investigue antes de perguntar.** Tudo o que dá para verificar (código, documentação oficial, contagem de consumidores, spike descartável fora do projeto, trabalho longo delegado a um agente) você verifica. Só vão ao dono as dúvidas que são decisão dele.
 6. **Limpezas sucessivas do plano.** Fica só o que está decidido; raciocínio e versões antigas vão para o arquivo (a decisão do dono não: ela já está no registro de decisões da spec e lá continua). Seções fixas: princípios, estado atual, decisões por módulo, contratos, testes e governança, ordem de execução, em aberto.
 7. **Cruzamento entre módulos** depois de fechar cada um: tabela de conflitos X1..Xn, com proposta e decisão para cada.
@@ -39,7 +39,7 @@ Copie [assets/plano-de-tarefas.md](assets/plano-de-tarefas.md) e preencha, **inc
 - **Linha opcional `Custo:`** abaixo de `Evidencia:`, com o resumo do custo da tarefa (tokens e valor) e o caminho do relatório em `docs/ai/custos/`; é gerada com a skill `sg-custo` e explicada em `.ai/references/custo-por-fase.md`. Plano sem a linha continua válido: `controle.mjs` não exige nem reprova a ausência.
 - **`depende-de` e `escreve` são obrigatórios**: sem eles o executor não pode provar o que roda em paralelo. `escreve` lista os arquivos, pastas ou módulos que a tarefa grava.
 - **Um bloco `/goal` por fase** e **um `/goal` do plano inteiro** (seção "Goal do plano inteiro" do template), com limite de turnos e condição que exige evidência visível na saída (etapa 12).
-- **Decisão do dono no goal geral:** o executor não decide sozinho. Marca a tarefa `[?]` com `Pergunta:` e `Recomendacao:`, faz todas as tarefas que não dependem dela e, ao final, pergunta tudo de uma vez ao dono. Só é `[?]` o que é decisão do dono (produto, custo, dependência nova, algo irreversível); dúvida técnica se resolve com teste ou spike.
+- **Decisão do dono: todas as decisões do dono saem **antes** de a execução começar.** O planejamento (etapa 4) fecha tudo na Fase 0 (`P<plano>.F0.D<n>`, `[x]` com `Evidencia:` com a resposta e a data) e o `controle.mjs <plano> portao` precisa estar fechado; com o portão aberto, `proximas` não libera nenhuma tarefa. Só é decisão do dono o que é produto, custo, dependência nova ou irreversível; dúvida técnica se resolve com teste ou spike. **Decisão que aparece no meio da execução é falha de planejamento:** o executor não decide e não empilha para o fim; marca aquela tarefa `[?]` com `Pergunta:` e `Recomendacao:`, pausa só essa trilha, **avisa o dono na hora** e registra no plano o que o planejamento não previu, para o `arquiteto` melhorar.
 - **Uma definição de pronto única** no topo do plano.
 
 ## Plano de varredura de componentes (resolver ou verificar algo em TODOS, sem esquecer nenhum)
@@ -67,6 +67,7 @@ Ao começar uma fase, monte o grafo das tarefas e **lance em paralelo tudo o que
 
 - `status`: progresso por fase.
 - `checklist <fase> [--completa [--exceto-decisoes]]`: toda tarefa `[x]` precisa de `Evidencia:`; com `--completa`, falha se sobrou tarefa aberta; com `--exceto-decisoes`, tarefa aberta que depende (direta ou indiretamente) de uma `[?]` não conta, porque está esperando o dono. É a saída que entra na condição do `/goal`.
+- `portao`: **portão de decisões.** Sai 1 enquanto houver decisão do dono aberta (tarefa `.D<n>` ou `[?]` que não esteja `[x]`), decisão `[x]` sem `Evidencia:` ou decisão surgida fora da Fase 0. Roda antes de qualquer execução e abre o `/goal`; `status` avisa e `proximas` não libera ninguém com o portão aberto (`--sem-portao` só para consultar).
 - `pendencias`: lista as perguntas ao dono (cada tarefa `[?]` com `Pergunta:` e `Recomendacao:`) e as tarefas que ela bloqueia; sai 0. Entra na condição do goal geral, para a lista aparecer na saída.
 - `varredura [--completa]`: confere as regras das tabelas de varredura do plano (seção "Plano de varredura de componentes"): item repetido, `Feito` inválido, `[x]` sem `Quem conferiu` e `Evidencia` e, com `--completa`, marca ainda aberta. A cobertura da lista (nenhum componente faltando) é do `varredura-componentes.mjs conferir`.
 - `proximas [--max 4] [--json]`: o que pode rodar em paralelo agora, o que espera (conflito de escrita, acima do limite) e o que está bloqueado.
@@ -85,7 +86,7 @@ Todo plano nasce no formato de `assets/plano-de-tarefas.md` (plano que percorre 
 
 Todo item não terminado tem `Pendencia:` com Motivo, Quem resolve e Desde. Item aberto sem `Pendencia:` é item esquecido e volta ao ciclo.
 
-**Como o goal corre:** vai até o fim sem parar entre fases ou lotes para perguntar (as perguntas que sobrarem vêm no fim, na FIM.T2); **durante o plano só commit, push só no fim e só com o "pode" do dono** (as KBs e o work já são autorizados); revisão do dono não trava a fase seguinte; onda paralela roda com agentes em paralelo.
+**Como o goal corre:** vai até o fim sem parar entre fases ou lotes para perguntar (não há perguntas no fim: o portão de decisões já fechou todas antes de começar); **durante o plano só commit, push só no fim e só com o "pode" do dono** (as KBs e o work já são autorizados); revisão do dono não trava a fase seguinte; onda paralela roda com agentes em paralelo.
 
 ## Regras que nasceram de erros
 
@@ -96,4 +97,4 @@ Todo item não terminado tem `Pendencia:` com Motivo, Quem resolve e Desde. Item
 
 ## Saída
 
-Plano (etapas 1 a 8), tarefas (etapas 9 a 12) e a lista das ADRs a registrar (`sg-adr`). Pare e peça aprovação do dono antes de iniciar a execução.
+Plano (etapas 1 a 8), tarefas (etapas 9 a 12) e a lista das ADRs a registrar (`sg-adr`). Pare e peça aprovação do dono antes de iniciar a execução, **com todas as decisões já respondidas** (`portao` fechado).

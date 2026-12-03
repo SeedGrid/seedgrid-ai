@@ -310,3 +310,71 @@ test('o modelo de plano traz o campo goal no cabeçalho, Ferramentas, ondas e a 
   const p = mod.lerPlano(modelo);
   assert.deepEqual(p.fases.at(-1)?.tarefas.map((t) => t.id), ['P000.FIM.T1', 'P000.FIM.T2', 'P000.FIM.T3']);
 });
+
+// Portão de decisões: toda decisão do dono sai antes de a execução começar.
+type Portao = { aberto: boolean; abertas: string[]; surgidas: string[]; semEvidencia: string[] };
+const portao = (mod as unknown as { portao: (p: ReturnType<typeof mod.lerPlano>) => Portao }).portao;
+
+const PLANO_PORTAO = (d1: string, extra = '') => `# Tarefas: portao
+
+## Fase 0 — Decisoes
+
+- ${d1} **P9.F0.D1 Escolher o rigor** (\`depende-de\`: nada; \`escreve\`: este plano)
+  - Pergunta: reprovar em rascunho?
+  - Recomendacao: nao
+${d1 === '[x]' ? '  - Evidencia: dono respondeu "nao" em 2026-12-03\n' : ''}
+## Fase 1 — Codigo
+
+- [ ] **P9.F1.T1 Implementar** (\`depende-de\`: P9.F0.D1; \`escreve\`: src/)
+${extra}`;
+
+test('portao: decisao aberta fecha o portao; decisao [x] com evidencia abre', () => {
+  const aberto = portao(mod.lerPlano(PLANO_PORTAO('[?]')));
+  assert.equal(aberto.aberto, true);
+  assert.deepEqual(aberto.abertas, ['P9.F0.D1']);
+  assert.deepEqual(aberto.surgidas, []);
+  const fechado = portao(mod.lerPlano(PLANO_PORTAO('[x]')));
+  assert.equal(fechado.aberto, false);
+  const semEv = portao(mod.lerPlano(PLANO_PORTAO('[x]').replace(/  - Evidencia:.*\n/, '')));
+  assert.equal(semEv.aberto, true);
+  assert.deepEqual(semEv.semEvidencia, ['P9.F0.D1']);
+});
+
+test('portao: decisao que surge fora da Fase 0 e marcada como falha de planejamento', () => {
+  const extra = '- [?] **P9.F1.T2 Escolher o nome da flag** (`depende-de`: nada; `escreve`: src/)\n  - Pergunta: nome?\n  - Recomendacao: --x\n';
+  const r = portao(mod.lerPlano(PLANO_PORTAO('[x]', extra)));
+  assert.equal(r.aberto, true);
+  assert.deepEqual(r.surgidas, ['P9.F1.T2']);
+});
+
+test('CLI portao: sai 1 aberto e 0 fechado; proximas nao libera ninguem com o portao aberto; status avisa', () => {
+  const aberto = arquivo(PLANO_PORTAO('[?]'));
+  const p = roda(aberto, 'portao');
+  assert.equal(p.status, 1);
+  assert.match(p.stdout, /\[portao\] ABERTO: 1 problema/);
+  assert.match(p.stderr, /decisao aberta P9\.F0\.D1/);
+  const j = JSON.parse(roda(aberto, 'proximas', '--json').stdout);
+  assert.deepEqual(j.paralelo, []);
+  assert.deepEqual(j.portaoAberto, ['P9.F0.D1']);
+  assert.match(roda(aberto, 'status').stderr, /PORTAO DE DECISOES ABERTO/);
+  assert.match(roda(aberto, 'proximas').stdout, /PORTAO DE DECISOES ABERTO/);
+  const consulta = JSON.parse(roda(aberto, 'proximas', '--json', '--sem-portao').stdout);
+  assert.equal(consulta.portaoAberto, undefined);
+
+  const fechado = arquivo(PLANO_PORTAO('[x]'));
+  const ok = roda(fechado, 'portao');
+  assert.equal(ok.status, 0);
+  assert.match(ok.stdout, /\[portao\] fechado: 0 problema/);
+  assert.deepEqual(JSON.parse(roda(fechado, 'proximas', '--json').stdout).paralelo, ['P9.F1.T1']);
+});
+
+test('o modelo de plano, a skill, o arquiteto e a coordenacao exigem o portao de decisoes antes de executar', () => {
+  const base = resolve(process.cwd(), 'seedgridKB/SeedGrid/Toolkit');
+  const le = (r: string) => readFileSync(join(base, r), 'utf8');
+  assert.match(le('skills/sg-plan-goal/assets/plano-de-tarefas.md'), /controle\.mjs <plano> portao/);
+  assert.doesNotMatch(le('skills/sg-plan-goal/assets/plano-de-tarefas.md'), /entregue no fim as perguntas que sobraram/);
+  assert.match(le('skills/sg-plan-goal/SKILL.md'), /Portão de decisões/);
+  assert.doesNotMatch(le('skills/sg-plan-goal/SKILL.md'), /ao final, pergunta tudo de uma vez ao dono/);
+  assert.match(le('agents/arquiteto.md'), /Portão de decisões/);
+  assert.match(le('rules/coordenacao.md'), /Portão de decisões/);
+});
