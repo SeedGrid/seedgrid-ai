@@ -50,6 +50,8 @@ export function checar({ raiz = '.', dir, formato = false, fechamento = false } 
   const P = (arq, caminho, msg) => problemas.push(`${arq}${caminho ? ` > ${caminho}` : ''}: ${msg}`);
   const A = (arq, caminho, msg) => avisos.push(`${arq}${caminho ? ` > ${caminho}` : ''}: ${msg}`);
 
+  // P198.F4.T4: produto que respondeu "nao" a "mantem spec viva?" (.seedgrid/spec.json com viva:false) nao tem nada a cobrar.
+  try { if (JSON.parse(readFileSync(join(raiz, '.seedgrid', 'spec.json'), 'utf8')).viva === false) return { ok: true, problemas: [], avisos: ['spec desligada neste produto (.seedgrid/spec.json): nada a conferir'], verificado: [], naoVerificado: [], resumo: {} }; } catch { /* sem chave: spec viva (padrao) */ }
   if (!existsSync(dir)) {
     return { ok: false, problemas: [`pasta da spec nao existe: ${dir}`], avisos, verificado, naoVerificado, resumo: {} };
   }

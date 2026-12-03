@@ -28,6 +28,7 @@ Papéis novos não trazem script: a especificação de tela do `ux-design` usa o
 |---|---|
 | `sg-componente/scripts/validate-props.mjs` | Valida as props de um componente contra `data/props.json` (só leitura) |
 | `sg-new-product/scripts/scaffold-produto.mjs` | Cria um produto novo de forma determinística a partir das respostas |
+| `sg-new-product/scripts/spec-viva.mjs` | Chave "mantém spec viva?" do produto (padrão sim): estado, ligar, desligar |
 | `sg-new-product/scripts/reconfigurar.mjs` | Muda as respostas de um produto criado e aplica só a diferença |
 | `sg-new-product/scripts/verificar-subida.mjs` | Sobe o produto gerado e diz em que passo falhou |
 | `sg-dev-env/scripts/gerar-dev-env.mjs` | Gera o `dev.env` a partir do exemplo, com segredos novos |

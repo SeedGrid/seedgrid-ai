@@ -24,8 +24,17 @@ Esta skill transforma um pedido de produto novo em uma pasta pronta para subir. 
 - `scripts/readme-produto.mjs`: esqueleto do `README.md` (C4 até C3 em Mermaid) e guardião dos marcadores.
 - `scripts/verificar-subida.mjs`: sobe o produto e verifica (seção 3b).
 - `scripts/ambiente.mjs`: sondagem do ambiente em **uma** chamada (runtime docker ou podman, maven, java, node, pnpm e portas do produto ocupadas). Rode-o depois do script de geração e **não** sonde à mão (`docker --version`, `podman --version`, `netstat`...): cada tentativa custa uma volta do modelo, e comando composto ou com redirecionamento pode ser bloqueado.
+- `scripts/spec-viva.mjs`: chave "mantém spec viva?" (seção 0a). Padrão sim.
 - `scripts/medicao.mjs` e `scripts/linha-do-tempo.mjs`: medição do AIDLC (seção 0). Vem **desligada**.
 - `.ai/boilerplates/`: os modelos (`login-tenancy-b2b`, `login-tenancy-b2c`, `modular`, `subdomain-tenancy`) que o script copia.
+
+## 0a. Spec viva (pergunta no início, padrão sim)
+
+Antes da entrevista, pergunte **uma vez**: "Mantém spec viva? (isso deixa o processo mais lento, mas permite reconstruir o software a qualquer momento)". Sem resposta, vale **sim**. Confira com `node .ai/skills/sg-new-product/scripts/spec-viva.mjs estado --destino .`.
+
+- Sim (padrão): nada a rodar. O scaffold cria `docs/ai/spec/` e vale `.ai/rules/spec-de-dominio.md` em **todo o ciclo**, para back e front, inclusive depois de em produção: toda feature, correção solicitada e mudança de tela entra na spec antes do código.
+- Não: `node .ai/skills/sg-new-product/scripts/spec-viva.mjs desligar --destino .` **antes de rodar o scaffold** (grava só `.seedgrid/spec.json`). O scaffold não cria `docs/ai/spec/`, a reconfiguração não sincroniza decisões e o `check-spec` não cobra nada.
+- O dono muda depois com `spec-viva.mjs ligar` ou `desligar`. Desligar não apaga a spec que já existe.
 
 ## 0. Medição do AIDLC (opcional, desligada por padrão)
 
@@ -105,7 +114,7 @@ Depois do script, siga `sg-plan-goal` para o plano do produto e escreva **apenas
 4. **Demandas** em `docs/ai/demands/`: o que o produto precisa e a extension ou a KB não entrega (nunca alterar a extension).
 5. **README.md** na raiz do produto (o script já gera o esqueleto): preencha **todos** os marcadores `<!-- sg:preencher: ... -->` com o **domínio do host** (o que o produto faz, como funciona, nomes dos componentes do domínio em C3, sistemas externos do domínio em C1, e `sequenceDiagram` dos fluxos que valem a pena). Só o domínio do host: não repita o que cada extension faz (isso está na KB, `.ai/brain/`); cite a extension pelo nome. C1, C2 e C3 em Mermaid (`C4Context`, `C4Container`, `C4Component`). Ao terminar não pode sobrar marcador (`marcadoresPendentes` em `scripts/readme-produto.mjs`).
 
-A partir daqui vale a regra `.ai/rules/spec-de-dominio.md`: o domínio do produto (entidades, regras, fluxos, telas, permissões, toda correção e toda mudança de tela) entra em `docs/ai/spec/` **antes** do código, e cada dúvida respondida pelo dono vira uma decisão em `decisoes.md` (`spec-decisao.mjs`). Depois acione o `arquiteto` com o plano do produto para a primeira feature de negócio; o resto do fluxo segue `.ai/rules/coordenacao.md`.
+Se a spec está viva (seção 0a, o padrão), a partir daqui vale a regra `.ai/rules/spec-de-dominio.md`: o domínio do produto (entidades, regras, fluxos, telas, permissões, toda correção e toda mudança de tela) entra em `docs/ai/spec/` **antes** do código, e cada dúvida respondida pelo dono vira uma decisão em `decisoes.md` (`spec-decisao.mjs`). Depois acione o `arquiteto` com o plano do produto para a primeira feature de negócio; o resto do fluxo segue `.ai/rules/coordenacao.md`.
 
 ## 3b. Subir e verificar (obrigatório antes de dar o produto por entregue)
 

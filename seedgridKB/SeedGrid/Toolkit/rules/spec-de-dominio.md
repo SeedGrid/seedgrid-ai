@@ -5,7 +5,7 @@ description: "Spec primeiro: o domínio do produto (entidades, regras, fluxos, t
 
 O produto tem uma **spec de domínio** em `docs/ai/spec/` (formato em [spec de domínio](../references/spec-de-dominio.md)). Com ela e com os testes de aceite, o AIDLC consegue refazer o produto na mesma linguagem sem ver o fonte. Escrever a spec depois do código só descreve o que a IA lembra, e sai incompleta; por isso a ordem é fixa.
 
-**Quando vale:** produto que tem a pasta `docs/ai/spec/` (todo produto novo nasce com ela, pelo `sg-new-product`). Produto antigo, sem a pasta: o `arquiteto` propõe criá-la ao planejar a próxima feature; até o dono aceitar, vale o fluxo anterior.
+**Quando vale:** produto que tem a pasta `docs/ai/spec/` (todo produto novo nasce com ela, pelo `sg-new-product`, **salvo se o dono respondeu "não" a "mantém spec viva?"**, chave `.seedgrid/spec.json`; o padrão é sim). Vale **em todo o ciclo**, back e front, e também depois de em produção: pedido de alteração, correção ou mudança de tela entra na spec antes do código. Produto antigo, sem a pasta: o `arquiteto` propõe criá-la ao planejar a próxima feature; até o dono aceitar, vale o fluxo anterior.
 
 **O que a spec cobre:** só o domínio do produto. A funcionalidade das extensions fica na KB: a spec cita a extension pelo nome e não a descreve.
 
