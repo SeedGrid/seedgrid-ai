@@ -15,9 +15,10 @@
 //                                                          imprime a tabela Item | Motivo | Quem resolve das pendencias para repassar ao
 //                                                          dono e lista o que foi PULADO (aberto sem "Pendencia:"); sai 1 se houver pulado
 //   node controle.mjs <plano.md> portao                    PORTAO DE DECISOES: sai 1 se sobrou decisao do dono aberta (tarefa P<n>.F<f>.D<k>
-//                                                          ou qualquer [?] que nao esteja [x]/[>]), se uma decisao [x] esta sem "Evidencia:" ou
-//                                                          se surgiu decisao fora da Fase 0. Toda decisao sai ANTES de a execucao comecar;
-//                                                          com o portao aberto, `proximas` nao libera ninguem.
+//                                                          ou qualquer [?] que nao esteja [x]/[>]), ou se uma decisao [x] esta sem "Evidencia:".
+//                                                          Vale so para a Fase 0 (o que da para prever sai ANTES de a execucao comecar);
+//                                                          com o portao aberto, `proximas` nao libera ninguem. [?] que surge depois (duvida
+//                                                          nova) nao fecha o portao: fica para o fim, salvo se parar tudo (`proximas` avisa).
 //   node controle.mjs <plano.md> proximas [--max 4] [--json] [--sem-portao]
 //                                                          tarefas abertas cujo depende-de ja esta todo [x], escolhidas
 //                                                          para rodar em paralelo sem dois escrevendo no mesmo caminho
@@ -120,17 +121,27 @@ export function proximas(plano, max = MAX_PADRAO) {
 const ehDecisao = (t) => /\.D\d+$/.test(t.id);
 const naFase0 = (t) => /\.F0\./.test(t.id) || t.fase === '0' || t.fase === 'F0';
 
+/** Parada total: ha duvida [?] aberta, nada esta em andamento, nada pode rodar e o que resta esta esperando por ela. */
+export function paradaTotal(plano) {
+  const duvidas = plano.todas.filter((t) => t.estado === '?').map((t) => t.id);
+  if (!duvidas.length) return [];
+  const r = proximas(plano);
+  const esperando = bloqueadasPorDecisao(plano);
+  return r.paralelo.length === 0 && r.emAndamento.length === 0 && esperando.size > 0 ? duvidas : [];
+}
+
 /**
  * Portao de decisoes: toda decisao do dono se fecha na Fase 0, antes de qualquer execucao.
  * abertas = decisao (id .D<n>) ou tarefa [?] que ainda nao esta [x] (nem [>], adiada para outro plano);
- * surgidas = decisao aberta fora da Fase 0 (falha de planejamento: a execucao achou uma escolha que o plano deixou aberta).
+ * surgidas = duvida nova aberta fora da Fase 0 (nao previsivel): nao fecha o portao, vai ao dono no fim; se parar tudo, na hora.
  */
 export function portao(plano) {
   const decisoes = plano.todas.filter((t) => ehDecisao(t) || t.estado === '?');
-  const abertas = decisoes.filter((t) => t.estado !== 'x' && t.estado !== '>').map((t) => t.id);
+  const abertas = decisoes.filter((t) => naFase0(t) && t.estado !== 'x' && t.estado !== '>').map((t) => t.id);
   const surgidas = decisoes.filter((t) => !naFase0(t) && t.estado !== 'x' && t.estado !== '>').map((t) => t.id);
   const semEvidencia = decisoes.filter((t) => t.estado === 'x' && !t.temEvidencia).map((t) => t.id);
-  return { aberto: abertas.length > 0 || semEvidencia.length > 0, abertas, surgidas, semEvidencia };
+  const parada = paradaTotal(plano);
+  return { aberto: abertas.length > 0 || semEvidencia.length > 0, abertas, surgidas, semEvidencia, paradaTotal: parada };
 }
 
 /** Tarefas abertas que dependem, direta ou indiretamente, de uma tarefa [?] (decisao do dono). */
@@ -284,7 +295,8 @@ function main(argv) {
     if (aDefinir.length) console.error(`[aviso] ${aDefinir.length} tarefa(s) com "<definir>" ainda por preencher (leia o plano e preencha antes de apresentar): ${aDefinir.slice(0, 12).join(', ')}${aDefinir.length > 12 ? ', ...' : ''}`);
     const pt = portao(plano);
     if (pt.abertas.length) console.error(`[aviso] PORTAO DE DECISOES ABERTO: ${pt.abertas.length} decisao(oes) do dono sem resposta (${pt.abertas.slice(0, 12).join(', ')}). A execucao nao pode comecar: pergunte tudo ao dono agora.`);
-    if (pt.surgidas.length) console.error(`[aviso] decisao fora da Fase 0 (${pt.surgidas.join(', ')}): falha de planejamento. Avise o dono na hora e registre a causa no plano.`);
+    if (pt.surgidas.length) console.error(`[aviso] duvida nova fora da Fase 0 (${pt.surgidas.join(', ')}): siga com o que nao depende dela e pergunte no fim.`);
+    if (pt.paradaTotal.length) console.error(`[aviso] PARADA TOTAL: nada mais avanca sem resposta (${pt.paradaTotal.join(', ')}). Pergunte ao dono agora.`);
     for (const f of plano.fases) {
       const c = (e) => f.tarefas.filter((t) => t.estado === e).length;
       console.log(`Fase ${f.chave}: ${c('x')}/${f.tarefas.length} feitas, ${c('~')} em andamento, ${c(' ')} abertas, ${c('?')} decisao do dono, ${c('>')} adiadas`);
@@ -331,8 +343,10 @@ function main(argv) {
   }
   if (cmd === 'portao') {
     const p = portao(plano);
-    for (const id of p.abertas) console.error('  decisao aberta ' + id + (p.surgidas.includes(id) ? ' (surgiu fora da Fase 0: falha de planejamento)' : ''));
+    for (const id of p.abertas) console.error('  decisao aberta ' + id + '');
     for (const id of p.semEvidencia) console.error('  decisao [x] sem "Evidencia:" (a resposta do dono e a data) ' + id);
+    for (const id of p.surgidas) console.log('  duvida nova (vai no fim): ' + id);
+    if (p.paradaTotal.length) console.error('  PARADA TOTAL: nada mais avanca sem resposta (' + p.paradaTotal.join(', ') + '); pergunte ao dono agora');
     console.log(`[portao] ${p.aberto ? 'ABERTO' : 'fechado'}: ${p.abertas.length + p.semEvidencia.length} problema(s).`);
     return p.aberto ? 1 : 0;
   }
@@ -347,6 +361,7 @@ function main(argv) {
       r.paralelo = [];
     }
     if (resto.includes('--json')) { console.log(JSON.stringify(r, null, 2)); return 0; }
+    if (pt.paradaTotal.length) console.log(`PARADA TOTAL: so restam tarefas esperando a duvida ${pt.paradaTotal.join(', ')}. Pergunte ao dono agora.`);
     if (r.portaoAberto) console.log(`PORTAO DE DECISOES ABERTO (${r.portaoAberto.join(', ')}): nada e liberado. Pergunte as decisoes ao dono antes de executar (--sem-portao so para consultar).`);
     console.log(`Em paralelo agora (ate ${max}): ${r.paralelo.join(', ') || 'nenhuma'}`);
     if (r.semDeclararEscreve.length) console.log(`  AVISO sem "escreve" declarado (o paralelismo nao pode ser provado): ${r.semDeclararEscreve.join(', ')}`);

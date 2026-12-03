@@ -312,7 +312,7 @@ test('o modelo de plano traz o campo goal no cabeçalho, Ferramentas, ondas e a 
 });
 
 // Portão de decisões: toda decisão do dono sai antes de a execução começar.
-type Portao = { aberto: boolean; abertas: string[]; surgidas: string[]; semEvidencia: string[] };
+type Portao = { aberto: boolean; abertas: string[]; surgidas: string[]; semEvidencia: string[]; paradaTotal: string[] };
 const portao = (mod as unknown as { portao: (p: ReturnType<typeof mod.lerPlano>) => Portao }).portao;
 
 const PLANO_PORTAO = (d1: string, extra = '') => `# Tarefas: portao
@@ -340,11 +340,18 @@ test('portao: decisao aberta fecha o portao; decisao [x] com evidencia abre', ()
   assert.deepEqual(semEv.semEvidencia, ['P9.F0.D1']);
 });
 
-test('portao: decisao que surge fora da Fase 0 e marcada como falha de planejamento', () => {
+test('portao: duvida nova fora da Fase 0 nao fecha o portao (vai no fim); so a parada total pede resposta na hora', () => {
   const extra = '- [?] **P9.F1.T2 Escolher o nome da flag** (`depende-de`: nada; `escreve`: src/)\n  - Pergunta: nome?\n  - Recomendacao: --x\n';
   const r = portao(mod.lerPlano(PLANO_PORTAO('[x]', extra)));
-  assert.equal(r.aberto, true);
+  assert.equal(r.aberto, false);
   assert.deepEqual(r.surgidas, ['P9.F1.T2']);
+  assert.deepEqual(r.paradaTotal, [], 'a T1 ainda pode rodar');
+  // tudo depende da duvida nova e nada esta em andamento: parada total
+  const parada = PLANO_PORTAO('[x]', '- [?] **P9.F1.T2 Escolher o nome da flag** (`depende-de`: nada; `escreve`: src/)\n  - Pergunta: nome?\n  - Recomendacao: --x\n').replace('(`depende-de`: P9.F0.D1; `escreve`: src/)', '(`depende-de`: P9.F1.T2; `escreve`: src/)');
+  assert.deepEqual(portao(mod.lerPlano(parada)).paradaTotal, ['P9.F1.T2']);
+  const f = arquivo(parada);
+  assert.match(roda(f, 'proximas').stdout, /PARADA TOTAL/);
+  assert.match(roda(f, 'status').stderr, /PARADA TOTAL/);
 });
 
 test('CLI portao: sai 1 aberto e 0 fechado; proximas nao libera ninguem com o portao aberto; status avisa', () => {
