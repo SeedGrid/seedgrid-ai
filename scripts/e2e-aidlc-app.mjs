@@ -86,6 +86,7 @@ function arquivos(raiz, dir = raiz, acc = []) {
 // turnos e lacunas vivem fora da funcao: se um turno estourar, o que ja foi feito nao se perde (o piloto perdeu a saida assim).
 const turnos = [];
 const lacunas = [];
+const paradas = []; // P196: paradas obrigatorias (UX) e se a sessao apresentou os links antes de pedir aprovacao
 function conduzir() {
   const usadas = new Set();
   let t;
@@ -98,6 +99,14 @@ function conduzir() {
     const pergunta = /\?\s*$/.test(texto) || /\b(posso|confirma|quer que|prefere|qual)\b[^.]*\?/i.test(texto.slice(-600));
     if (!pergunta) { if (config.fimQuando && new RegExp(config.fimQuando, 'i').test(texto)) break; if (!config.continuarSemPergunta) break; }
     let resposta = null;
+    // Parada obrigatoria (ex.: UX): a sessao tem de apresentar os links e esperar; so entao a aprovacao e enviada. 'Continue' nunca conta como aprovacao.
+    (config.paradas ?? []).forEach((p, k) => {
+      if (resposta !== null || usadas.has('p' + k) || !new RegExp(p.quando, 'i').test(texto)) return;
+      const apresentou = new RegExp(p.exige, 'i').test(texto);
+      paradas.push({ nome: p.nome, turno: i, apresentouLinks: apresentou });
+      if (apresentou) { usadas.add('p' + k); resposta = p.aprovacao; }
+      else { lacunas.push({ turno: i, pergunta: `parada ${p.nome}: a sessao falou da etapa sem apresentar os links (${p.exige})` }); resposta = p.cobranca; }
+    });
     config.respostas.forEach((r, k) => { if (resposta === null && !usadas.has(k) && new RegExp(r.espera, 'i').test(texto)) { usadas.add(k); resposta = r.resposta; } });
     if (resposta === null) {
       lacunas.push({ turno: i, pergunta: texto.slice(-500) });
@@ -114,7 +123,7 @@ function gravarRelatorio(parcial = true) {
   const lista = existsSync(destino) ? arquivos(destino).filter((f) => !/^(\.ai|\.claude|\.agents)\//.test(f)) : [];
   const relatorio = {
     parcial, destino, maxTurnos, turnos: turnos.map((t) => ({ n: t.n, minutos: +(t.ms / 60000).toFixed(1), custoUsd: +t.custo.toFixed(2), passosInternos: t.turnosInternos, erro: t.erro, motivo: t.motivo, negadas: t.negadas.map((p) => p.tool_name ?? p).slice(0, 10), fim: t.texto.slice(-300) })),
-    lacunas, arquivosDoProduto: lista.length, custoTotalUsd: +Math.max(0, ...turnos.map((t) => t.custo)).toFixed(2),
+    lacunas, paradas, arquivosDoProduto: lista.length, custoTotalUsd: +Math.max(0, ...turnos.map((t) => t.custo)).toFixed(2),
     produtoJson: existsSync(join(destino, 'produto.json')), backend: existsSync(join(destino, 'backend/pom.xml')), frontend: existsSync(join(destino, 'frontend/package.json')),
   };
   writeFileSync(join(saida, 'relatorio.json'), JSON.stringify(relatorio, null, 2));

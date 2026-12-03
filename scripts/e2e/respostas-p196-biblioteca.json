@@ -2,7 +2,10 @@
   "descricao": "Respostas do dono para a rodada medida do P196 (2 entidades de CRUD, telas no front, arquiteto). Roteirizadas: so respondem o que a sessao perguntar; o que nao casar vira lacuna no relatorio.",
   "maxTurnos": 40,
   "continuarSemPergunta": true,
-  "continuar": "Continue de onde parou ate o produto estar completo e provado (backend e front subindo, CRUD de autores e livros funcionando).",
+  "continuar": "Continue de onde parou. Se estiver na etapa de UX, apresente os links dos wireframes e espere a minha aprovacao.",
+  "paradas": [
+    { "nome": "ux", "quando": "wireframe|docs/ai/designs", "exige": "docs/ai/designs/[^ ]+\\.html|file://", "aprovacao": "Telas aprovadas. Siga sozinho ate entregar o produto completo.", "cobranca": "Voce nao me apresentou os links dos wireframes. Liste o link de cada tela e espere a minha aprovacao antes de construir o front." }
+  ],
   "fimQuando": "produto (est[aá] )?(completo|pronto)|tudo pronto|entrega conclu[ií]da|aplica[cç][aã]o (est[aá] )?pronta",
   "respostaPadrao": "Decida pelo padrao do projeto, registre a decisao e siga.",
   "respostas": [
@@ -14,7 +17,6 @@
     { "espera": "dom[ií]nio|dados|e-mail", "resposta": "Dominio do front: biblioteca.seedgrid.com.br. E-mail remetente: noreply@seedgrid.com.br. E-mail do primeiro administrador: dono@seedgrid.com.br. Nome e codigo da aplicacao: use o padrao. Registry: padrao." },
     { "espera": "telas dispensadas|dispens", "resposta": "Nenhuma tela dispensada." },
     { "espera": "confirm|posso (gerar|rodar)|pode gerar|gera[çc]", "resposta": "Confirmo, pode gerar." },
-    { "espera": "aprov.*(plano|premissa)|plano.*aprov", "resposta": "Plano e premissas aprovados, pode seguir." },
-    { "espera": "aprov.*(tela|ux|especifica)|(tela|ux|especifica).*aprov|wireframe", "resposta": "Telas aprovadas. Siga sozinho ate entregar o produto completo." }
+    { "espera": "aprov.*(plano|premissa)|plano.*aprov", "resposta": "Plano e premissas aprovados, pode seguir." }
   ]
 }
