@@ -7,7 +7,7 @@
 // e viram "lacunas" no relatorio (e o sinal de que o AIDLC deveria ter decidido sozinho ou que falta regra).
 // O custo de cada turno e ACUMULADO da sessao (o claude -p --resume reporta o total); o total do relatorio e o maior valor.
 // Uso: node scripts/e2e-aidlc-app.mjs --destino <pasta vazia> --pedido <arquivo.md> [--respostas <json>] [--saida <pasta>]
-//        [--max-turnos 30] [--timeout-turno <minutos, padrao 60>] [--modelo <modelo>] [--sem-build] [--retomar <session_id> --inicio <n> --mensagem <texto>]
+//        [--max-turnos 30] [--timeout-turno <minutos, padrao 60>] [--modelo <modelo>] [--sem-build] [--ux-manual] [--retomar <session_id> --inicio <n> --mensagem <texto>]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -17,12 +17,14 @@ import { lerSaidaDoTurno } from './e2e/saida-turno.mjs';
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : d; };
 const flag = (n) => process.argv.includes(`--${n}`);
+let MEDIR = flag('medir'); // o roteiro da rodada medida pode ligar com "medir": true (senao a sessao parte sem medir; rodada de 2026-12-03)
 const win = process.platform === 'win32';
 
 if (!arg('destino') || !arg('pedido')) { console.error('uso: node scripts/e2e-aidlc-app.mjs --destino <pasta vazia> --pedido <arquivo.md> [opcoes]'); process.exit(2); }
 const destino = resolve(arg('destino'));
 const pedido = readFileSync(resolve(arg('pedido')), 'utf8');
 const config = JSON.parse(readFileSync(resolve(arg('respostas', join(RAIZ, 'scripts', 'e2e', 'respostas-mcp-apikeys-app.json'))), 'utf8'));
+if (config.medir) MEDIR = true;
 const maxTurnos = Number(arg('max-turnos', config.maxTurnos ?? 30));
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const saida = resolve(arg('saida', join(RAIZ, 'e2e-out', `app-${stamp}`)));
@@ -41,7 +43,7 @@ function preparar() {
   const i = sh(process.execPath, [join(RAIZ, 'dist', 'cli.js'), 'init', '--project', destino, '--target', 'claude']);
   if (i.status !== 0) throw new Error(`init falhou:\n${i.stdout}${i.stderr}`);
   writeFileSync(join(saida, 'init.log'), i.stdout + i.stderr);
-  if (flag('medir')) {
+  if (MEDIR) {
     const m = sh(process.execPath, [join(destino, '.ai', 'skills', 'sg-new-product', 'scripts', 'medicao.mjs'), 'ligar', '--destino', destino]);
     if (m.status !== 0) throw new Error(`medicao.mjs ligar falhou:\n${m.stdout}${m.stderr}`);
   }
@@ -49,7 +51,7 @@ function preparar() {
 
 // Ferramentas liberadas na sessao headless: o que um desenvolvedor usaria no produto, sem shell livre.
 const FERRAMENTAS = ['Bash(node:*)', 'Bash(git:*)', 'Bash(ls:*)', 'Bash(mkdir:*)', 'Bash(cat:*)', 'Bash(mvn:*)', 'Bash(pnpm:*)', 'Bash(npm:*)', 'Bash(npx:*)',
-  'Bash(podman:*)', 'Bash(podman-compose:*)', 'Bash(docker:*)', 'Bash(curl:*)', 'Bash(bash:*)', 'Bash(sh:*)', 'Bash(sleep:*)', 'Bash(netstat:*)', 'Bash(taskkill:*)', 'Bash(pwd:*)', 'Bash(cd:*)', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Skill', 'Agent'];
+  'Bash(podman:*)', 'Bash(podman-compose:*)', 'Bash(docker:*)', 'Bash(curl:*)', 'Bash(bash:*)', 'Bash(sh:*)', 'Bash(sleep:*)', 'Bash(netstat:*)', 'Bash(taskkill:*)', 'Bash(pwd:*)', 'Bash(cd:*)', 'PowerShell', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Skill', 'Agent']; // PowerShell inteiro: o Windows do dono usa PowerShell e comando composto cai em aprovacao manual (rodada de 2026-12-03 ficou sem provar a ultima correcao); a pasta do teste e descartavel
 
 function turno(n, prompt, sessao) {
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', '--allowedTools', ...FERRAMENTAS.map(aspas)];
@@ -67,7 +69,7 @@ function turno(n, prompt, sessao) {
   const lido = lerSaidaDoTurno(r.stdout);
   if (!lido.resultado) {
     const cortado = r.error?.code === 'ETIMEDOUT';
-    return { n, ms: Date.now() - t0, texto: lido.ultimoTexto, sessao: lido.sessao ?? sessao, erro: true, cortado, motivo: `${cortado ? 'tempo-limite do turno' : 'sem evento result'} (status ${r.status}, sinal ${r.signal ?? '-'}, erro ${r.error?.code ?? '-'}, ${lido.eventos} evento(s)); para retomar: --retomar ${lido.sessao ?? sessao} --inicio ${n + 1}` };
+    return { n, ms: Date.now() - t0, texto: lido.ultimoTexto, sessao: lido.sessao ?? sessao, custo: 0, turnosInternos: 0, negadas: [], erro: true, cortado, motivo: `${cortado ? 'tempo-limite do turno' : 'sem evento result'} (status ${r.status}, sinal ${r.signal ?? '-'}, erro ${r.error?.code ?? '-'}, ${lido.eventos} evento(s)); para retomar: --retomar ${lido.sessao ?? sessao} --inicio ${n + 1}` };
   }
   let j = lido.resultado;
   return { n, ms: Date.now() - t0, texto: j.result ?? '', sessao: j.session_id ?? sessao, custo: j.total_cost_usd ?? 0, turnosInternos: j.num_turns ?? 0, erro: !!j.is_error, negadas: j.permission_denials ?? [] };
@@ -99,14 +101,17 @@ function conduzir() {
     const pergunta = /\?\s*$/.test(texto) || /\b(posso|confirma|quer que|prefere|qual)\b[^.]*\?/i.test(texto.slice(-600));
     if (!pergunta) { if (config.fimQuando && new RegExp(config.fimQuando, 'i').test(texto)) break; if (!config.continuarSemPergunta) break; }
     let resposta = null;
+    let pararParaOHumano = false;
     // Parada obrigatoria (ex.: UX): a sessao tem de apresentar os links e esperar; so entao a aprovacao e enviada. 'Continue' nunca conta como aprovacao.
     (config.paradas ?? []).forEach((p, k) => {
       if (resposta !== null || usadas.has('p' + k) || !new RegExp(p.quando, 'i').test(texto)) return;
       const apresentou = new RegExp(p.exige, 'i').test(texto);
       paradas.push({ nome: p.nome, turno: i, apresentouLinks: apresentou });
+      if (apresentou && flag('ux-manual')) { pararParaOHumano = true; resposta = ''; return; } // --ux-manual: quem executa faz o papel do dev (pede ajustes, confere e aprova com --retomar)
       if (apresentou) { usadas.add('p' + k); resposta = p.aprovacao; }
       else { lacunas.push({ turno: i, pergunta: `parada ${p.nome}: a sessao falou da etapa sem apresentar os links (${p.exige})` }); resposta = p.cobranca; }
     });
+    if (pararParaOHumano) { paradas[paradas.length - 1].esperandoAprovacao = true; break; }
     config.respostas.forEach((r, k) => { if (resposta === null && !usadas.has(k) && new RegExp(r.espera, 'i').test(texto)) { usadas.add(k); resposta = r.resposta; } });
     if (resposta === null) {
       lacunas.push({ turno: i, pergunta: texto.slice(-500) });
@@ -144,12 +149,12 @@ async function etapas() {
   const out = [];
   for (const n of arqs) {
     const arq = join(pasta, n);
-    const a = lt.analisarTranscript(arq, { marcas: flag('medir') ? join(destino, 'docs', 'ai', 'meter', 'etapas.jsonl') : undefined });
+    const a = lt.analisarTranscript(arq, { marcas: MEDIR ? join(destino, 'docs', 'ai', 'meter', 'etapas.jsonl') : undefined });
     out.push(a);
     writeFileSync(join(saida, `etapas-${n.replace(/\.jsonl$/, '')}.md`), lt.paraMarkdown(a, { titulo: `Etapas e papeis da sessao ${n}` }));
   }
   writeFileSync(join(saida, 'etapas.json'), JSON.stringify(out, null, 2));
-  if (flag('medir')) { const r = await md.relatorio({ destino, transcrito: arqs[0] ? join(pasta, arqs[0]) : undefined }); if (r.gravou) writeFileSync(join(saida, 'meter-do-produto.txt'), `${r.md}\n`); }
+  if (MEDIR) { const r = await md.relatorio({ destino, transcrito: arqs[0] ? join(pasta, arqs[0]) : undefined }); if (r.gravou) writeFileSync(join(saida, 'meter-do-produto.txt'), `${r.md}\n`); }
 }
 
 // Sobe qualquer morte (excecao, sinal) com o que ja existe gravado.

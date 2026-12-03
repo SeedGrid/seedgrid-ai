@@ -106,3 +106,19 @@ test('a KB atual do pacote passa (nome e conteudo)', () => {
   const r = run('--dir', path.join(ROOT, 'seedgridKB', 'SeedGrid', 'Toolkit', 'boilerplates'), '--kb-dir', path.join(ROOT, 'seedgridKB'));
   assert.equal(r.code, 0, r.out);
 });
+
+// Falso positivo da rodada do P196 (2026-12-03): contagem de tokens de IA no JSON de medicao nao e credencial.
+test('contagem de tokens (valor numerico) nao e segredo, mas token de verdade com a mesma chave continua achado', () => {
+  withTree({ 'docs/ai/meter/x.json': '{\n  "contextoTokens": 38541,\n  "maxTokens": "4096",\n  "outputTokens": 509.5\n}\n' }, (dir) => {
+    const r = run('--dir', dir);
+    assert.equal(r.code, 0, r.out);
+  });
+  withTree({ 'docs/ai/meter/y.json': `{\n  "apiTokens": "${randomBlob()}"\n}\n` }, (dir) => {
+    const r = run('--dir', dir);
+    assert.equal(r.code, 1, r.out);
+  });
+  withTree({ 'src/a.ts': 'export const authToken = "1234567890";\n' }, (dir) => {
+    const r = run('--dir', dir); // so numerico em chave "Token" (singular) continua achado: nao e contagem
+    assert.equal(r.code, 1, r.out);
+  });
+});

@@ -1,6 +1,7 @@
 {
   "descricao": "Respostas do dono para a rodada medida do P196 (2 entidades de CRUD, telas no front, arquiteto). Roteirizadas: so respondem o que a sessao perguntar; o que nao casar vira lacuna no relatorio.",
   "maxTurnos": 40,
+  "medir": true,
   "continuarSemPergunta": true,
   "continuar": "Continue de onde parou. Se estiver na etapa de UX, apresente os links dos wireframes e espere a minha aprovacao.",
   "paradas": [
