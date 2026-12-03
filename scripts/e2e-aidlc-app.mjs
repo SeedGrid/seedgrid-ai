@@ -67,7 +67,7 @@ function turno(n, prompt, sessao) {
   const lido = lerSaidaDoTurno(r.stdout);
   if (!lido.resultado) {
     const cortado = r.error?.code === 'ETIMEDOUT';
-    return { n, ms: Date.now() - t0, texto: lido.ultimoTexto, sessao: lido.sessao ?? sessao, erro: true, cortado, motivo: `${cortado ? 'tempo-limite do turno' : 'sem evento result'} (status ${r.status}, sinal ${r.signal ?? '-'}, erro ${r.error?.code ?? '-'}, ${lido.eventos} evento(s)); para retomar: --retomar ${lido.sessao ?? sessao} --inicio ${n + 1}` };
+    return { n, ms: Date.now() - t0, texto: lido.ultimoTexto, sessao: lido.sessao ?? sessao, custo: 0, turnosInternos: 0, negadas: [], erro: true, cortado, motivo: `${cortado ? 'tempo-limite do turno' : 'sem evento result'} (status ${r.status}, sinal ${r.signal ?? '-'}, erro ${r.error?.code ?? '-'}, ${lido.eventos} evento(s)); para retomar: --retomar ${lido.sessao ?? sessao} --inicio ${n + 1}` };
   }
   let j = lido.resultado;
   return { n, ms: Date.now() - t0, texto: j.result ?? '', sessao: j.session_id ?? sessao, custo: j.total_cost_usd ?? 0, turnosInternos: j.num_turns ?? 0, erro: !!j.is_error, negadas: j.permission_denials ?? [] };
