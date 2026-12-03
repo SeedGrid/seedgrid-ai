@@ -7,7 +7,7 @@
 // e viram "lacunas" no relatorio (e o sinal de que o AIDLC deveria ter decidido sozinho ou que falta regra).
 // O custo de cada turno e ACUMULADO da sessao (o claude -p --resume reporta o total); o total do relatorio e o maior valor.
 // Uso: node scripts/e2e-aidlc-app.mjs --destino <pasta vazia> --pedido <arquivo.md> [--respostas <json>] [--saida <pasta>]
-//        [--max-turnos 30] [--timeout-turno <minutos, padrao 60>] [--modelo <modelo>] [--sem-build] [--retomar <session_id> --inicio <n> --mensagem <texto>]
+//        [--max-turnos 30] [--timeout-turno <minutos, padrao 60>] [--modelo <modelo>] [--sem-build] [--ux-manual] [--retomar <session_id> --inicio <n> --mensagem <texto>]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -99,14 +99,17 @@ function conduzir() {
     const pergunta = /\?\s*$/.test(texto) || /\b(posso|confirma|quer que|prefere|qual)\b[^.]*\?/i.test(texto.slice(-600));
     if (!pergunta) { if (config.fimQuando && new RegExp(config.fimQuando, 'i').test(texto)) break; if (!config.continuarSemPergunta) break; }
     let resposta = null;
+    let pararParaOHumano = false;
     // Parada obrigatoria (ex.: UX): a sessao tem de apresentar os links e esperar; so entao a aprovacao e enviada. 'Continue' nunca conta como aprovacao.
     (config.paradas ?? []).forEach((p, k) => {
       if (resposta !== null || usadas.has('p' + k) || !new RegExp(p.quando, 'i').test(texto)) return;
       const apresentou = new RegExp(p.exige, 'i').test(texto);
       paradas.push({ nome: p.nome, turno: i, apresentouLinks: apresentou });
+      if (apresentou && flag('ux-manual')) { pararParaOHumano = true; resposta = ''; return; } // --ux-manual: quem executa faz o papel do dev (pede ajustes, confere e aprova com --retomar)
       if (apresentou) { usadas.add('p' + k); resposta = p.aprovacao; }
       else { lacunas.push({ turno: i, pergunta: `parada ${p.nome}: a sessao falou da etapa sem apresentar os links (${p.exige})` }); resposta = p.cobranca; }
     });
+    if (pararParaOHumano) { paradas[paradas.length - 1].esperandoAprovacao = true; break; }
     config.respostas.forEach((r, k) => { if (resposta === null && !usadas.has(k) && new RegExp(r.espera, 'i').test(texto)) { usadas.add(k); resposta = r.resposta; } });
     if (resposta === null) {
       lacunas.push({ turno: i, pergunta: texto.slice(-500) });
