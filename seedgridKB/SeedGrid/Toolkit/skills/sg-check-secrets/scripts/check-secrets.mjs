@@ -96,6 +96,8 @@ function scanText(file, text, label = '', kb = false) {
     const m = (CODE_EXT.test(file) ? ASSIGN_CODE : ASSIGN_CONF).exec(line);
     // Decisao do dono: o compose de DESENVOLVIMENTO dos boilerplates traz a senha do pgAdmin literal, para subir e testar sem configurar nada.
     if (m && COMPOSE_DEV.test(file) && /^PGADMIN_DEFAULT_PASSWORD$/i.test(m[1])) return;
+    // Contagem, nao segredo: chave que termina em "tokens" (contextoTokens, maxTokens, outputTokens) com valor so numerico e quantidade de tokens de IA. Senha ou token reais nao sao numeros puros.
+    if (m && /tokens$/i.test(m[1]) && /^\d+([.,]\d+)?$/.test(m[2].replace(/[,;}\]]+$/, ""))) return;
     if (m && !PLACEHOLDER.test(m[2]) && m[2].length >= 6 && /^\S+$/.test(m[2]) && !(CODE_EXT.test(file) && LABEL_LIKE.test(m[2]))) {
       problems.push(`${where}: ${m[1]} com valor literal "${m[2].slice(0, 3)}..."`);
       return;

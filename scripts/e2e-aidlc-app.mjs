@@ -17,12 +17,14 @@ import { lerSaidaDoTurno } from './e2e/saida-turno.mjs';
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : d; };
 const flag = (n) => process.argv.includes(`--${n}`);
+let MEDIR = flag('medir'); // o roteiro da rodada medida pode ligar com "medir": true (senao a sessao parte sem medir; rodada de 2026-12-03)
 const win = process.platform === 'win32';
 
 if (!arg('destino') || !arg('pedido')) { console.error('uso: node scripts/e2e-aidlc-app.mjs --destino <pasta vazia> --pedido <arquivo.md> [opcoes]'); process.exit(2); }
 const destino = resolve(arg('destino'));
 const pedido = readFileSync(resolve(arg('pedido')), 'utf8');
 const config = JSON.parse(readFileSync(resolve(arg('respostas', join(RAIZ, 'scripts', 'e2e', 'respostas-mcp-apikeys-app.json'))), 'utf8'));
+if (config.medir) MEDIR = true;
 const maxTurnos = Number(arg('max-turnos', config.maxTurnos ?? 30));
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const saida = resolve(arg('saida', join(RAIZ, 'e2e-out', `app-${stamp}`)));
@@ -41,7 +43,7 @@ function preparar() {
   const i = sh(process.execPath, [join(RAIZ, 'dist', 'cli.js'), 'init', '--project', destino, '--target', 'claude']);
   if (i.status !== 0) throw new Error(`init falhou:\n${i.stdout}${i.stderr}`);
   writeFileSync(join(saida, 'init.log'), i.stdout + i.stderr);
-  if (flag('medir')) {
+  if (MEDIR) {
     const m = sh(process.execPath, [join(destino, '.ai', 'skills', 'sg-new-product', 'scripts', 'medicao.mjs'), 'ligar', '--destino', destino]);
     if (m.status !== 0) throw new Error(`medicao.mjs ligar falhou:\n${m.stdout}${m.stderr}`);
   }
@@ -147,12 +149,12 @@ async function etapas() {
   const out = [];
   for (const n of arqs) {
     const arq = join(pasta, n);
-    const a = lt.analisarTranscript(arq, { marcas: flag('medir') ? join(destino, 'docs', 'ai', 'meter', 'etapas.jsonl') : undefined });
+    const a = lt.analisarTranscript(arq, { marcas: MEDIR ? join(destino, 'docs', 'ai', 'meter', 'etapas.jsonl') : undefined });
     out.push(a);
     writeFileSync(join(saida, `etapas-${n.replace(/\.jsonl$/, '')}.md`), lt.paraMarkdown(a, { titulo: `Etapas e papeis da sessao ${n}` }));
   }
   writeFileSync(join(saida, 'etapas.json'), JSON.stringify(out, null, 2));
-  if (flag('medir')) { const r = await md.relatorio({ destino, transcrito: arqs[0] ? join(pasta, arqs[0]) : undefined }); if (r.gravou) writeFileSync(join(saida, 'meter-do-produto.txt'), `${r.md}\n`); }
+  if (MEDIR) { const r = await md.relatorio({ destino, transcrito: arqs[0] ? join(pasta, arqs[0]) : undefined }); if (r.gravou) writeFileSync(join(saida, 'meter-do-produto.txt'), `${r.md}\n`); }
 }
 
 // Sobe qualquer morte (excecao, sinal) com o que ja existe gravado.
