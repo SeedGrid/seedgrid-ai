@@ -16,6 +16,7 @@ import { composeMockoon, montarMockoon } from './mockoon.mjs';
 import { readmeProduto } from './readme-produto.mjs';
 import { ARQ_DECISOES, criarSpec } from './spec-produto.mjs';
 import { criarMedidor } from './medicao.mjs';
+import { specViva } from './spec-viva.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const ASSETS = join(AQUI, '..', 'assets');
@@ -496,7 +497,8 @@ async function scaffoldInterno({ respostas, destino, boilerplates, dataDir, seme
   const fimDocs = med.inicio('docs-ai-indice-mock-readme');
   for (const d of ['plans', 'adrs', 'handoffs', 'reports', 'demands']) gravar(destino, `docs/ai/${d}/.gitkeep`, '', criados);
   // 8-0. spec de dominio (docs/ai/spec): README das convencoes do contrato e decisoes.md com a entrevista (origem: dono)
-  criados.push(...(await criarSpec({ destino, matriz, respostas, data })));
+  // (P198.F4.T4: so se o produto mantem a spec viva; o padrao e sim, a chave .seedgrid/spec.json com viva:false desliga)
+  if (specViva(destino)) criados.push(...(await criarSpec({ destino, matriz, respostas, data })));
   // 8-1. primeiro indice geral de docs/ai (skill irma sg-docs-index; sem ela, o produto fica sem indice ate rodar a skill)
   const docsIndex = join(AQUI, '..', '..', 'sg-docs-index', 'scripts', 'docs-index.mjs');
   if (existsSync(docsIndex)) {

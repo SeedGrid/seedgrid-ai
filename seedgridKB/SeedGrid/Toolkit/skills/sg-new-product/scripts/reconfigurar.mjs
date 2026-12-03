@@ -17,6 +17,7 @@ import { dirname, join, resolve } from 'node:path';
 import { carregar } from './matriz.mjs';
 import { hashArquivo, scaffold } from './scaffold-produto.mjs';
 import { sincronizarDecisoes } from './spec-produto.mjs';
+import { specViva } from './spec-viva.mjs';
 
 const ARQUIVOS_ENV = ['backend/dev.env', '.env', 'frontend/.env.local', 'admin/.env.local'];
 const MANIFESTO = '.seedgrid/manifesto.json';
@@ -169,7 +170,9 @@ export async function reconfigurar({ respostas, destino, boilerplates, dataDir, 
     }
     aplicarEnv(destino, env);
     // a spec acompanha: a decisao da entrevista que mudou vira substituida e nasce a nova (decisoes.md fica fora do manifesto)
-    const spec = await sincronizarDecisoes({ destino, matriz, antigas: manifesto.respostas, novas: respostas, data: new Date().toISOString().slice(0, 10) });
+    const spec = specViva(destino)
+      ? await sincronizarDecisoes({ destino, matriz, antigas: manifesto.respostas, novas: respostas, data: new Date().toISOString().slice(0, 10) })
+      : { ok: true, desligada: true, trocadas: [] };
     const arquivosNovo = {};
     for (const rel of [...new Set([...Object.keys(manifesto.arquivos), ...Object.keys(manifestoNovo.arquivos)])].sort()) {
       const conflito = arquivos.some((a) => a.rel === rel && a.acao === 'conflito');

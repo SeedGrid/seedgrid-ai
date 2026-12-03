@@ -9,7 +9,7 @@ modulos: []
 adrs: []
 origem: "<quem pediu, quando e por quê; citação curta do pedido>"
 goal: |
-  /goal Plano completo de <caminho do plano>: para cada fase, rode `node .ai/skills/sg-plan-goal/scripts/controle.mjs <plano> checklist <fase> --completa --exceto-decisoes` e mostre cada saída com 0 problema(s); depois rode `node .ai/skills/sg-plan-goal/scripts/controle.mjs <plano> varredura --completa --exceto-decisoes` (se o plano tem varredura) e a conferência final da Fase FIM, e mostre as saídas com 0 problema(s). Itens com `Pendencia:` (motivo e quem resolve) são repassados ao dono e não contam como problema. Não pare entre fases nem lotes para perguntar: vá até o fim e entregue no fim as perguntas que sobraram. Durante o plano só commit; push só no fim e só com o "pode" do dono. Máximo de <N> turnos. A condição só vale com essas saídas visíveis.
+  /goal Plano completo de <caminho do plano>: primeiro rode `node .ai/skills/sg-plan-goal/scripts/controle.mjs <plano> portao` e mostre `[portao] fechado: 0 problema(s)` (se estiver aberto, pare e pergunte ao dono todas as decisões, cada uma com a sua recomendação; nada executa antes); depois, para cada fase, rode `node .ai/skills/sg-plan-goal/scripts/controle.mjs <plano> checklist <fase> --completa --exceto-decisoes` e mostre cada saída com 0 problema(s); depois rode `node .ai/skills/sg-plan-goal/scripts/controle.mjs <plano> varredura --completa --exceto-decisoes` (se o plano tem varredura) e a conferência final da Fase FIM, e mostre as saídas com 0 problema(s). Itens com `Pendencia:` (motivo e quem resolve) são repassados ao dono e não contam como problema. Não pare entre fases nem lotes para perguntar: o portão já fechou as decisões. Se aparecer uma escolha que o plano não previa, pare só aquela trilha, avise o dono na hora e registre a falha de planejamento. Durante o plano só commit; push só no fim e só com o "pode" do dono. Máximo de <N> turnos. A condição só vale com essas saídas visíveis.
 ---
 
 # Tarefas: <assunto>
@@ -22,7 +22,7 @@ Legenda: `[ ]` aberta · `[~]` em andamento · `[x]` feita (só com linha `Evide
 
 Ordem das fases, série e paralelo vêm da seção "Ordem de execução" abaixo: **o que é paralelo vira agentes em paralelo (até 4, nunca dois escrevendo no mesmo caminho); o que é série espera**. Se o limite de turnos acabar, rode de novo: o `controle.mjs` retoma de onde parou.
 
-**Regra de decisão:** se precisar do dono para uma decisão (produto, custo, dependência nova, algo irreversível), **não decida sozinho**. Marque a tarefa como `[?]`, escreva embaixo `Pergunta:` e `Recomendacao:`, siga com **todas** as tarefas que não dependem dela e **liste as perguntas** no fim.
+**Regra de decisão:** Todas as decisões do dono saem **antes** de a execução começar. Toda escolha que o executor teria de fazer (produto, custo, dependência nova, algo irreversível, nome ou id novo, flag extra, rigor, padrão) vira uma tarefa `P<plano>.F0.D<n>` com `Pergunta:` e `Recomendacao:`, e o plano só executa com `controle.mjs <plano> portao` fechado. Dúvida que o planejamento não podia prever (surge no meio) é dúvida nova: **não decida sozinho**; marque a tarefa `[?]` com `Pergunta:` e `Recomendacao:`, siga com o que não depende dela e **pergunte todas no fim**; se ela parar tudo (nem back, nem front, nem documentação avançam), **pergunte na hora**. Dúvida que dava para prever e ficou para depois é falha de planejamento.
 
 **Regra de pendência:** tarefa ou item que não terminou ganha `Pendencia:` com **Motivo**, **Quem resolve** e **Desde**. Sem `Pendencia:`, o item não terminou por esquecimento e **volta ao ciclo** na conferência final.
 
@@ -39,7 +39,7 @@ Testes verdes, commit, linha `Evidencia:` preenchida, documentação e KB atuali
 ## Como o goal corre (vale para o plano inteiro)
 
 - **Vá até o fim.** Não pare ao terminar uma fase, um lote ou um grupo para perguntar nem para pedir revisão: siga para o próximo item possível.
-- **Pergunta ao dono** vira tarefa `[?]` com `Pergunta:` e `Recomendacao:`; o que não depende dela continua. As perguntas que realmente sobrarem são entregues **no fim** (P<n>.FIM.T2), numa lista só.
+- **Pergunta ao dono** vira tarefa `P<n>.F0.D<k>` na Fase 0 com `Pergunta:` e `Recomendacao:`, e é respondida **antes** da execução (`controle.mjs <plano> portao` fechado). As previsíveis saem antes; as que só aparecem durante a execução são entregues no fim, numa lista só (ou na hora, se pararem tudo).
 - **Revisão do dono** (visual ou de conteúdo) não trava a fase seguinte: o que ele apontar volta como correção.
 - **Commit a cada tarefa, push só no fim.** O push de repositório que publica algo (npm, showcase, Maven) exige o "pode" do dono; sem ele, a tarefa de publicação fica com `Pendencia:` (Quem resolve: dono).
 - **Agentes em paralelo** sempre que a onda for paralela e os `escreve` não se cruzarem.
@@ -80,7 +80,7 @@ Cada tarefa que percorre os itens da varredura carrega, no próprio corpo, a lis
 Aceite da fase: <condição verificável>.
 
 ```
-/goal Fase 1 de <caminho do plano>: rode `node .ai/skills/sg-plan-goal/scripts/controle.mjs <plano> checklist 1 --completa` e mostre a saída com 0 problema(s). Não pare entre fases nem lotes para perguntar: vá até o fim e entregue no fim as perguntas que sobraram. Durante o plano só commit; push só no fim e só com o "pode" do dono. Máximo de 20 turnos. A condição só vale com essa saída visível.
+/goal Fase 1 de <caminho do plano>: rode `node .ai/skills/sg-plan-goal/scripts/controle.mjs <plano> checklist 1 --completa` e mostre a saída com 0 problema(s). Não pare entre fases para perguntar: o portão já fechou as decisões previsíveis. Dúvida nova que surgir na execução vira tarefa `[?]` com `Pergunta:` e `Recomendacao:`; siga com o que não depende dela e entregue todas no fim; só se ela parar tudo (nem back, nem front, nem documentação avançam) pergunte na hora. Durante o plano só commit; push só no fim e só com o "pode" do dono. Máximo de 20 turnos. A condição só vale com essa saída visível.
 ```
 
 - [ ] **P000.F1.T1 <Título curto>** (`depende-de`: nada; `escreve`: src/exemplo/, tests/exemplo.test.ts)
@@ -127,4 +127,4 @@ Aceite da fase: todos os checklists conferidos; só ficam abertos itens com `Pen
 - Tarefa sem `escreve` declarado não prova paralelismo: declare os arquivos ou módulos que ela grava.
 - Acima de 4 agentes, só em worktrees próprios (um por agente), com merge em série; ao terminar, apague a branch e remova o worktree **e o diretório**.
 - **Não inventar:** dado de um item vem do código ou do manifesto, não da memória; sem achar, anotar "não encontrado" na evidência e deixar `[ ]` com `Pendencia:`.
-- **Parar e perguntar** (não decidir sozinho): decisão do dono, divergência que parece bug, mudança irreversível.
+- **Parar e perguntar** (não decidir sozinho): decisão do dono que o plano não podia prever (`[?]`; vai no fim, ou na hora se parar tudo), divergência que parece bug, mudança irreversível.

@@ -79,7 +79,29 @@ Escreva `dado` com valores concretos (`o autor Ana tem o e-mail ana@exemplo.com`
 
 ## Tela
 
-**Tela** (`telas[]`): `id` (`[a-z][a-z0-9-]*`, único em toda a spec), `rota` (começa com `/`), `titulo`, `tipo` (`lista`, `formulario`, `detalhe` ou `painel`), `permissao` (código declarado), `campos` (nomes dos campos exibidos; em tela de entidade, têm de existir na entidade), `acoes` (lista de `nome`, `efeito` e `permissao` opcional), `decisao` (**obrigatória**: a decisão que criou ou mudou a tela) e `status` opcional (`planejada`: a tela está na spec e ainda não foi construída, o check não procura a página; `implementada`, o padrão). Mudou a tela? Altere a tela aqui **e** registre uma decisão `mudanca-de-tela`.
+**Tela** (`telas[]`): `id` (`[a-z][a-z0-9-]*`, único em toda a spec), `rota` (começa com `/`), `titulo`, `tipo` (`lista`, `formulario`, `detalhe` ou `painel`), `permissao` (código declarado), `campos` (nomes dos campos exibidos; em tela de entidade, têm de existir na entidade), `acoes` (lista de `nome`, `efeito` e `permissao` opcional), `decisao` (**obrigatória**: a decisão que criou ou mudou a tela), `rotulos`, `estados` e `mensagens` opcionais (o que o front precisa para ser refeito só pela spec, abaixo) e `status` opcional (`planejada`: a tela está na spec e ainda não foi construída, o check não procura a página; `implementada`, o padrão). Mudou a tela? Altere a tela aqui **e** registre uma decisão `mudanca-de-tela`.
+
+### O que o front precisa da spec
+
+Para refazer as telas **sem ver o código**, a spec fixa o que muda o que a pessoa vê, e só isso (cor, espaçamento e o funcionamento dos componentes SeedGrid são do design system e da KB):
+
+- `campos`: a **ordem** em que aparecem (lista) e, em `rotulos`, o texto exibido de cada um quando difere do nome (`rotulos: { paisOrigem: "País de origem" }`; a chave tem de ser um dos `campos`).
+- `estados`: o texto de cada estado que o produto escolheu, entre `vazio` (lista sem registro), `carregando`, `erro` (falha ao carregar) e `sem-permissao`. Estado não listado segue a convenção de tela abaixo.
+- `mensagens`: textos de sucesso, confirmação e recusa que o produto escolheu, por chave livre (`excluir-confirmacao`, `salvo`). Texto de erro de regra já está no `erro` do critério.
+- `acoes`: o `efeito` diz o que acontece e para onde vai a pessoa depois (volta à lista, abre o formulário, mostra o erro recusado).
+
+**Convenções de tela** (valem quando a spec não diz outra coisa; quem refaz aplica sem perguntar):
+
+| Situação | Padrão |
+|---|---|
+| Lista | Ordem de `api.ordenacao`; sem registro mostra "Nenhum registro"; busca filtra pelo `efeito` da ação |
+| Formulário | Campos na ordem de `campos`; obrigatórios marcados; **Salvar só habilita com os obrigatórios válidos (criação) ou depois de alterar algo (edição)** (FE-49) |
+| Salvar | Cria ou altera e volta à lista; o erro de regra aparece com o texto do `erro` do critério; clique repetido não duplica (FE-46) |
+| Excluir | Pede confirmação; erro de regra (por exemplo, entidade em uso) aparece com o texto do critério |
+| Sem a permissão da tela | Não mostra o item no menu; abrir a rota direto mostra `sem-permissao` |
+| Nome do produto e cores | `PRODUCT_NAME` (FE-55) e tokens do tema (FE-56); nunca texto ou cor fixa |
+
+Mudou um texto, um rótulo ou um estado? É mudança de tela: altere aqui **e** registre a decisão `mudanca-de-tela`.
 
 ## Permissão
 
@@ -296,6 +318,12 @@ telas:
     tipo: lista
     permissao: AUTOR_READ
     campos: [nome, email]
+    rotulos:
+      email: "E-mail"
+    estados:
+      vazio: "Nenhum autor cadastrado"
+    mensagens:
+      excluir-confirmacao: "Excluir este autor?"
     decisao: D-0005
     acoes:
       - nome: Buscar por nome

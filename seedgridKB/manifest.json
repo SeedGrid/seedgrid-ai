@@ -299,6 +299,7 @@
         "scripts/reconfigurar.mjs",
         "scripts/scaffold-produto.mjs",
         "scripts/spec-produto.mjs",
+        "scripts/spec-viva.mjs",
         "assets/admin.Dockerfile.tpl",
         "assets/backend.Dockerfile.tpl",
         "assets/frontend.Dockerfile.tpl",
