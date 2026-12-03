@@ -7,11 +7,12 @@
 // e viram "lacunas" no relatorio (e o sinal de que o AIDLC deveria ter decidido sozinho ou que falta regra).
 // O custo de cada turno e ACUMULADO da sessao (o claude -p --resume reporta o total); o total do relatorio e o maior valor.
 // Uso: node scripts/e2e-aidlc-app.mjs --destino <pasta vazia> --pedido <arquivo.md> [--respostas <json>] [--saida <pasta>]
-//        [--max-turnos 30] [--modelo <modelo>] [--sem-build] [--retomar <session_id> --inicio <n> --mensagem <texto>]
+//        [--max-turnos 30] [--timeout-turno <minutos, padrao 60>] [--modelo <modelo>] [--sem-build] [--retomar <session_id> --inicio <n> --mensagem <texto>]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { lerSaidaDoTurno } from './e2e/saida-turno.mjs';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : d; };
@@ -51,19 +52,24 @@ const FERRAMENTAS = ['Bash(node:*)', 'Bash(git:*)', 'Bash(ls:*)', 'Bash(mkdir:*)
   'Bash(podman:*)', 'Bash(podman-compose:*)', 'Bash(docker:*)', 'Bash(curl:*)', 'Bash(bash:*)', 'Bash(sh:*)', 'Bash(sleep:*)', 'Bash(netstat:*)', 'Bash(taskkill:*)', 'Bash(pwd:*)', 'Bash(cd:*)', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Skill', 'Agent'];
 
 function turno(n, prompt, sessao) {
-  const args = ['-p', '--output-format', 'json', '--permission-mode', 'acceptEdits', '--allowedTools', ...FERRAMENTAS.map(aspas)];
+  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', '--allowedTools', ...FERRAMENTAS.map(aspas)];
   if (config.modelo || arg('modelo')) args.push('--model', arg('modelo') ?? config.modelo);
   if (sessao) args.push('--resume', sessao);
   const t0 = Date.now();
-  const r = sh('claude', args, { cwd: destino, input: prompt, timeout: 60 * 60 * 1000 });
+  const r = sh('claude', args, { cwd: destino, input: prompt, timeout: Number(arg('timeout-turno', 60)) * 60 * 1000 });
   const nome = `turno-${String(n).padStart(2, '0')}`;
   writeFileSync(join(saida, `${nome}.prompt.txt`), prompt);
   writeFileSync(join(saida, `${nome}.json`), r.stdout ?? '');
   if (r.stderr) writeFileSync(join(saida, `${nome}.stderr.txt`), r.stderr);
   // O processo pode morrer sem JSON (ex.: codigo 255 do piloto): guarda como terminou, para a causa nao se perder.
   writeFileSync(join(saida, `${nome}.processo.json`), JSON.stringify({ status: r.status, sinal: r.signal, erro: r.error ? String(r.error.message ?? r.error) : null, codigo: r.error?.code ?? null, ms: Date.now() - t0, bytesStdout: (r.stdout ?? '').length, bytesStderr: (r.stderr ?? '').length }, null, 2));
-  let j;
-  try { j = JSON.parse(r.stdout); } catch { return { n, ms: Date.now() - t0, texto: '', sessao, erro: true, motivo: `saida nao e JSON (status ${r.status}, sinal ${r.signal ?? '-'}, erro ${r.error?.code ?? '-'}):${(r.stdout || r.stderr || '').slice(0, 300)}`, custo: 0, turnosInternos: 0, negadas: [] }; }
+  // Saida em fluxo (P196.F4.T7): um turno cortado por tempo-limite ainda devolve a sessao e o ultimo texto, para retomar com --retomar.
+  const lido = lerSaidaDoTurno(r.stdout);
+  if (!lido.resultado) {
+    const cortado = r.error?.code === 'ETIMEDOUT';
+    return { n, ms: Date.now() - t0, texto: lido.ultimoTexto, sessao: lido.sessao ?? sessao, erro: true, cortado, motivo: `${cortado ? 'tempo-limite do turno' : 'sem evento result'} (status ${r.status}, sinal ${r.signal ?? '-'}, erro ${r.error?.code ?? '-'}, ${lido.eventos} evento(s)); para retomar: --retomar ${lido.sessao ?? sessao} --inicio ${n + 1}` };
+  }
+  let j = lido.resultado;
   return { n, ms: Date.now() - t0, texto: j.result ?? '', sessao: j.session_id ?? sessao, custo: j.total_cost_usd ?? 0, turnosInternos: j.num_turns ?? 0, erro: !!j.is_error, negadas: j.permission_denials ?? [] };
 }
 
