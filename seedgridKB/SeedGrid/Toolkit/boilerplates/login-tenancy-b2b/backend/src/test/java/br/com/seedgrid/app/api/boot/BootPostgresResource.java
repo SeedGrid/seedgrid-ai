@@ -3,26 +3,18 @@ package br.com.seedgrid.app.api.boot;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.testcontainers.containers.PostgreSQLContainer;
-
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 
-/** Postgres real (Testcontainers, porta aleatoria) para o teste que prova que o backend sobe. */
+/** Banco novo no Postgres real compartilhado da execucao (Testcontainers, ver SharedPostgres) para o teste que prova que o backend sobe. */
 public class BootPostgresResource implements QuarkusTestResourceLifecycleManager {
-
-    @SuppressWarnings("resource")
-    private final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
-            .withDatabaseName("boilerplate_boot")
-            .withUsername("test")
-            .withPassword("test");
 
     @Override
     public Map<String, String> start() {
-        postgres.start();
+        String url = br.com.seedgrid.app.api.boot.SharedPostgres.newDatabase();
         Map<String, String> config = new HashMap<>();
-        config.put("quarkus.datasource.jdbc.url", postgres.getJdbcUrl());
-        config.put("quarkus.datasource.username", postgres.getUsername());
-        config.put("quarkus.datasource.password", postgres.getPassword());
+        config.put("quarkus.datasource.jdbc.url", url);
+        config.put("quarkus.datasource.username", br.com.seedgrid.app.api.boot.SharedPostgres.user());
+        config.put("quarkus.datasource.password", br.com.seedgrid.app.api.boot.SharedPostgres.password());
         config.put("quarkus.http.test-port", "0");
         config.put("quarkus.scheduler.start-mode", "halted");
         return config;
@@ -30,6 +22,6 @@ public class BootPostgresResource implements QuarkusTestResourceLifecycleManager
 
     @Override
     public void stop() {
-        postgres.stop();
+        br.com.seedgrid.app.api.boot.SharedPostgres.cleanup();
     }
 }

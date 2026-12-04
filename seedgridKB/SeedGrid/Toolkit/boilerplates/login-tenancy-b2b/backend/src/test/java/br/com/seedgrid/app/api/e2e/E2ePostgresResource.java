@@ -3,12 +3,10 @@ package br.com.seedgrid.app.api.e2e;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.testcontainers.containers.PostgreSQLContainer;
-
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 
 /**
- * Postgres real (Testcontainers, porta aleatoria) e configuracao de teste da bateria E2E do boilerplate: administrador
+ * Banco novo no Postgres real compartilhado da execucao (Testcontainers, ver SharedPostgres) e configuracao de teste da bateria E2E do boilerplate: administrador
  * da plataforma semeado pelo bootstrap, limites de taxa desligados (a bateria faz dezenas de logins e cadastros em
  * segundos) e e-mail simulado. O restante vem do {@code application.properties} real do produto.
  */
@@ -17,19 +15,13 @@ public class E2ePostgresResource implements QuarkusTestResourceLifecycleManager 
     public static final String PLATFORM_ADMIN_EMAIL = "plataforma@e2e.test";
     public static final String PLATFORM_ADMIN_PASSWORD = "Plataforma@Qx7";
 
-    @SuppressWarnings("resource")
-    private final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
-            .withDatabaseName("boilerplate_e2e")
-            .withUsername("test")
-            .withPassword("test");
-
     @Override
     public Map<String, String> start() {
-        postgres.start();
+        String url = br.com.seedgrid.app.api.boot.SharedPostgres.newDatabase();
         Map<String, String> config = new HashMap<>();
-        config.put("quarkus.datasource.jdbc.url", postgres.getJdbcUrl());
-        config.put("quarkus.datasource.username", postgres.getUsername());
-        config.put("quarkus.datasource.password", postgres.getPassword());
+        config.put("quarkus.datasource.jdbc.url", url);
+        config.put("quarkus.datasource.username", br.com.seedgrid.app.api.boot.SharedPostgres.user());
+        config.put("quarkus.datasource.password", br.com.seedgrid.app.api.boot.SharedPostgres.password());
         config.put("quarkus.http.test-port", "0");
         config.put("quarkus.scheduler.start-mode", "halted");
         config.put("quarkus.mailer.mock", "true");
@@ -57,6 +49,6 @@ public class E2ePostgresResource implements QuarkusTestResourceLifecycleManager 
 
     @Override
     public void stop() {
-        postgres.stop();
+        br.com.seedgrid.app.api.boot.SharedPostgres.cleanup();
     }
 }

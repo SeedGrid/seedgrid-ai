@@ -25,6 +25,14 @@ Regras para a sessão principal (o coordenador) no Claude Code ou no Codex. Elas
 7b. **Documentar.** No fim, o `documentador` escreve ou atualiza o `docs/` do produto e os documentos de `docs/ai/`; quem codifica não documenta com pressa. No hotfix, só se o comportamento visível ao usuário mudou.
 8. **Consolidar.** Responda ao usuário com o que foi feito, as verificações executadas e as pendências. Publicar, fazer deploy ou dar push continua sendo decisão do usuário. **Mostre também o custo**: ao fechar cada fase do plano e na consolidação final, rode a skill `sg-custo` (`custo.mjs <plano> fase <fase> --gravar`, e `resumo` no fim), anexe o resumo à entrega e deixe o relatório em `docs/ai/custos/`. Se um custo ficar acima do esperado (valor muito maior que o das outras fases, muito cache criado numa tarefa ou muitas consultas ao fonte), registre uma pendência para o usuário com a fase, o número e a causa provável; não corrija por conta própria. Para o custo cair na tarefa certa, dê a cada subagente ou sessão a marca `P<plano>.F<fase>.T<tarefa>` no nome (veja [custo por fase](../references/custo-por-fase.md)). Sem preço na tabela local, entregue o relatório como parcial e diga isso.
 
+### Verificação pesada: um `mvn verify` por onda
+
+O `mvn verify` completo do back leva minutos (no `login-tenancy-b2b`, uns 3 min depois da BE-43). Na rodada real do P196, 5 ou mais execuções completas por 3 agentes somaram uns 585 s, 15% da sessão. Por isso:
+
+- **Cada papel roda só o que mexeu**: a classe de teste (`mvn -f backend/pom.xml test -Dtest=<Classe>` ou `verify -Dit.test=<Classe>`) e o build do front se mexeu no front. Relate o comando e o resultado.
+- **Um `mvn verify` completo por onda**, executado por quem consolida (o `qa`, ou a sessão principal ao fechar a feature), depois que as mudanças da onda estão juntas. Não repita o completo a cada agente.
+- Duas verificações pesadas (`mvn verify`, `pnpm build`, navegador) **não rodam ao mesmo tempo** na mesma máquina.
+
 ### Siga o combinado; não invente
 
 Vale para a sessão principal e para todos os papéis, em qualquer tarefa (incluindo a criação de um produto novo).
