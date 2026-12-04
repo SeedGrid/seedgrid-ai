@@ -58,8 +58,12 @@ Resources behind a CRUD should:
 - paginate server-side (`page` 0-based, `size`, `sortField`, `sortOrder`) and search with the
   query parameter **`q`** (the same name the `security` and `billing` extensions use; the list page
   sends `params.set("q", search.trim())` and the route passes it through to the backend); a filter by
-  another entity is `<field>PublicId`; and answer
-  `{ items, totalRecords, page, size, sortField, sortOrder, query }`
+  another entity is `<field>PublicId`; and answer the CRUD page as
+  `{ items, total, page, size }` (`PageResult` of the `commons` lib, what `sg-crud-back` produces).
+  The list screen passes `result.total` to the `totalRecords` **prop** of `SgDatatable`. Only the
+  extensions' admin endpoints (users, billing, notification, exchange) answer
+  `{ items, totalRecords, ... }`; their BFF routes may convert (see `audit-logs/route.ts`).
+  Reading `totalRecords` from a generated CRUD response yields `undefined` and breaks pagination.
 
 ## Breadcrumb And Menu
 
