@@ -3,6 +3,7 @@ import { ADAPTERS, buildDesiredState } from '../adapters/index.js';
 import { ApplyError, applyPlan, newOperationId } from '../core/apply.js';
 import { loadContent } from '../core/content.js';
 import { setupProductRepo } from '../core/git.js';
+import { garantirHookGit, linhasHookGit, setupGuardrails } from '../core/guardrails.js';
 import { setupMcp } from '../core/mcp.js';
 import { bundledContentDir, cliVersion, resolveProject } from '../core/env.js';
 import { readLock, type LockSource } from '../core/lock.js';
@@ -93,22 +94,32 @@ export async function runInstall(kind: 'init' | 'update', opts: CommandOptions):
     return { exitCode: EXIT_OK, report: { ...report, applied: false }, lines: [...lines, '', 'Simulação: nenhum arquivo foi escrito.'] };
   }
   if (plan.changes === 0) {
-    return { exitCode: EXIT_OK, report: { ...report, applied: false }, lines: [...lines, '', 'Nada a fazer: a instalação já está atualizada.'] };
+    // P207: a lista de comandos perigosos e o hook de pre-commit são mantidos em dia mesmo sem mudança de conteúdo.
+    const gr = await setupGuardrails(projectRoot, targets);
+    const hook = await garantirHookGit(projectRoot, true);
+    return {
+      exitCode: EXIT_OK,
+      report: { ...report, applied: false, ...(gr.length ? { guardrails: gr } : {}), hookGit: hook },
+      lines: [...lines, '', 'Nada a fazer: a instalação já está atualizada.', ...gr.filter((g) => g.status === 'added').map((g) => `Guardrails atualizados em ${g.file}: ${g.reason}.`), ...linhasHookGit(hook)],
+    };
   }
   try {
     const result = await applyPlan(plan, operationId, opts.io);
+    // Guardrails antes do repositório: o commit inicial do init já leva o .claude/settings.json (P207).
+    const gr = await setupGuardrails(projectRoot, targets);
     const repo =
       kind === 'init'
         ? await setupProductRepo(
             projectRoot,
-            planOperations(plan).filter((o) => o.action !== 'unchanged' && o.action !== 'delete').map((o) => o.path),
+            [...planOperations(plan).filter((o) => o.action !== 'unchanged' && o.action !== 'delete').map((o) => o.path), ...gr.filter((g) => g.status === 'added').map((g) => g.file)],
             { develop: !opts.noDevelop },
           )
         : null;
     const mcp = await setupMcp(projectRoot, targets);
+    const hook = await garantirHookGit(projectRoot, true);
     return {
       exitCode: EXIT_OK,
-      report: { ...report, applied: true, operationId, result, ...(repo ? { git: repo } : {}), ...(mcp.length ? { mcp } : {}) },
+      report: { ...report, applied: true, operationId, result, ...(repo ? { git: repo } : {}), ...(mcp.length ? { mcp } : {}), ...(gr.length ? { guardrails: gr } : {}), hookGit: hook },
       lines: [
         ...lines,
         '',
@@ -118,6 +129,9 @@ export async function runInstall(kind: 'init' | 'update', opts: CommandOptions):
         ...mcp.filter((m) => m.status === 'added').map((m) => `MCP de componentes registrado em ${m.file}.`),
         ...(mcp.some((m) => m.file === '.codex/config.toml' && m.status !== 'skipped') ? ['Codex: marque este projeto como confiável (trust_level = "trusted" em ~/.codex/config.toml ou ao abrir o projeto) para ele ler o .codex/config.toml.'] : []),
         ...mcp.filter((m) => m.status === 'skipped').map((m) => `Aviso: MCP de componentes não registrado em ${m.file}: ${m.reason}.`),
+        ...gr.filter((g) => g.status === 'added').map((g) => `Guardrails (comandos perigosos e hook de sessão) em ${g.file}: ${g.reason}. Regra: .ai/rules/guardrails.md.`),
+        ...gr.filter((g) => g.status === 'skipped').map((g) => `Aviso: guardrails não gravados em ${g.file}: ${g.reason}.`),
+        ...linhasHookGit(hook),
         ...(result.backupDir ? [`Backup dos arquivos alterados: ${result.backupDir}/`] : []),
         'Abra uma nova sessão do Claude Code ou do Codex para carregar as mudanças.',
         'Verifique com: seedgrid-ai doctor',

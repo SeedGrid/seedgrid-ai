@@ -27,6 +27,8 @@ const args = process.argv.slice(2);
 const dirTargets = [];
 args.forEach((a, i) => { if (a === '--dir' || a === '--kb-dir') dirTargets.push({ dir: args[i + 1], kb: a === '--kb-dir' }); });
 // --ignore <regex> (repetivel): caminhos que o toolkit instala e o dono nao escreve (ex.: .ai/brain/) ficam fora da conferencia.
+// --linhas-longas: confere tambem linhas acima de 2000 caracteres (log em fluxo JSON do e2e); so os padroes de token conhecidos acham nelas.
+const LONG_LINES = args.includes('--linhas-longas');
 const ignores = [];
 args.forEach((a, i) => { if (a === '--ignore') ignores.push(new RegExp(args[i + 1])); });
 const mode = args.includes('--staged') ? 'staged' : args.includes('--history') ? 'history' : dirTargets.length ? 'dir' : 'tracked';
@@ -82,7 +84,7 @@ function scanText(file, text, label = '', kb = false) {
   const isMd = /.md$/i.test(file);
   const isTest = TEST_FILE.test(file) || (kb && isMd); // kb: nota .md so passa pela checagem de token
   text.split(/\r?\n/).forEach((line, i) => {
-    if (line.length > 2000) return;
+    if (line.length > 2000 && !LONG_LINES) return;
     const where = `${file}:${i + 1}${label}`;
     for (const [nome, re] of TOKEN_PATTERNS) {
       const hit = re.exec(line);

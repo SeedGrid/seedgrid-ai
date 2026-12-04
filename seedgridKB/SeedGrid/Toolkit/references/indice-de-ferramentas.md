@@ -35,7 +35,8 @@ Papéis novos não trazem script: a especificação de tela do `ux-design` usa o
 | `sg-new-product/scripts/{matriz,mockoon,modulos-front,portas,readme-produto}.mjs` | Bibliotecas do `sg-new-product` (matriz, mock, módulos do front, portas, README do produto) |
 | `sg-release/scripts/release.mjs` | Prepara a release do produto (versão, branch, commit e tag locais; para antes do push) |
 | `sg-branch-status/scripts/branch-status.mjs` | Classifica branches e worktrees e limpa o que já foi mergeado |
-| `sg-check-secrets/scripts/check-secrets.mjs` | Trava contra credenciais no repositório |
+| `sg-check-secrets/scripts/check-secrets.mjs` | Trava contra credenciais no repositório (pre-commit, release e CI); `--linhas-longas` confere também log em fluxo JSON; o commit já cobre `docs/ai/` |
+| `sg-check-secrets/scripts/ativar-hook.mjs` | No início da sessão, liga o hook de pre-commit no clone se o `core.hooksPath` estiver vazio; se apontar para outra pasta, só avisa (guardrails, [rules/guardrails.md](../rules/guardrails.md)) |
 | `sg-custo/scripts/custo.mjs` | Custo do plano por tarefa, fase e total (tokens e valor), somando Claude Code, Codex e outras LLMs (JSON ou CSV), cada modelo com o seu preço |
 | `sg-custo/scripts/leitores.mjs` | Leitores de uso por ferramenta do `sg-custo` (`claude-code`, `codex` e genérico), todos com a mesma saída |
 

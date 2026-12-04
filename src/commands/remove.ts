@@ -1,5 +1,6 @@
 import { ApplyError, applyPlan, newOperationId } from '../core/apply.js';
 import { resolveProject } from '../core/env.js';
+import { removerGuardrails } from '../core/guardrails.js';
 import { readLock } from '../core/lock.js';
 import { planRemove } from '../core/plan.js';
 import {
@@ -41,13 +42,15 @@ export async function removeCommand(opts: CommandOptions): Promise<CommandResult
   const operationId = newOperationId();
   try {
     const result = await applyPlan(plan, operationId, opts.io);
+    const gr = await removerGuardrails(projectRoot);
     return {
       exitCode: EXIT_OK,
-      report: { ...report, applied: true, operationId, result },
+      report: { ...report, applied: true, operationId, result, ...(gr ? { guardrails: gr } : {}) },
       lines: [
         ...lines,
         '',
         `Removido (operação ${operationId}).`,
+        ...(gr?.status === 'added' ? [`Guardrails em ${gr.file}: ${gr.reason}.`] : []),
         ...(result.backupDir ? [`Backup: ${result.backupDir}/ (apague .ai/backups/ quando não precisar mais)`] : []),
       ],
     };

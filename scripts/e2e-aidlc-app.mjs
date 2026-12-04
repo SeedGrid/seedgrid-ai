@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { lerSaidaDoTurno } from './e2e/saida-turno.mjs';
+import { varrerSegredos } from './e2e/varrer-segredos.mjs';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : d; };
@@ -165,4 +166,8 @@ if (!arg('retomar')) preparar();
 try { conduzir(); } catch (e) { writeFileSync(join(saida, 'erro.txt'), String(e.stack ?? e)); console.error(e); }
 const relatorio = gravarRelatorio(false);
 try { await etapas(); } catch (e) { writeFileSync(join(saida, 'etapas-erro.txt'), String(e.stack ?? e)); }
-console.log(JSON.stringify({ saida, turnos: turnos.length, lacunas: lacunas.length, custoTotalUsd: relatorio.custoTotalUsd, arquivosDoProduto: relatorio.arquivosDoProduto }, null, 2));
+// P207: a rodada so e guardada se nao houver credencial na saida nem no docs/ai do produto (achado reprova; o valor nunca e impresso).
+const varredura = varrerSegredos([saida, join(destino, 'docs', 'ai')]);
+writeFileSync(join(saida, 'varredura-segredos.txt'), (varredura.ok ? 'ok: nenhuma credencial encontrada na saida nem em docs/ai' : varredura.achados.join(String.fromCharCode(10))) + String.fromCharCode(10));
+console.log(JSON.stringify({ saida, turnos: turnos.length, lacunas: lacunas.length, custoTotalUsd: relatorio.custoTotalUsd, arquivosDoProduto: relatorio.arquivosDoProduto, varreduraSegredos: varredura.ok ? 'ok' : varredura.achados }, null, 2));
+if (!varredura.ok) { console.error('[e2e] CREDENCIAL encontrada na saida da rodada: nao guarde nem compartilhe esta pasta; remova o achado e troque a credencial.'); process.exitCode = 1; }

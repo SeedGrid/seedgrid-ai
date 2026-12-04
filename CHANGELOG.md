@@ -2,6 +2,13 @@
 
 Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão do pacote (`package.json`) é a mesma do conteúdo (`seedgridKB/manifest.json`). Atualize este arquivo no mesmo commit do bump.
 
+## [Não lançado]
+
+### Adicionado
+- **Guardrails do AIDLC (P207).** Regra `rules/guardrails.md` (lista fechada em 2026-12-04: `rm -rf`/`Remove-Item -Recurse` fora do produto, `git reset --hard`, `git clean -fd`, `git push --force`, `taskkill` por nome, `DROP`/`TRUNCATE` fora do banco de teste, rede com arquivo do projeto) referenciada no `AGENTS.md`. O `init`/`update` gravam em `.claude/settings.json` as permissões `deny`/`ask` da lista e o hook de início de sessão, sem apagar nada do dono; Codex e demais seguem pela regra escrita até haver adaptador.
+- **Hook de pre-commit desligado**: `ativar-hook.mjs` (início de sessão) liga o `core.hooksPath` quando vazio e só avisa quando aponta para outra pasta; o `status` avisa, o `init`/`update` corrigem.
+- **Varredura de credenciais**: o e2e varre a saída de cada rodada e o `docs/ai` do produto antes de guardá-las (`check-secrets --linhas-longas`); teste com segredo plantado em relatório, handoff e log.
+
 ## [0.8.5] — 2026-12-02
 
 > Release 0.8.5 (P180.FIM.T1). Só registra o que já está commitado desde a 0.8.4. Boilerplates sincronizados com a `main` `7e89a63`; `npm test` 363/363, `check-catalogo-pins` ok e 0 pacotes atrasados.

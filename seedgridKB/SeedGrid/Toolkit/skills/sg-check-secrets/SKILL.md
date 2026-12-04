@@ -15,10 +15,15 @@ Credencial **nunca** entra no repositório, com qualquer nome de arquivo. O scri
 - **CI do produto gerado:** o workflow de publicação roda a conferência antes de tudo.
 
 ## Ativar num clone (o `core.hooksPath` é local, não vem no clone)
+O `.git/hooks` não é versionado e o `core.hooksPath` é configuração local; por isso um clone novo nasce com o hook desligado. **No início da sessão rode** (o Claude Code roda sozinho, por hook de sessão que o `init`/`update` registram em `.claude/settings.json`; nas outras ferramentas, o `AGENTS.md` manda rodar):
 ```
-git config core.hooksPath .githooks
+node .ai/skills/sg-check-secrets/scripts/ativar-hook.mjs
 ```
-Em projeto que já era repositório antes do `init` o hook **não** é instalado sozinho: copie `.githooks/pre-commit` de um produto gerado (ou rode o `init` numa pasta nova e traga o arquivo) e ative com o comando acima.
+Se o `core.hooksPath` está vazio e existe `.githooks/pre-commit`, ele ativa (`git config core.hooksPath .githooks`); se aponta para outra pasta (ex.: Husky), só avisa e **não sobrescreve**. O `seedgrid-ai status` avisa quando está desligado e o `update` corrige. À mão: `git config core.hooksPath .githooks`.
+Em projeto que já era repositório antes do `init` o hook **não** é instalado sozinho: copie `.githooks/pre-commit` de um produto gerado (ou rode o `init` numa pasta nova e traga o arquivo).
+
+## O que a conferência cobre
+Todo arquivo versionado, inclusive `docs/ai/` (relatórios, handoffs, medição). O e2e do toolkit varre a saída de cada rodada (relatórios, logs, transcripts) e o `docs/ai` do produto antes de guardá-la, com `--linhas-longas`; achado reprova. Em linha acima de 2000 caracteres só os padrões de token conhecidos são achados (ghp_, AKIA, JWT, chave privada, URL com senha). Regra completa: `.ai/rules/guardrails.md`.
 
 ## Usar à mão
 ```

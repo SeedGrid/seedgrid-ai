@@ -1,6 +1,7 @@
 import { loadContent } from '../core/content.js';
 import { bundledContentDir, cliVersion, resolveProject } from '../core/env.js';
 import { inspectInstallation } from '../core/inspect.js';
+import { estadoHookGit, linhasHookGit } from '../core/guardrails.js';
 import { readLock } from '../core/lock.js';
 import { EXIT_ERROR, EXIT_OK, type CommandOptions, type CommandResult } from './common.js';
 
@@ -34,6 +35,7 @@ export async function statusCommand(opts: CommandOptions): Promise<CommandResult
   const insp = await inspectInstallation(projectRoot, lock);
   const count = (s: string) => insp.files.filter((f) => f.state === s).length;
   const divergent = [...insp.files.filter((f) => f.state !== 'ok'), ...insp.blocks.filter((b) => b.state !== 'ok')];
+  const hook = await estadoHookGit(projectRoot);
   const updateAvailable = bundledVersion !== null && bundledVersion !== lock.contentVersion;
 
   const lines = [
@@ -49,6 +51,8 @@ export async function statusCommand(opts: CommandOptions): Promise<CommandResult
     for (const f of insp.files.filter((x) => x.state !== 'ok')) lines.push(`  ${f.state.padEnd(10)} ${f.path}${f.detail ? ` (${f.detail})` : ''}`);
     for (const b of insp.blocks.filter((x) => x.state !== 'ok')) lines.push(`  bloco ${b.state.padEnd(10)} ${b.file}`);
   }
+  const avisoHook = linhasHookGit(hook);
+  if (avisoHook.length > 0) lines.push('', ...avisoHook);
   if (updateAvailable) {
     lines.push('', `Conteúdo ${bundledVersion} disponível no CLI ${cliVersion()}. Simule com: seedgrid-ai update --dry-run`);
   }
@@ -65,6 +69,7 @@ export async function statusCommand(opts: CommandOptions): Promise<CommandResult
       source: lock.source,
       lastOperation: lock.lastOperation,
       updateAvailable,
+      hookGit: hook,
       files: insp.files,
       blocks: insp.blocks,
     },
