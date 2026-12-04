@@ -332,7 +332,7 @@ describe('instalação', () => {
   test('remove apaga somente o que é gerenciado e intacto', async () => {
     const project = await tempProject();
     await writeText(project, 'AGENTS.md', '# Projeto\n\nRegras do time.\n');
-    await writeText(project, '.claude/settings.json', '{}\n');
+    await writeText(project, '.claude/settings.json', '{"model":"opus"}\n');
     await writeText(project, '.claude/skills/minha-skill/SKILL.md', '---\nname: minha-skill\ndescription: x\n---\n');
     await writeText(project, '.ai/local/projeto.md', '# local\n');
     await initCommand({ project, mode: 'native' });
@@ -346,6 +346,7 @@ describe('instalação', () => {
       'AGENTS.md',
     ]);
     assert.equal(files['AGENTS.md'], '# Projeto\n\nRegras do time.\n');
+    assert.deepEqual(JSON.parse(files['.claude/settings.json'] ?? 'null'), { model: 'opus' }, 'o remove tira só o que o toolkit pôs (P207) e mantém o resto do arquivo do dono');
   });
 
   test('remove aborta quando há customização', async () => {
