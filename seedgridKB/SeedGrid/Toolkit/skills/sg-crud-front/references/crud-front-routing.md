@@ -55,7 +55,10 @@ Resources behind a CRUD should:
 - return both `id` and `publicId` in payloads when useful
 - resolve detail/update/delete by `publicId`
 - keep numeric `id` only for internal persistence and joins
-- paginate server-side (`page` 0-based, `size`, `sortField`, `sortOrder`) and answer
+- paginate server-side (`page` 0-based, `size`, `sortField`, `sortOrder`) and search with the
+  query parameter **`q`** (the same name the `security` and `billing` extensions use; the list page
+  sends `params.set("q", search.trim())` and the route passes it through to the backend); a filter by
+  another entity is `<field>PublicId`; and answer
   `{ items, totalRecords, page, size, sortField, sortOrder, query }`
 
 ## Breadcrumb And Menu

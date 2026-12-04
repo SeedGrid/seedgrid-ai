@@ -99,6 +99,9 @@ Para refazer as telas **sem ver o código**, a spec fixa o que muda o que a pess
 | Salvar | Cria ou altera e volta à lista; o erro de regra aparece com o texto do `erro` do critério; clique repetido não duplica (FE-46) |
 | Excluir | Pede confirmação; erro de regra (por exemplo, entidade em uso) aparece com o texto do critério |
 | Sem a permissão da tela | Não mostra o item no menu; abrir a rota direto mostra `sem-permissao` |
+| Busca da lista | Caixa com rótulo e placeholder vindos de `mensagens` (`busca-rotulo`, `busca-placeholder`); sem eles, "Buscar"; só consulta com o mínimo de caracteres que o `efeito` da ação de busca disser (sem número, 1) |
+| Textos padrão (pt-BR) | Salvar "Salvar", Cancelar "Cancelar", Excluir "Excluir", confirmação "Tem certeza que deseja excluir?", sucesso "Salvo com sucesso", recusa sem `code` conhecido "Não foi possível concluir a operação"; outro idioma é a tradução desses textos, e o texto que a spec escolher em `mensagens` vale só para o pt-BR |
+| Permissão parcial | Sem a permissão de leitura de uma entidade referida (ex.: `LIVRO_READ` sem `AUTOR_READ`), a coluna e o filtro dela somem e a criação que exige a referência fica indisponível |
 | Nome do produto e cores | `PRODUCT_NAME` (FE-55) e tokens do tema (FE-56); nunca texto ou cor fixa |
 
 Mudou um texto, um rótulo ou um estado? É mudança de tela: altere aqui **e** registre a decisão `mudanca-de-tela`.
@@ -121,8 +124,8 @@ O que a spec **não diz**, vale este padrão; quem refaz o produto o aplica sem 
 | Atualização (`PUT`) | Substitui todos os campos (todos os obrigatórios continuam obrigatórios) e vale toda regra da criação; campo `somente-leitura` enviado é ignorado |
 | Registro inexistente (obter, atualizar, excluir, passo de fluxo) | 404, `code` `NAO_ENCONTRADO` |
 | JSON malformado ou de tipo errado | Resposta padrão da plataforma; a spec não garante o formato |
-| Listagem | Na ordem de `api.ordenacao`, empate pelo id interno, sem paginação |
-| Identificador exposto | `publicId`; referência a outra entidade vai como `<ref>PublicId` (ex.: `autorPublicId`) |
+| Listagem | Página `{ items, total, page, size }` (não lista simples); os parâmetros (`page`, `size`, `sortField`, `sortOrder`, `q`, `<campo>PublicId`) e o comportamento da tela (ordenar, paginar no servidor, busca reativa) são das skills `sg-crud-back` e `sg-crud-front`, não da spec; ordem de `api.ordenacao`, empate pelo id interno |
+| Identificador exposto | `publicId`; referência a outra entidade vai como `<ref>PublicId` (ex.: `autorPublicId`) e a saída traz também `<ref>Descricao` (o nome da entidade referida: a lista de livros mostra o autor sem buscá-lo à parte) |
 | Migração de correção | Quando uma correção muda dado já gravado, a decisão diz como os dados existentes são tratados; em banco novo a migração não tem efeito |
 
 O que a IA decidir fora destas convenções e da spec é **decisão** (`origem: ia`, `revisada: false`, regra 3), e a regra entra na spec.

@@ -58,7 +58,7 @@ Conferir: \`node .ai/skills/sg-validate-change/scripts/check-spec.mjs --formato\
 
 - Os nomes dos campos na API sao os da entidade. Cada entidade e identificada por \`publicId\` (texto), gerado pelo produto; o identificador interno nunca sai.
 - Campo \`referencia\`: na entrada e na saida vai como \`<campo>PublicId\` (por exemplo \`autorPublicId\`).
-- \`listar\` (GET na base): 200 com uma lista JSON, na ordem de \`api.ordenacao\` (sem ela, na ordem de criacao). \`obter\` (GET na base/{publicId}): 200, ou 404 com o erro \`NAO_ENCONTRADO\`.
+- \`listar\` (GET na base): 200 com uma **pagina** \`{ items, total, page, size }\`, na ordem de \`api.ordenacao\` (sem ela, na ordem de criacao). Os parametros (\`page\`, \`size\`, \`sortField\`, \`sortOrder\`, \`q\`, \`<campo>PublicId\`) sao os da skill \`sg-crud-back\`. Em cada item, campo \`referencia\` sai como \`<campo>PublicId\` **e** \`<campo>Descricao\` (o nome da entidade referida), para a tela mostrar sem outra chamada. \`obter\` (GET na base/{publicId}): 200, ou 404 com o erro \`NAO_ENCONTRADO\`.
 - \`criar\` (POST na base): 201 com o objeto criado. \`atualizar\` (PUT na base/{publicId}): 200 com o objeto. \`excluir\` (DELETE na base/{publicId}): 204.
 - Campo \`somente-leitura\`: o valor enviado pelo cliente e ignorado.
 - Erro de regra: o corpo JSON tem \`code\` (o \`erro\` do criterio) e \`message\` (texto para pessoas).
