@@ -1,6 +1,6 @@
 {
   "repositorio": "https://github.com/SeedGrid/boilerplate.git",
-  "ref": "p196-testes-um-postgres-por-execucao",
+  "ref": "main",
   "commit": "88cad0f2ecc03fdb772f2978287da40d909b2818",
   "modelos": [
     "login-tenancy-b2b",

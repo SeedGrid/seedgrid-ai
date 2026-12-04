@@ -4,6 +4,8 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
+## [0.9.0] — 2026-12-04
+
 ### Adicionado
 - **Guardrails do AIDLC (P207).** Regra `rules/guardrails.md` (lista fechada em 2026-12-04: `rm -rf`/`Remove-Item -Recurse` fora do produto, `git reset --hard`, `git clean -fd`, `git push --force`, `taskkill` por nome, `DROP`/`TRUNCATE` fora do banco de teste, rede com arquivo do projeto) referenciada no `AGENTS.md`. O `init`/`update` gravam em `.claude/settings.json` as permissões `deny`/`ask` da lista e o hook de início de sessão, sem apagar nada do dono; Codex e demais seguem pela regra escrita até haver adaptador.
 - **Hook de pre-commit desligado**: `ativar-hook.mjs` (início de sessão) liga o `core.hooksPath` quando vazio e só avisa quando aponta para outra pasta; o `status` avisa, o `init`/`update` corrigem.

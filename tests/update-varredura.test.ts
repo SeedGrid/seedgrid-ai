@@ -14,6 +14,10 @@ import { CASOS } from './varredura-casos.js';
 
 const registro = JSON.parse(await readFile(path.join(bundledContentDir(), 'SeedGrid', 'Toolkit', 'skills', 'sg-diagnostico', 'data', 'regras-por-versao.json'), 'utf8'));
 
+// versão atual do conteúdo empacotado: lida do manifest, para o teste não quebrar a cada release
+const ATUAL: string = JSON.parse(await readFile(path.join(bundledContentDir(), 'manifest.json'), 'utf8')).contentVersion;
+const ATUAL_RE = ATUAL.replace(/\./g, '\\.');
+
 after(cleanupAll);
 
 const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8' });
@@ -86,7 +90,7 @@ describe('update varre o produto, sobe os pins e cria o plano de correção (P20
     const out = res.lines.join('\n');
 
     // tabela da varredura: as três regras plantadas, 1x cada, com significado e arquivo
-    assert.match(out, /Varredura \(regras novas entre 0\.8\.3 e 0\.8\.5\)/);
+    assert.match(out, new RegExp(`Varredura \\(regras novas entre 0\\.8\\.3 e ${ATUAL_RE}\\)`));
     for (const id of ['FE-43', 'FE-46', 'FE-49']) assert.match(out, new RegExp(`${id}\\s+1x`), id);
     assert.match(out, /frontend\/app\/a\/page\.tsx/);
     assert.match(out, /significa: .*enabled/);
@@ -119,10 +123,10 @@ describe('update varre o produto, sobe os pins e cria o plano de correção (P20
     // plano de correção: proposto, formato da sg-plan-goal, sem aviso no controle.mjs status
     const nomes = await planos(project);
     assert.equal(nomes.length, 1);
-    assert.match(nomes[0]!, /^P1-\d{4}-\d{2}-\d{2}-correcao-aidlc-0\.8\.5\.md$/);
+    assert.match(nomes[0]!, new RegExp(`^P1-\\d{4}-\\d{2}-\\d{2}-correcao-aidlc-${ATUAL_RE}\\.md$`));
     const plano = await readFile(path.join(project, 'docs', 'ai', 'plans', nomes[0]!), 'utf8');
     assert.match(plano, /^status: proposto$/m);
-    assert.match(plano, /^aidlc: 0\.8\.5\b/m);
+    assert.match(plano, new RegExp(`^aidlc: ${ATUAL_RE}\\b`, 'm'));
     assert.match(plano, /^goal: \|/m);
     for (const id of ['FE-43', 'FE-46', 'FE-49']) assert.match(plano, new RegExp(`Corrigir ${id}:`));
     assert.match(plano, /Conferir à mão BE-75/);
@@ -131,7 +135,7 @@ describe('update varre o produto, sobe os pins e cria o plano de correção (P20
     const st = spawnSync(process.execPath, [path.join(project, '.ai', 'skills', 'sg-plan-goal', 'scripts', 'controle.mjs'), path.join(project, 'docs', 'ai', 'plans', nomes[0]!), 'status'], { encoding: 'utf8' });
     assert.equal(st.status, 0, st.stderr);
     assert.equal(st.stderr.trim(), '', `controle.mjs status deve sair sem aviso: ${st.stderr}`);
-    assert.match(st.stdout, /AIDLC do plano: 0\.8\.5/);
+    assert.match(st.stdout, new RegExp(`AIDLC do plano: ${ATUAL_RE}`));
     const prox = spawnSync(process.execPath, [path.join(project, '.ai', 'skills', 'sg-plan-goal', 'scripts', 'controle.mjs'), path.join(project, 'docs', 'ai', 'plans', nomes[0]!), 'proximas'], { encoding: 'utf8' });
     assert.equal(prox.status, 0, prox.stderr);
 
@@ -212,7 +216,7 @@ describe('update varre o produto, sobe os pins e cria o plano de correção (P20
     assert.equal(await readFile(path.join(project, 'backend', 'pom.xml'), 'utf8'), pomAntes);
     assert.equal(await readFile(path.join(project, 'frontend', 'package.json'), 'utf8'), pkgAntes);
     // o resto do update foi feito (lock novo) e o plano nasceu só por causa dos pins
-    assert.match(await readFile(path.join(project, '.ai', 'toolkit-lock.json'), 'utf8'), /"contentVersion": "0\.8\.5"/);
+    assert.match(await readFile(path.join(project, '.ai', 'toolkit-lock.json'), 'utf8'), new RegExp(`"contentVersion": "${ATUAL_RE}"`));
     const nomes = await planos(project);
     assert.equal(nomes.length, 1);
     const plano = await readFile(path.join(project, 'docs', 'ai', 'plans', nomes[0]!), 'utf8');
