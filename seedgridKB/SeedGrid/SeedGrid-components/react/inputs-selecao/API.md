@@ -153,6 +153,7 @@ Fonte: `src/inputs/SgAutocomplete.tsx`. É um componente genérico, `SgAutocompl
 - **Acessibilidade:**
   - O botão dropdown tem `aria-label` = i18n `components.actions.openList`.
   - Não há `role="combobox"`/`listbox`/`option` nem `aria-activedescendant`.
+  - Confirmado no fonte (P209.F2.T6, 2026-12-04): o input não tem `aria-expanded`, `aria-controls` nem `aria-autocomplete`; o popup é um `div` em portal sem `role="listbox"`; cada sugestão não tem `role="option"`, `aria-selected` nem `id`; itens desabilitados só têm opacidade; "carregando" e "vazio" sem `aria-live`. Leitor de tela não foi testado. Para tela que exige acessibilidade, avise o dono; a correção do componente é o plano P210.
 - **Testes DOM:**
   - texto digitado preservado;
   - texto arbitrário não confirmado sem `allowCustomValue`;
