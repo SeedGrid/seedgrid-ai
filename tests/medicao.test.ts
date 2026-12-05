@@ -202,8 +202,11 @@ test('ambiente: uma chamada devolve runtime, versoes e portas ocupadas do produt
   const srv = createServer().listen(ocupada, '127.0.0.1');
   try {
     writeFileSync(join(d, 'produto.json'), JSON.stringify({ servicos: [{ nome: 'backend', tipo: 'backend', porta: ocupada }] }));
-    writeFileSync(join(d, 'docker-compose.yml'), 'services:\n  postgres:\n    ports:\n      - "5440:5432"\n  mailpit:\n    ports:\n      - "${MAILPIT_PORT:-8025}:8025"\n');
-    assert.deepEqual(AMB.portasDoProduto(d), [5440, 8025, ocupada].sort((a, b) => a - b));
+    // portas livres sorteadas: as fixas (5440, 8025) podem estar ocupadas por outro produto na maquina de quem testa
+    const pg = await portaLivre();
+    const mail = await portaLivre();
+    writeFileSync(join(d, 'docker-compose.yml'), `services:\n  postgres:\n    ports:\n      - "${pg}:5432"\n  mailpit:\n    ports:\n      - "\${MAILPIT_PORT:-${mail}}:8025"\n`);
+    assert.deepEqual(AMB.portasDoProduto(d), [pg, mail, ocupada].sort((a, b) => a - b));
     const r = await AMB.sondar(d);
     assert.match(String(r.node), /^v\d+/);
     assert.deepEqual(r.portas.ocupadas, [ocupada]);
