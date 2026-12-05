@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFile, readdir, stat, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { after, describe, test } from 'node:test';
 import { initCommand } from '../src/commands/init.js';
 import { bundledContentDir } from '../src/core/env.js';
@@ -74,6 +75,36 @@ describe('skill sg-new-product (T2.3)', () => {
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /Produto criado/);
     for (const f of ['produto.json', 'backend/pom.xml', 'backend/dev.env', 'docker-compose.yml', '.github/workflows/publicar.yml', 'docs/ai/handoffs/.gitkeep']) assert.ok(existsSync(path.join(project, f)), f);
+    // P209.F2.T2: o dev.env leva o aviso no topo e "so para teste" ao lado de cada chave; chaves proprias do produto
+    const devEnv = await readText(project, 'backend/dev.env');
+    assert.ok(devEnv.startsWith('# ####'), 'dev.env sem o aviso no topo');
+    assert.match(devEnv.split('\n').slice(0, 8).join('\n'), /NUNCA USE ESTES VALORES EM PRODUCAO/);
+    assert.match(devEnv.split('\n').slice(0, 8).join('\n'), /docs\/publicar-em-producao\.md/);
+    const chave = /^SEEDGRID_SECURITY_ENCRYPTION_KEY=(.+)$/m.exec(devEnv);
+    assert.ok(chave, 'dev.env sem a chave de criptografia');
+    const linhas = devEnv.split('\n');
+    const idxChave = linhas.findIndex((l) => l.startsWith('SEEDGRID_SECURITY_ENCRYPTION_KEY='));
+    assert.ok((linhas[idxChave - 1] ?? '').startsWith('# SO PARA TESTE'), 'sem o aviso ao lado da chave');
+    assert.ok(!/SEEDGRID_CHAVES_DE_TESTE/.test(devEnv), 'nao deve haver variavel marcadora');
+    const props = await readText(project, '.ai/boilerplates/login-tenancy-b2b/backend/src/main/resources/application.properties');
+    const padrao = /SEEDGRID_SECURITY_ENCRYPTION_KEY:([^}]+)\}/.exec(props);
+    // nunca imprime o valor: so afirma que a chave do produto nao e a de teste do boilerplate
+    assert.ok(!padrao || padrao[1] !== chave![1], 'a chave do produto e igual a chave de teste do boilerplate');
+    // P209.F2.T8: o produto novo traz o passo a passo de publicação, com toda chave/senha do dev.env.example e sem nenhum valor
+    const doc = await readText(project, 'docs/publicar-em-producao.md');
+    assert.match(doc, /## IMPORTANTE/);
+    assert.match(doc, /openssl/);
+    assert.match(doc, /Passo 4/);
+    const mod: any = await import(pathToFileURL(path.join(skillDir, 'scripts/doc-publicacao.mjs')).href);
+    const exemplo = await readText(project, 'backend/dev.env.example');
+    const obrigatorias: string[] = mod.variaveisDeSegredo(exemplo);
+    assert.ok(obrigatorias.length > 5, 'poucas variaveis de segredo achadas');
+    const faltam = obrigatorias.filter((n) => !doc.includes('`' + n + '`'));
+    assert.deepEqual(faltam, [], 'variaveis de segredo ausentes do documento de publicacao');
+    for (const l of devEnv.split('\n')) {
+      const m = /^[A-Z][A-Z0-9_]*(?:KEY|SECRET|PASSWORD)[A-Z0-9_]*=(.{20,})$/.exec(l);
+      if (m) assert.ok(!doc.includes(m[1]!), 'o documento de publicacao contem o valor de uma chave');
+    }
     // segunda execução é recusada e não mexe em nada
     const de_novo = spawnSync(process.execPath, [path.join(skillDir, 'scripts/scaffold-produto.mjs'), '--respostas', respostas], { cwd: project, encoding: 'utf8' });
     assert.equal(de_novo.status, 1);

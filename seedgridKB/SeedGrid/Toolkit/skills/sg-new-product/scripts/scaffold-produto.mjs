@@ -13,6 +13,7 @@ import { carregar, resolver, SEGREDO } from './matriz.mjs';
 import { removerModulosFront, validarAlvos } from './modulos-front.mjs';
 import { comoRodarMd, lerPortas, quadro } from './portas.mjs';
 import { composeMockoon, montarMockoon } from './mockoon.mjs';
+import { gerarParaPasta } from './doc-publicacao.mjs';
 import { readmeProduto } from './readme-produto.mjs';
 import { ARQ_DECISOES, criarSpec } from './spec-produto.mjs';
 import { criarMedidor } from './medicao.mjs';
@@ -203,21 +204,42 @@ function removerArquivos(destino, padroes) {
 }
 
 // ---------- dev.env ----------
+// Aviso no topo do dev.env (P209.F2.T2): o arquivo e so para teste local; producao tem outro caminho.
+export const AVISO_ENV = [
+  '# ############################################################################',
+  '# IMPORTANTE: NUNCA USE ESTES VALORES EM PRODUCAO.',
+  '# Este arquivo e so para teste na sua maquina: as chaves e senhas daqui nao foram',
+  '# feitas para proteger dados de verdade. LEIA docs/publicar-em-producao.md (passo',
+  '# a passo, com o openssl) e crie chaves NOVAS para o servidor. Nunca copie este',
+  '# arquivo para o EasyPanel nem para o git.',
+  '# ############################################################################',
+  '',
+].join('\n');
+const ESEGREDO = /(KEY|SECRET|PASSWORD|PASSPHRASE|PRIVATE|TOKEN)/;
+const AVISO_CHAVE = '# SO PARA TESTE: nao use em producao (veja docs/publicar-em-producao.md)';
 function montarEnv(base, env, remover) {
   const linhas = norm(base).split('\n');
   const aplicadas = new Set();
   const saida = [];
+  const avisoAcima = () => saida.length && saida.at(-1) === AVISO_CHAVE;
   for (const l of linhas) {
     const m = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(l);
     if (!m) { saida.push(l); continue; }
     if (remover.has(m[1])) continue;
-    if (env.has(m[1])) { saida.push(`${m[1]}=${env.get(m[1])}`); aplicadas.add(m[1]); continue; }
+    if (env.has(m[1])) {
+      if (ESEGREDO.test(m[1]) && !avisoAcima()) saida.push(AVISO_CHAVE);
+      saida.push(`${m[1]}=${env.get(m[1])}`); aplicadas.add(m[1]); continue;
+    }
     saida.push(/^(TROQUE-ME|GERE-A-SUA|GERE-UMA|MESMO-VALOR)/.test(m[2]) ? `${m[1]}=change-me` : l);
   }
   const novas = [...env.keys()].filter((k) => !aplicadas.has(k));
   while (saida.length && saida.at(-1) === '') saida.pop();
-  if (novas.length) { saida.push('', MARCA); for (const k of novas) saida.push(`${k}=${env.get(k)}`); }
-  return saida.join('\n') + '\n';
+  if (novas.length) {
+    saida.push('', MARCA);
+    for (const k of novas) { if (ESEGREDO.test(k)) saida.push(AVISO_CHAVE); saida.push(`${k}=${env.get(k)}`); }
+  }
+  const corpo = saida.join('\n') + '\n';
+  return corpo.includes('NUNCA USE ESTES VALORES EM PRODUCAO') ? corpo : AVISO_ENV + corpo;
 }
 
 // ---------- compose ----------
@@ -491,6 +513,8 @@ async function scaffoldInterno({ respostas, destino, boilerplates, dataDir, seme
     gravar(destino, rel, texto, criados);
   }
   gravar(destino, 'produto.json', JSON.stringify(JSON.parse(JSON.stringify(produto)), null, 2) + '\n', criados);
+  // P209.F2.T8: passo a passo para publicar (so nomes e comandos openssl; nunca valores), gerado das variaveis do proprio produto
+  gravar(destino, 'docs/publicar-em-producao.md', gerarParaPasta(destino) + '\n', criados);
 
   fimGeracao();
   // 8. docs/ai

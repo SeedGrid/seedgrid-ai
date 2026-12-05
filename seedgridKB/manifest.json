@@ -293,6 +293,7 @@
         "scripts/linha-do-tempo.mjs",
         "scripts/matriz.mjs",
         "scripts/medicao.mjs",
+        "scripts/doc-publicacao.mjs",
         "scripts/mockoon.mjs",
         "scripts/modulos-front.mjs",
         "scripts/portas.mjs",
