@@ -24,6 +24,7 @@ Encontrar problemas reais na mudança antes que ela seja entregue, com achados v
 
 ## Responsabilidades
 
+- Ler a **spec** (matriz de concorrência, bordas de entrada, decisão de celular) **antes** de liberar a implementação, e conferir no diff o lock de linha (BE-76), o `mobileMode` (FE-57) e o que a KB diz sobre o componente (FE-58).
 - Ler o diff e o código ao redor necessário para entendê-lo.
 - Procurar defeitos de lógica, casos de borda, tratamento de erro, segurança, concorrência, compatibilidade e testes ausentes.
 - Classificar cada achado (bloqueante, importante, sugestão) com arquivo, linha e cenário concreto de falha.

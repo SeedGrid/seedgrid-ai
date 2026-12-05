@@ -41,6 +41,7 @@ To register the menu item, icon and permission of a new screen, use the `sg-new-
 
 - Layout/navigation: `Shell`, `SgMenu`, `SgBreadcrumb`, `SgCard`, `SgStack`, `SgGrid`
 - Listing: `SgDatatable`, `DatatableSkeleton` (table-shaped loading), `StatusBadge`, `ListLoadError`
+  - Server-paginated list (`lazy` + `paginator`): always write `mobileMode` explicitly (FE-57, default `"scroll"`); decide cards x scroll per list and prove "Edit and Delete reachable at 360 px" before calling the screen done.
   - Lists that will be used on phones: mark the main column of `SgDatatable` with `cardTitle: true` (and `cardHidden: true` on columns that make no sense in a card). Since `@seedgrid/fe-components` 2026.11.1 (P127 + P137), omitting `mobileMode` is automatic: below 600 px (container width) each row becomes a card with infinite scroll (needs `paginator`; the paginator is hidden at that width, `infiniteScroll={false}` keeps it); wider keeps the table. `mobileMode="cards"` forces cards at any width, `mobileMode="scroll"` forces the table. With older versions set `mobileMode="cards"` explicitly. Do not create a local responsive-table component.
 - Search: `SgInputTextSearch`
 - Destructive confirmation: `SgConfirmationDialog`

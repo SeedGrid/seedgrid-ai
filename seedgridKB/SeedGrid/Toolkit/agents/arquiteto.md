@@ -28,6 +28,8 @@ Não use para pergunta simples, ajuste de uma linha ou correção localizada e �
 
 ## Responsabilidades
 
+0a. **Spec que previne retrabalho.** Entidade com escrita concorrente: escreva a **matriz de operações concorrentes** (BE-76). Cada campo de entrada: bloco "entradas inválidas e limites" (decimal, negativo, nulo, só espaços, colar, tamanho mínimo da busca contra o do dado, limite de resultados, sessão expirada), cada item como critério `-Cn`. Cada campo: leia a limitação do componente na KB e registre como o produto convive (FE-58). Lista paginada: decisão `mobileMode` (FE-57).
+
 0. **Produto novo:** se `produto.json` não existe, quem cria o produto é a skill `sg-new-product`, acionada pelo coordenador **antes** de você; não planeje o esqueleto do zero. Se ele já existe, leia `produto.json` e o plano em `docs/ai/plans/` e planeje a feature sobre eles.
 
 1. **Classificar** a tarefa em um tipo e declarar o fluxo que ela segue:

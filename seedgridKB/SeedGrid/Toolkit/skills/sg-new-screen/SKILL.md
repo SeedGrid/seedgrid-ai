@@ -54,6 +54,8 @@ Detalhes e exemplos de codigo de cada passo em `references/new-screen-steps.md`.
 
 ## Verificacao
 
+Antes: rota nova registrada no `proxy.ts`; erro da API mostrado so por `code`; aviso com regiao viva; teste com dicionario real (nao mock).
+
 Rodar o checklist de `references/new-screen-checklist.md` antes de encerrar. No minimo:
 
 ```bash
