@@ -1,12 +1,12 @@
 {
   "repositorio": "https://github.com/SeedGrid/boilerplate.git",
   "ref": "main",
-  "commit": "88cad0f2ecc03fdb772f2978287da40d909b2818",
+  "commit": "c12c41117322aa5242c2b1b20d965c1116197482",
   "modelos": [
     "login-tenancy-b2b",
     "login-tenancy-b2c",
     "modular",
     "subdomain-tenancy"
   ],
-  "arquivos": 1883
+  "arquivos": 1894
 }

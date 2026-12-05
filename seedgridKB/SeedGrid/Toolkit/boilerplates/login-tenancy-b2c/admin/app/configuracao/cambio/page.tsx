@@ -280,6 +280,8 @@ export default function CurrencyRatesPage() {
             id="currency-rates-table"
             lazy
             loading={loading}
+            // Tela estreita: tabela com rolagem horizontal e paginador; nos cartoes a rolagem infinita repetia o pedido da pagina sem parar.
+            mobileMode="scroll"
             onPage={(event) => search(event.first)}
             paginator
             rows={PAGE_SIZE}

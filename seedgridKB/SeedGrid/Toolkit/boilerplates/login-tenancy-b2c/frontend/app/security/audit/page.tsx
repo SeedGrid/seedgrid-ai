@@ -377,6 +377,8 @@ export default function SecurityAuditPage() {
             id="audit-logs-table"
             lazy
             loading={loading}
+            // Tela estreita: tabela com rolagem horizontal e paginador; nos cartoes a rolagem infinita repetia o pedido da pagina sem parar.
+            mobileMode="scroll"
             onPage={handlePage}
             paginator
             rows={pageState.rows}

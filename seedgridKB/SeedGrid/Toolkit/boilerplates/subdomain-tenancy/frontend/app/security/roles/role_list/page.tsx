@@ -369,6 +369,8 @@ function RoleListPageContent() {
               id="roles-table"
               lazy
               loading={loading}
+              // Tela estreita: tabela com rolagem horizontal e paginador; nos cartoes a rolagem infinita repetia o pedido da pagina sem parar.
+              mobileMode="scroll"
               onPage={handlePage}
               onSort={handleSort}
               paginator
