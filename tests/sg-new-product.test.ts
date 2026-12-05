@@ -74,6 +74,8 @@ describe('skill sg-new-product (T2.3)', () => {
     const r = spawnSync(process.execPath, [path.join(skillDir, 'scripts/scaffold-produto.mjs'), '--respostas', respostas], { cwd: project, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /Produto criado/);
+    // P209.F2.T3: registry ainda em change-me (ou ausente) vira pendencia no resumo final
+    assert.match(r.stdout, /PENDENTE: Registry: .*docs\/publicar-em-producao\.md/);
     for (const f of ['produto.json', 'backend/pom.xml', 'backend/dev.env', 'docker-compose.yml', '.github/workflows/publicar.yml', 'docs/ai/handoffs/.gitkeep']) assert.ok(existsSync(path.join(project, f)), f);
     // P209.F2.T2: o dev.env leva o aviso no topo e "so para teste" ao lado de cada chave; chaves proprias do produto
     const devEnv = await readText(project, 'backend/dev.env');

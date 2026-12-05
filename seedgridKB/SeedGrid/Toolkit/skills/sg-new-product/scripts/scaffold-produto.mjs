@@ -488,6 +488,9 @@ async function scaffoldInterno({ respostas, destino, boilerplates, dataDir, seme
   if (R.billingProvider && semDiferenca && nomesPlanos.length > 1) {
     r.pendencias.push(`Billing: sem diferenca declarada entre os planos (diferencaPlanos), so o plano "${nomesPlanos[0]}" foi mantido (${nomesPlanos.slice(1).join(', ')} ignorados). Se os planos tem de diferir, informe em diferencaPlanos o que muda de um para o outro.`);
   }
+  if (!R.registry || /change-me/.test(String(R.registry))) {
+    r.pendencias.push('Registry: o endereco das imagens ainda esta como ghcr.io/change-me. Preencha o registry no produto.json e no workflow (.github/workflows) antes de publicar; o passo a passo esta em docs/publicar-em-producao.md.');
+  }
   const produto = {
     schema: 1,
     slug,

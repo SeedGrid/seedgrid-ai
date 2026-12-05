@@ -925,7 +925,7 @@ Fonte: `src/inputs/SgInputNumber.tsx`. Implementação própria, não deriva do 
 | `hintText` | `string` | — | Não | Placeholder alternativo. |
 | `prefixText` | `string` | — | Não | Afixo visual à esquerda (não entra no valor emitido). |
 | `suffixText` | `string` | — | Não | Afixo visual à direita. |
-| `decimals` | `number` | `2` | Não | Casas decimais (0 = inteiro). |
+| `decimals` | `number` | `2` | Não | Casas decimais (0 = inteiro; o milhar continua agrupado). |
 | `allowNegative` | `boolean` | `true` | Não | Permite negativo (tecla `-` alterna o sinal). |
 | `emptyValueIsNull` | `boolean` | `false` | Não | `false`: campo vazio vale `0` (o campo mostra `0,00`). `true`: vazio vale `null` (campo realmente vazio). Vale para `onChange`, formulário, botão limpar e `validation`. Substitui a antiga `emptyValue` (removida, sem alias). |
 | `type` | `HTMLInputTypeAttribute` | `"text"` | Não | Atributo `type`. |
@@ -966,7 +966,9 @@ Fonte: `src/inputs/SgInputNumber.tsx`. Implementação própria, não deriva do 
   - `.`, `,` e o separador do locale abrem a parte decimal.
   - Backspace/Delete apagam da direita para a esquerda.
   - Ctrl/Meta/Alt e as teclas de navegação passam direto.
-- **Colar:** o texto colado é normalizado.
+  - Com `decimals={0}` as teclas `.` e `,` são ignoradas; com decimais, as casas além de `decimals` são ignoradas (`SgInputNumber.tsx:376-396`).
+- **Inteiro também mostra separador de milhar.** O agrupamento é sempre aplicado, com `decimals={0}` inclusive: o ano `1984` aparece `1.984` em pt-BR (`1,984` em en-US). Só a exibição agrupa; `onChange` entrega o número puro (`1984`). **Não há prop** para desligar (`useGrouping`, `thousandSeparator` e `mask` não existem). Para ano, código ou número de documento use `SgInputText` com `textInputType="numeric"` e deixe só dígitos no `onChange` (`value.replace(/\D/g, "")`); `SgInputNumber` serve para quantidades. **Confirmado** (`SgInputNumber.tsx:132-143, 176`).
+- **Colar:** só contam dígitos, `.`, `,` e `-`. O **último** `.` ou `,` vira o separador decimal (os anteriores somem); `-` em qualquer posição torna o valor negativo se `allowNegative` (senão é ignorado). Com `decimals={0}` a parte decimal é **descartada sem arredondar** (`12,7` vira `12`) e um milhar colado como `1.984` vira `1`; com `decimals={2}` vira `1,98`. Para zero casas, oriente colar sem separadores. **Confirmado** (`SgInputNumber.tsx:95-130, 413-420`).
 - **RHF:** com `register`, o número é enviado como evento sintético `{target: {name, value}}`; com `control`, por `field.onChange(numero)`. Leitura: `getValues("campo")` devolve `number` depois da edição. Exemplo completo (carregar da API, editar, salvar): [[SeedGrid/SeedGrid-components/react/inputs-texto/Exemplos#CRUD com valores da API (número, moeda e data/hora)|CRUD com valores da API]].
 
 **Confirmado**.

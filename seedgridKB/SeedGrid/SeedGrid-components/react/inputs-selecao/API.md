@@ -141,6 +141,9 @@ Fonte: `src/inputs/SgAutocomplete.tsx`. É um componente genérico, `SgAutocompl
 
 **Removidas do contrato base:** nenhuma.
 
+- **A `source` filtra; o componente não refiltra.** O que a `source` devolve vai direto para a lista (só corta em `maxResult`, padrão 50). Filtre ou pagine no servidor ou dentro da `source`. Com `showDropDownButton`/`openOnFocus` e texto não digitado, a `source` é chamada com `""` e deve devolver o catálogo. **Confirmado** (`SgAutocomplete.tsx:245-252, 288-294`).
+- **Quando busca:** só com ao menos `minLengthForSearch` caracteres (padrão 2) e depois de `delay` ms sem digitar (padrão 300); respostas antigas são descartadas e a mesma consulta fica em cache por `cacheTTL` (5 min; use `cacheEnabled={false}` se os dados mudam). **Confirmado** (`:108-112, 221-227, 273-283`).
+- **Editar o texto depois de selecionar apaga o valor:** sem `allowCustomValue`, cada tecla emite `onChange("")` e a seleção interna é descartada (`onSelect` não é chamado com `null`; zere o id guardado no seu estado em `onChange("")`). Ao sair do campo com texto que não foi selecionado, o texto volta à última seleção (ou fica vazio). Com `allowCustomValue`, o texto livre é mantido e emitido. **Confirmado** (`:321-333, 348-377`).
 - **Valor:** é **texto**, não id. O `onChange` e o campo RHF recebem o label selecionado, ou o retorno de `formatSelection`. Para obter o objeto, use `onSelect(item)`. **Confirmado**.
 - **RHF:**
   - `control`: usa `Controller`, com `value = field.value ?? ""` e `mergeRequiredRule`.
