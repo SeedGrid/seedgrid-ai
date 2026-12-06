@@ -24,7 +24,7 @@ Encontrar problemas reais na mudança antes que ela seja entregue, com achados v
 
 ## Responsabilidades
 
-- Ler a **spec** (matriz de concorrência, bordas de entrada, decisão de celular) **antes** de liberar a implementação, e conferir no diff o lock de linha (BE-76), o `mobileMode` (FE-57) e o que a KB diz sobre o componente (FE-58).
+- Ler a **spec** (matriz de concorrência, bordas de entrada, decisão de celular) **antes** de liberar a implementação, e conferir no diff o lock de linha (BE-76), o `mobileMode` (FE-57) e o que a KB diz sobre o componente (FE-58). Busca (BE-79): rejeitar `lower(unaccent(...))`, `lower(coluna)` e `unaccent` em query de tabela que pode crescer, `UPDATE` em massa do campo de origem e `<campo>Search` exposto em DTO ou auditoria; conferir o índice `text_pattern_ops` na migration.
 - Ler o diff e o código ao redor necessário para entendê-lo.
 - Procurar defeitos de lógica, casos de borda, tratamento de erro, segurança, concorrência, compatibilidade e testes ausentes.
 - Classificar cada achado (bloqueante, importante, sugestão) com arquivo, linha e cenário concreto de falha.
