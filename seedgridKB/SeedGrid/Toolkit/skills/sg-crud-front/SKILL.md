@@ -94,7 +94,7 @@ queryObj.setParameter("term", query + "%");
 queryObj.setParameter("term", "%" + query + "%");
 ```
 
-The JPQL/Panache clause itself does not change apart from case and accents (`lower(unaccent(u.name)) LIKE lower(unaccent(:term))`, BE-77: "José" and "jose" are the same search); only the bound value
+The JPQL/Panache clause itself does not change (`lower(u.name) LIKE :term`); only the bound value
 does. Trade-off accepted deliberately: the user finds "AVENTAL IMPERIO" by typing `avental`, not by
 typing `imperio`.
 
