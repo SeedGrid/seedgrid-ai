@@ -16,7 +16,7 @@ Para as extensions (propriedades, enums, exemplos), consulte a KB: comece por `.
 ## API
 
 - **BE-30.** **Nunca** exponha `id`; exponha sempre `publicId`. Vale para **todos** os DTOs de resposta e de requisição, paths de rota, parâmetros de consulta e filtros (inclusive de auditoria por faixa de id), identificadores de requisição ou de arquivo devolvidos e mensagens de erro. Relacionamento sai e entra como `<relacao>PublicId`. Produto novo já nasce assim; o id numérico fica só dentro do banco e do serviço. **Exceção decidida pelo dono (2026-11-18):** o log de auditoria (`AuditLogEntry.id` e os filtros por faixa de id da tela de auditoria) e o `id` do arquivo de export (`ExportArtifactInfo.id`) das extensions `audit` e `backup` ficam como estão; é a única exceção, e vale por serem da plataforma.
-- **BE-32.** Filtros de busca textual usam `LIKE` por prefixo (`term + "%"`), nunca `"%" + term + "%"`.
+- **BE-32.** Filtros de busca textual usam `LIKE` por prefixo (`term + "%"`), nunca `"%" + term + "%"`. A comparação **não diferencia maiúsculas, minúsculas nem acentos** (BE-77).
 
 ## Erros
 
@@ -53,6 +53,7 @@ Para as extensions (propriedades, enums, exemplos), consulte a KB: comece por `.
 - **BE-75.** **Entidade JPA com relação bidirecional que passa por `@SgAudit` (ou por qualquer serialização em JSON) tem o lado filho com `@JsonIgnore`.** O audit serializa a entidade (`PersonalDataSanitizer.sanitizeToJson`, `valueToTree`) como snapshot antes e depois, **dentro da transação** do método auditado; sem o `@JsonIgnore` no lado filho (por exemplo `PlanTerm.plan` e `PlanTermMeter.term`) o Jackson recursa até `StackOverflowError` e a thread trava até o Reaper cancelar a transação (visto em produção como 524 no Cloudflare). O snapshot do pai traz os filhos e o do filho não volta ao pai. Teste obrigatório: uma entidade auditada com filhos serializa sem `Infinite recursion` (modelo: `EntityJsonCycleTest` do billing, 2026.11.21).
 
 - **BE-76.** **Concorrência é decidida na spec, antes do código.** Toda restrição única vira 409 com o `code` do campo (nunca 500). Toda escrita sobre a mesma linha (alterar, excluir, criar com chave estrangeira) toma lock de linha antes de ler o estado (`findByPublicIdForUpdate`) e confere se o registro ainda existe: excluído por outra pessoa, devolve 404 com `code` próprio, nunca 500 nem "ressuscita" o registro. O `arquiteto` escreve na spec a **matriz de operações concorrentes** (criar x criar, alterar x excluir, excluir pai x criar filho); cada linha vira critério `-Cn` e o `qa` a converte em teste de integração com duas requisições; o `revisor` confere o lock.
+- **BE-77.** **Busca textual ignora maiúsculas, minúsculas e acentos.** "José", "jose" e "JOSÉ" são a mesma coisa para quem busca. A comparação aplica `lower(unaccent(coluna)) LIKE lower(unaccent(:term))` (com o prefixo da BE-32), e o mesmo vale para unicidade de texto quando a spec diz que "Jose" e "José" são o mesmo valor. Decisão do dono em 2026-12-06 (D-0013 da Biblioteca). A migration cria `CREATE EXTENSION IF NOT EXISTS unaccent`; em Postgres gerenciado a extensão precisa ser liberada por um administrador antes do deploy. O `arquiteto` escreve isso na spec da busca e o `qa` testa com e sem acento e com caixa trocada.
 
 ## Ao terminar
 
