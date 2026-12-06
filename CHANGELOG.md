@@ -4,6 +4,27 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
+## [0.9.1] — 2026-12-06
+
+> Release 0.9.1 (P209). Reduz o retrabalho do AIDLC de produto sem cortar nenhuma etapa. Boilerplates sincronizados com a `main` `c12c411`. Medido numa rodada nova da Biblioteca (R214): resultado consistente, **não provado** (uma rodada só, sem revisão do dono na hora da medição).
+
+### Adicionado
+- **Regras novas.** `BE-76` (concorrência é decidida na spec: toda restrição única vira 409 com `code`, escrita sobre linha existente usa lock de linha, registro excluído por outra pessoa devolve 404; o `arquiteto` escreve a matriz de operações concorrentes e o `qa` a converte em teste de integração com duas requisições), `FE-57` (lista `lazy` fixa `mobileMode`) e `FE-58` (ler a limitação do componente na KB antes de usá-lo e registrar como o produto convive com ela). A coordenação ganha o item "prova e ambiente combinados antes de declarar pronto", e o `arquiteto` ganha o item 00 (bordas de entrada: decimal, negativo, nulo, só espaços, colar, tamanho mínimo da busca contra o do dado, limite de resultados, sessão expirada).
+- **`docs/publicar-em-producao.md`** gerado em todo produto novo (passo a passo para quem não é técnico).
+- **Aviso do registry** no resumo final do `sg-new-product` quando o registry ainda é `change-me`.
+- **Limitações na KB** de `SgAutocomplete` (sem ARIA, lista que passa da borda em 360 px), `SgInputNumber` (milhar) e `SgDatatable` (lista no celular).
+
+### Alterado
+- **Boilerplates sincronizados** com a `main` do boilerplate até `c12c411`: a tela de auditoria e as telas de segurança (3 admins) fixam `mobileMode="scroll"` e deixam de repetir o pedido da página em tela estreita; `dev.env.example` com aviso "só para teste" e chaves de teste só no boilerplate; produto novo gera as próprias chaves (aviso no `dev.env`); `docs/publicar-em-producao.md` nos 4 modelos.
+- **`sg-crud-back` e `sg-crud-front`**: pedem teste de duas requisições por linha da matriz de concorrência e leem `FE-57`/`FE-58`; `arquiteto`, `qa` e `revisor` leem as regras novas; data de nascimento fora da `BE-61` (fica em claro, salvo pedido do dono).
+- **Teste do ambiente** (`medicao.test`) sorteia portas livres em vez de fixar 5440 e 8025, que podiam estar ocupadas por outro produto na máquina.
+
+### Corrigido
+- Mensagem do registry sem o marcador provisório (o teste de reconfiguração a lia como vazamento).
+
+### Conhecido (fora desta versão)
+- A busca textual dos CRUDs gerados diferencia acento e não tem índice de busca; a correção é o plano P215 (normalização e busca) e **não entra** nesta versão.
+
 ## [0.9.0] — 2026-12-04
 
 ### Adicionado
