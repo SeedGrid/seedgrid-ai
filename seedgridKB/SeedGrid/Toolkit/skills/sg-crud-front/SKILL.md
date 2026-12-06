@@ -94,9 +94,8 @@ queryObj.setParameter("term", query + "%");
 queryObj.setParameter("term", "%" + query + "%");
 ```
 
-Text search ignores case and accents (BE-77: "José" and "jose" are the same search). The query compares the
-searchable field's `<field>Search` column (written by the Java entity with `SearchText.normalize`) with the
-normalized term plus `%`; never `lower(unaccent(column))`, which cannot use the index. Trade-off accepted deliberately: the user finds "AVENTAL IMPERIO" by typing `avental`, not by
+The JPQL/Panache clause itself does not change (`lower(u.name) LIKE :term`); only the bound value
+does. Trade-off accepted deliberately: the user finds "AVENTAL IMPERIO" by typing `avental`, not by
 typing `imperio`.
 
 Equality (`= :param`) stays the right call for codes/IDs and for closed option lists (the filter fed
