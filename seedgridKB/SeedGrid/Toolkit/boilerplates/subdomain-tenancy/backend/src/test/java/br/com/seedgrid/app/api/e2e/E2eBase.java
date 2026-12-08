@@ -248,7 +248,7 @@ public abstract class E2eBase {
 
     /** Muda o estado de acesso da empresa NO tenant (como o billing faria), pela sonda de teste. */
     protected static void setMode(String subdomain, String companyPublicId, String mode) {
-        given().header("Host", E2eWorld.host(subdomain)).post("/probe/public/access-mode/" + companyPublicId + "/" + mode)
+        given().header("Host", E2eWorld.host(subdomain)).post("/public/probe/access-mode/" + companyPublicId + "/" + mode)
                 .then().statusCode(200);
     }
 

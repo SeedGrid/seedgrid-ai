@@ -212,3 +212,18 @@ A .28 pina `security` 2026.11.19, `backup` 2026.11.19 e `filemanagement` 2026.11
 ## CNPJ alfanumérico no cadastro (subdomain-tenancy 2026.11.32)
 
 O `TenantSignupRequest` valida `cnpj` com `@CNPJ(format=ALPHANUMERIC)` (campo e builder). **Validado em produção pelo dono no Display (2026-12-01):** o cadastro de uma empresa do zero com `00.000.000/E08G-12` passou, e `00.000.000/E08G-13` (dígito verificador errado) foi recusado. O documento é gravado sem máscara, só `[0-9A-Z]`, pelo `DocumentValidator.normalize` do security 2026.11.21; mostrar com máscara é da tela (`maskCpfCnpj` da biblioteca de componentes, que já trata letras).
+
+## Host vazio e domínio raiz (subdomain-tenancy 2026.11.33, plano P216)
+
+**Domínio raiz sem subdomínio cair no tenant `master` é comportamento por desenho, não bug** (ex.: `display.seedgrid.com.br`, hoje `display-admin.seedgrid.com.br`). Host vazio ou ausente segue a **mesma regra**: "sem subdomínio extraído".
+
+O que mudou em `SubdomainTenancyJwtTokenValidator.validateCustomClaims`: com Host vazio ele **não pula mais a validação**; a mesma comparação do domínio raiz decide.
+
+| Token | Host | Resultado |
+|---|---|---|
+| sem `subdomain` | vazio ou ausente | passa (igual ao domínio raiz; cai em `master`) |
+| sem `subdomain` | domínio raiz | passa |
+| **com** `subdomain` (tenant) | **vazio ou ausente** | **rejeita** ("token de tenant não pode ser usado fora de tenant"); antes passava |
+| com `subdomain` | host do mesmo tenant | passa |
+
+O `TenantResolutionFilter` não mudou: continua caindo em `master` sem subdomínio. A barreira entre tenants está no token, não no Host.

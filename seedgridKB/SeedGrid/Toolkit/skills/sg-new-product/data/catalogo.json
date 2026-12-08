@@ -305,7 +305,7 @@
       "pom": [
         {
           "artifactId": "seedgrid-cities",
-          "versao": "2026.11.1"
+          "versao": "2026.12.0"
         }
       ]
     },
@@ -385,15 +385,15 @@
       "provedores": [
         {
           "artifactId": "seedgrid-cache-redis",
-          "versao": "2026.11.0"
+          "versao": "2026.12.0"
         },
         {
           "artifactId": "seedgrid-cache-valkey",
-          "versao": "2026.11.0"
+          "versao": "2026.12.0"
         },
         {
           "artifactId": "seedgrid-cache-dragonfly",
-          "versao": "2026.11.0"
+          "versao": "2026.12.0"
         }
       ],
       "pendencia": "servico do compose do provedor (redis, valkey ou dragonfly): o dono fornece; a KB nao traz imagem nem healthcheck"

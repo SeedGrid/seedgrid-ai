@@ -4,6 +4,17 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
+## [0.9.2] — 2026-12-08
+
+> Release 0.9.2 (P216 e P215). Acompanha as correções de segurança da `security` (publicadas na 2026.11.22 e contidas na 2026.12.0) e a cascata Java 2026.12.x (P215). Boilerplates sincronizados com a `main` `df525cc`.
+
+### Adicionado
+- **Regra `BE-78`** (rota pública se declara pelo prefixo `/public/` ou `/q/`, nunca pelo meio do caminho). `BE-77` fica reservada (foi proposta no P215 e revertida).
+- **KB das extensions:** seção "Correções de segurança do P216" em `security/Escopo-e-acesso.md` (rota pública por prefixo, token de reset por índice e hash com a migration `V201`, `actorType` na auditoria); seção "Host vazio e domínio raiz" em `subdomain-tenancy/Visao-geral.md` (domínio raiz sem subdomínio cair em `master` é por desenho); nota de repin em `login-tenancy/Visao-geral.md`.
+
+### Alterado
+- **Boilerplates:** os 4 modelos pinam a cascata 2026.12.x (`login-tenancy` e `subdomain-tenancy` 2026.12.1); no catálogo `cities` vai para 2026.12.0 e os provedores `cache-redis`, `cache-valkey` e `cache-dragonfly` também; na matriz `apikeys` vai para 2026.12.1. A sonda pública de teste do `subdomain-tenancy` saiu de `/probe/public/...` para `/public/probe/...` (a `security` nova decide rota pública pelo prefixo). `mvn verify` dos 4 modelos verde.
+
 ## [0.9.1] — 2026-12-06
 
 > Release 0.9.1 (P209). Reduz o retrabalho do AIDLC de produto sem cortar nenhuma etapa. Boilerplates sincronizados com a `main` `c12c411`. Medido numa rodada nova da Biblioteca (R214): resultado consistente, **não provado** (uma rodada só, sem revisão do dono na hora da medição).

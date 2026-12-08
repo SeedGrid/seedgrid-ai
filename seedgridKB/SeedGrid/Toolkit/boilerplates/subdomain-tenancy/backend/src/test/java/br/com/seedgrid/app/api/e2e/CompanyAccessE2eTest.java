@@ -212,7 +212,7 @@ class CompanyAccessE2eTest extends E2eBase {
     @Test
     void theAccountNeverEndsWithEveryCompanyDisabled() {
         setMode(GAMA, companyA, "DISABLED"); // B segue ativa: passa
-        Response last = given().header("Host", HOST).post("/probe/public/access-mode/" + companyB + "/DISABLED");
+        Response last = given().header("Host", HOST).post("/public/probe/access-mode/" + companyB + "/DISABLED");
         assertEquals(409, last.statusCode(), last.body().asString());
         assertEquals("COMPANY_ACCESS_ALL_DISABLED", last.jsonPath().getString("code"), last.body().asString());
         // somente leitura da ultima e' permitido (o responsavel segue lendo e consegue pagar)

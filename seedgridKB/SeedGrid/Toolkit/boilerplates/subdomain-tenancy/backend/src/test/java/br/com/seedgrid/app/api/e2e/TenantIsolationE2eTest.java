@@ -104,9 +104,9 @@ class TenantIsolationE2eTest extends E2eBase {
     void tenantHeaderNeverSelectsOrRedirectsTheTenantOfARequest() {
         // Documentado (README/ARQUITETURA do subdomain-tenancy): o TenantResolutionFilter sempre grava o tenant do Host
         // no contexto, entao em requisicao JAX-RS o header configurado so' vale com o contexto vazio (nao ocorre aqui).
-        given().header("Host", HOST_MASTER).header("X-Tenant", ALFA).get("/probe/public/anon")
+        given().header("Host", HOST_MASTER).header("X-Tenant", ALFA).get("/public/probe/anon")
                 .then().statusCode(200).body(not(equalTo(db(ALFA))));
-        given().header("Host", HOST_ALFA).header("X-Tenant", BETA).get("/probe/public/anon")
+        given().header("Host", HOST_ALFA).header("X-Tenant", BETA).get("/public/probe/anon")
                 .then().statusCode(200).body(equalTo(db(ALFA)));
 
         // credencial do alfa + header do beta: nunca atende no banco do beta (o host manda e o token e' do alfa)
@@ -126,7 +126,7 @@ class TenantIsolationE2eTest extends E2eBase {
 
     @Test
     void unknownSubdomainIsNotServed() {
-        int status = given().header("Host", host("naoexiste")).get("/probe/public/anon").statusCode();
+        int status = given().header("Host", host("naoexiste")).get("/public/probe/anon").statusCode();
         assertTrue(status >= 400 && status < 500, "subdominio inexistente respondeu " + status);
     }
 

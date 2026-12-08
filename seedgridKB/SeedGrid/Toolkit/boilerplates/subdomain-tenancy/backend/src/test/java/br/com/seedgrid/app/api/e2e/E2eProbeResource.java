@@ -4,12 +4,9 @@ import java.util.Map;
 
 import br.com.seedgrid.commons.web.annotations.QUERY;
 import br.com.seedgrid.security.annotations.SgReadOnlySafe;
-import br.com.seedgrid.security.entities.CompanyAccessMode;
-import br.com.seedgrid.security.services.CompanyAccessService;
 import io.quarkus.security.Authenticated;
 import io.quarkus.security.PermissionsAllowed;
 import io.smallrye.common.annotation.Blocking;
-import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
@@ -19,7 +16,6 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
-import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
@@ -35,23 +31,6 @@ public class E2eProbeResource {
     @Inject
     EntityManager em;
 
-    @Inject
-    CompanyAccessService companyAccess;
-
-    /**
-     * Muda o estado de acesso da empresa NO TENANT do Host, como o billing faria (o servico precisa de uma requisicao
-     * real para o tenant ser resolvido). Rota publica de proposito: so' existe em teste.
-     */
-    @POST
-    @Path("/public/access-mode/{companyPublicId}/{mode}")
-    @PermitAll
-    @Produces(MediaType.TEXT_PLAIN)
-    public String setAccessMode(@PathParam("companyPublicId") String companyPublicId,
-            @PathParam("mode") CompanyAccessMode mode) {
-        companyAccess.setMode(companyPublicId, mode, "e2e");
-        return mode.name();
-    }
-
     /** Qualquer credencial valida (JWT ou API key). */
     @GET
     @Path("/me")
@@ -59,16 +38,6 @@ public class E2eProbeResource {
     @Transactional
     @Produces(MediaType.TEXT_PLAIN)
     public String authenticated() {
-        return currentDatabase();
-    }
-
-    /** Sem autenticacao: mostra qual banco a resolucao de tenant escolheu. */
-    @GET
-    @Path("/public/anon")
-    @PermitAll
-    @Transactional
-    @Produces(MediaType.TEXT_PLAIN)
-    public String anonymous() {
         return currentDatabase();
     }
 

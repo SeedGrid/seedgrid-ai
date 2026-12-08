@@ -184,3 +184,7 @@ public class MeuLoginTenancyTemplateProvider implements LoginTenancyTemplateProv
 ## CNPJ alfanumérico no cadastro (login-tenancy 2026.11.31)
 
 O `InstitutionalSignupRequest` do `POST /public/signup` valida `cpfCnpj` com `@CNPJ(format=ALPHANUMERIC)` (Hibernate Validator 9): aceita CNPJ com letras e só com dígitos, com ou sem máscara, e recusa dígito verificador errado. A normalização para gravar fica no security 2026.11.21 (ver `security/Escopo-e-acesso.md`). Provado por leitura de bytecode e por teste num consumidor limpo (2026-12-01); o cadastro ponta a ponta com letras foi provado em produção no Display (subdomain-tenancy), não no login-tenancy.
+
+## Repin da security 2026.11.22 (login-tenancy 2026.11.32, plano P216)
+
+Nenhum código próprio mudou: o BOM passa a trazer a `security` 2026.11.22 (rota pública por prefixo, token de reset por índice e hash com a migration `V201`, `actorType` na auditoria). Detalhes em `Extensions/security/Escopo-e-acesso.md`. Produto com rota pública que tenha `public` fora do início do caminho precisa movê-la (BE-78).
