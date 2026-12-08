@@ -80,8 +80,9 @@ queryObj.setParameter("term", query + "%");
 queryObj.setParameter("term", "%" + query + "%");
 ```
 
-The JPQL/Panache clause itself does not change (`lower(u.name) LIKE :term`); only the bound value
-does. Trade-off accepted deliberately: the user finds "AVENTAL IMPERIO" by typing `avental`, not by
+Text search ignores case and accents (BE-79: "José" and "jose" are the same search). The query compares the
+searchable field's `<field>Search` column (written by the Java entity with `SearchText.normalize`) with the
+normalized term plus `%`; never `lower(unaccent(column))`, which cannot use the index. Trade-off accepted deliberately: the user finds "AVENTAL IMPERIO" by typing `avental`, not by
 typing `imperio`. Same rule as the report filters — see
 `seedgrid-report-api/src/main/resources/ai/context/rules.md`.
 
