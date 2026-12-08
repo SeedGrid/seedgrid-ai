@@ -25,7 +25,7 @@ Referência completa: [[SeedGrid/SeedGrid-components/react/inputs-midia/API|API 
 | `SgInputDateTime` | Data e hora no fuso escolhido; o valor trafega em `local` (padrão), `utc` ou `offset` (`valueMode`). Com limites, passo de minutos e validação. | sim |
 | `SgFileUpload` | **Base de arquivos:** escolhe um ou vários arquivos de qualquer tipo (clique ou arrastar e soltar), confere o tipo pelo conteúdo, valida quantidade e tamanho (por arquivo e total) e mostra a lista com ícone do tipo. O valor é sempre uma lista. Não envia nada ao servidor. | sim |
 | `SgImageUpload` | **Composição** do `SgFileUpload` só para imagens: miniaturas (grade com `maxFiles` maior que 1), dimensão mínima e proporção. Funciona igual ao `SgFileUpload`. Não envia nada ao servidor. | sim |
-| `SgCameraCapture` | Pré-visualização da câmera com guia de enquadramento (oval ou retângulo), alternância frontal/traseira, zoom opcional (`zoomable`) e captura que devolve um JPEG ao pai. Não envia nada ao servidor. | sim |
+| `SgCameraCapture` | Pré-visualização da câmera com guia de enquadramento (oval ou retângulo), alternância frontal/traseira e captura que devolve um JPEG ao pai. Não envia nada ao servidor. | sim |
 
 Os quatro ficam em `src/inputs/` e são exportados pela raiz do pacote. **Confirmado** em `src/index.ts` e nos `*.meta.ts`.
 

@@ -219,8 +219,8 @@ Campo de imagem com miniatura e validação de formato, tamanho, dimensão e pro
 
 Captura de foto pela câmera, com guia de enquadramento e alternância entre frontal e traseira.
 
-- Arquivo: `packages/seedgrid_components/lib/src/inputs/camera/sg_camera_capture.dart` (linha 183) · classe `class SgCameraCapture extends StatefulWidget implements SgCameraCaptureProps`; lógica pura em `sg_camera_logic.dart`.
-- Construtor: `const SgCameraCapture({...})` com 14 parâmetros nomeados, 13 do contrato React e 1 extra do Flutter (`backend`).
+- Arquivo: `packages/seedgrid_components/lib/src/inputs/camera/sg_camera_capture.dart` (linha 158) · classe `class SgCameraCapture extends StatefulWidget implements SgCameraCaptureProps`; lógica pura em `sg_camera_logic.dart`.
+- Construtor: `const SgCameraCapture({...})` com 13 parâmetros nomeados, 12 do contrato React e 1 extra do Flutter (`backend`).
 
 ### Props de SgCameraCapture
 
@@ -237,8 +237,7 @@ Captura de foto pela câmera, com guia de enquadramento e alternância entre fro
 | `onCapture` | `ValueChanged<Uint8List>?` | — | não | React | Imagem JPEG capturada. |
 | `onError` | `void Function(SgCameraError code, String message)?` | — | não | React | Camera indisponivel (permission, noCamera, failed). |
 | `previewHeight` | `num?` | `320` † | não | React | Altura da pre-visualizacao em px. |
-| `resolution` | `SgCameraCaptureResolution?` | `medium` † | não | React | Resolucao pedida (640x480, 1280x720, 1920x1080). Com `zoomable`, o padrão passa a ser `high`; o valor informado sempre vence. Valores: `low`, `medium`, `high`. |
-| `zoomable` | `bool?` | `false` † | não | React | Zoom de 1x a 4x antes de capturar: controle deslizante (`SgSlider`) e pinça no toque; a foto sai com o zoom aplicado. |
+| `resolution` | `SgCameraCaptureResolution?` | `medium` † | não | React | Resolucao pedida (640x480, 1280x720, 1920x1080). Valores: `low`, `medium`, `high`. |
 | `backend` | `SgCameraBackend` | `const SgSystemCameraBackend()` | não | Flutter | Extra do Flutter: origem da camera (padrao: pacote `camera`). |
 
 † padrão declarado no contrato do React; o construtor Dart não o repete (o widget o aplica ao montar; **não confirmado** caso a caso).
@@ -247,8 +246,6 @@ Captura de foto pela câmera, com guia de enquadramento e alternância entre fro
 
 - `onCapture(Uint8List)`: imagem **JPEG** capturada (bytes). `onError(SgCameraError code, String message)`: câmera indisponível, com `message` já traduzida. `enabled: false` não abre a câmera nem permite capturar. **Sem ligação com formulário** (o widget não tem `name` nem `control`).
 - **Web:** a prévia da câmera frontal é espelhada e a foto capturada **não** é; no Flutter web a câmera usa `getUserMedia` próprio (o `camera_web` falhava com câmeras virtuais paradas).
-
-- **Zoom (`zoomable`)** (P218): no **Android e iOS** é o zoom da câmera (`setZoomLevel`), limitado a 1x–4x, e o controle some quando o aparelho informa máximo 1x; na **web** é por software (prévia ampliada por CSS e recorte central na captura, sem ampliar de volta). Um `backend` próprio só ganha o controle se a sessão implementar `SgZoomableSession` (`maxZoom` e `setZoom`). Vale para a **foto**. **Não testado com câmera real**.
 
 **Tipos:** `SgCameraError { permission, noCamera, failed }`; `SgCameraBackend` (`list()` e `open(camera, resolution)` devolvendo um `SgCameraSession` com `buildPreview()`, `capture()` e `dispose()`); `SgCameraException(code, [message])`. A classificação do erro da plataforma é `sgClassifyCameraError`. O pacote `camera` (`^0.12.0+2`) é dependência do `seedgrid_components`.
 

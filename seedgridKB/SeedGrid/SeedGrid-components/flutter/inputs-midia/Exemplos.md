@@ -937,46 +937,6 @@ Ajuste: o trecho usa estado local do exemplo (`_documento`), definido assim na p
 final ValueNotifier<Uint8List?> _documento = ValueNotifier(null);
 ```
 
-## SgCameraCapture: Zoom
-
-Com zoomable, ajuste de 1x a 4x pelo controle (ou pinça no toque) antes de capturar; a foto sai com o zoom aplicado. Vale para a foto.
-
-Região `sgCameraCaptureZoom` em `sg_camera_capture_page.snippets.g.dart`.
-
-```dart
-Column(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    SizedBox(
-      width: 320,
-      child: SgCameraCapture(
-        id: 'foto-zoom',
-        labelText: 'Foto',
-        facing: SgCameraCaptureFacing.environment,
-        previewHeight: 240,
-        zoomable: true,
-        onCapture: (image) => _zoomed.value = image,
-      ),
-    ),
-    ValueListenableBuilder<Uint8List?>(
-      valueListenable: _zoomed,
-      builder: (context, zoomed, _) => zoomed == null
-          ? const SizedBox()
-          : Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Image.memory(zoomed, width: 160),
-            ),
-    ),
-  ],
-)
-```
-
-Ajuste: o trecho usa estado local do exemplo (`_zoomed`), definido assim na página do showcase:
-
-```dart
-final ValueNotifier<Uint8List?> _zoomed = ValueNotifier(null);
-```
-
 ## SgCameraCapture: Erros de câmera
 
 Sem permissão, sem câmera ou falha: o componente mostra o estado e chama onError com o código.

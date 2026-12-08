@@ -136,8 +136,7 @@ Tipo de props: `SgCameraCaptureProps` (não usa `RhfFieldProps`).
 | `label` / `labelText` | `string` | — | Não | Rótulo acima da pré-visualização. |
 | `facing` | `"user" \| "environment"` | `"user"` | Não | Câmera inicial: frontal (`user`) ou traseira (`environment`). |
 | `guide` | `"none" \| "oval" \| "rect"` | `"none"` | Não | Guia de enquadramento sobre a pré-visualização. |
-| `resolution` | `"low" \| "medium" \| "high"` | `"medium"` (`"high"` com `zoomable`) | Não | Resolução pedida: `low` 640×480, `medium` 1280×720, `high` 1920×1080. O valor informado sempre vence. |
-| `zoomable` | `boolean` | `false` | Não | Zoom **digital** de 1x a 4x antes de capturar: controle deslizante (`SgSlider`) e pinça no toque. A foto sai recortada no zoom escolhido. |
+| `resolution` | `"low" \| "medium" \| "high"` | `"medium"` | Não | Resolução pedida: `low` 640×480, `medium` 1280×720, `high` 1920×1080. |
 | `onCapture` | `(image: Blob) => void` | — | Não | Imagem **JPEG** capturada. O envio ao servidor é do host. |
 | `onError` | `(code: CameraErrorCode, message: string) => void` | — | Não | Câmera indisponível. `message` já vem traduzida. |
 | `allowSwitch` | `boolean` | `true` | Não | Mostra o botão de alternar frontal/traseira. |
@@ -148,8 +147,6 @@ Tipo de props: `SgCameraCaptureProps` (não usa `RhfFieldProps`).
 
 **Códigos de erro** (`CameraErrorCode`): `permission` (permissão negada), `noCamera` (nenhuma câmera), `failed` (qualquer outra falha); a classificação do erro do navegador é `classifyCameraError` (`cameraLogic.ts`). A trilha da câmera é **liberada ao desmontar** o componente. **Confirmado**; `onFrame` não existe na versão 1.
 
-**Zoom (`zoomable`)** (P218): é feito por software em todo navegador (a prévia é ampliada por CSS e a captura recorta o centro do quadro), sem depender de suporte da câmera nem pedir permissão de PTZ. A foto **não é ampliada de volta**: com `high` (1920×1080), em 2x ela sai com 960×540 e em 4x com 480×270. O zoom vale para a **foto**. O valor ao lado do controle usa o separador decimal do idioma (`2,0x` em `pt-BR`). **Confirmado** em `SgCameraCapture.tsx` e `cameraLogic.ts`; **não testado com câmera real**.
-
 ## Internacionalização
 
 Chaves em `src/i18n/*.ts` (cinco idiomas: `pt-BR`, `pt-PT`, `en-US`, `es`, `fr`), resolvidas pelo `SgComponentsI18nProvider`:
@@ -159,7 +156,7 @@ Chaves em `src/i18n/*.ts` (cinco idiomas: `pt-BR`, `pt-PT`, `en-US`, `es`, `fr`)
 | `SgInputDateTime` | `components.inputs.datetime.invalid`, `.range`, `.min`, `.max` |
 | `SgFileUpload` | `components.inputs.fileupload.drop`, `.dropMany`, `.file`, `.remove`, `.loading`, `.type`, `.size`, `.total`, `.count` |
 | `SgImageUpload` | `components.inputs.imageupload.drop`, `.dropMany`, `.change`, `.remove`, `.loading`, `.type`, `.size`, `.dimension`, `.aspect` |
-| `SgCameraCapture` | `components.inputs.camera.capture`, `.switch`, `.starting`, `.permission`, `.noCamera`, `.failed`, `.retry`, `.zoom` |
+| `SgCameraCapture` | `components.inputs.camera.capture`, `.switch`, `.starting`, `.permission`, `.noCamera`, `.failed`, `.retry` |
 
 ## Manifesto de IA e MCP
 

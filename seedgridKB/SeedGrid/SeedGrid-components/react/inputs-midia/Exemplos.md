@@ -785,38 +785,7 @@ export default function App() {
 }
 ```
 
-### 4) Zoom
-
-Com zoomable, ajuste de 1x a 4x pelo controle (ou pinça no toque) antes de capturar; a foto sai recortada no zoom escolhido. Vale para a foto.
-
-Fonte: `apps/showcase/src/app/components/sg-camera-capture/samples/zoom.tsx.sample`.
-
-```tsx
-import * as React from "react";
-import { SgCameraCapture } from "@seedgrid/fe-components";
-
-export default function App() {
-  const [zoomed, setZoomed] = React.useState<string | null>(null);
-
-  // A foto capturada vira uma URL de objeto; ela e liberada ao trocar de foto e ao desmontar.
-  React.useEffect(() => () => { if (zoomed) URL.revokeObjectURL(zoomed); }, [zoomed]);
-
-  return (
-    <div className="w-80">
-      <SgCameraCapture
-        id="demo-zoom"
-        label="Foto"
-        facing="environment"
-        zoomable
-        onCapture={(image) => setZoomed(URL.createObjectURL(image))}
-      />
-      {zoomed ? <img src={zoomed} alt="Foto capturada" className="mt-2 h-40 rounded-md border border-border" /> : null}
-    </div>
-  );
-}
-```
-
-### 5) Erros de câmera
+### 4) Erros de câmera
 
 Sem permissão, sem câmera ou falha: o componente mostra o estado e chama onError com o código.
 
@@ -842,7 +811,7 @@ export default function App() {
 }
 ```
 
-### 6) Idioma e textos (i18n)
+### 5) Idioma e textos (i18n)
 
 Os textos internos vêm do dicionário components.inputs.camera.*. Envolva o componente em SgComponentsI18nProvider (ou chame setComponentsI18n) para trocar o idioma e use messages para substituir uma chave.
 
