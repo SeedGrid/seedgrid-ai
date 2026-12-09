@@ -19,7 +19,8 @@
 //                           atribui a uma tarefa o uso SEM MARCA que nao e de subagente (sessao principal do Claude, sessao do
 //                           Codex sem marca no titulo, linhas genericas) entre dois instantes ISO (repetivel). Filtra so por
 //                           horario: numa pasta com varias sessoes use junto com --sessao
-//   --gravar                grava o relatorio em docs/ai/custos/ (alem de imprimir)
+//   --gravar                aceito por compatibilidade; gravar em docs/ai/custos/ (com INDEX.md) e' o padrao desde o P231
+//   --sem-gravar            so imprime, nao grava nada em docs/ai/custos/
 //   --json                  saida em JSON
 //
 // Ligacao uso -> tarefa: Claude Code: o `description` do Agent comeca com P<plano>.F<fase>.T<tarefa>; Codex: a marca esta no
@@ -74,6 +75,21 @@ export function lerTabelaDePrecos(arquivo) {
   try { return JSON.parse(readFileSync(arquivo, 'utf8')); } catch { return null; }
 }
 
+/**
+ * Tabela de preços combinada (P231): `.ai/local/precos-de-modelo.json` (override manual, se existir
+ * linha pro modelo) tem prioridade; sem override, cai para `.ai/cache/precos-sugeridos.json`
+ * (gerado pelo `init`/`update` do toolkit, sempre em USD). Modelo com linha nos dois: só a do local entra
+ * (nunca mistura data de vigência de um com o outro para o mesmo modelo).
+ */
+export function lerTabelaCombinada(cwd) {
+  const local = lerTabelaDePrecos(join(cwd, '.ai', 'local', 'precos-de-modelo.json'));
+  const cache = lerTabelaDePrecos(join(cwd, '.ai', 'cache', 'precos-sugeridos.json'));
+  if (!local) return cache;
+  if (!cache) return local;
+  const modelosNoLocal = new Set(local.precos.map((p) => p.modelo));
+  return { moeda: local.moeda || cache.moeda, precos: [...local.precos, ...cache.precos.filter((p) => !modelosNoLocal.has(p.modelo))] };
+}
+
 const novoGrupo = () => ({ tokens: zero(), valores: {}, parcial: false, requisicoes: 0 });
 function somarEm(g, tokens, valor, moeda) {
   for (const t of TIPOS) g.tokens[t] += tokens[t];
@@ -125,6 +141,19 @@ export function agregar(regs, tabela, plano, fase = null) {
   }
   const porFerramenta = [...chaveFm.entries()].map(([k, ls]) => ({ ferramenta: ls[0].ferramenta, modelo: ls[0].modelo, ...juntar(ls) }));
   return { linhas, fases, porFerramenta, total: juntar(linhas), semTarefa, avisos: avisosDeSemPreco(semPreco) };
+}
+
+/** Regrava docs/ai/custos/INDEX.md a partir dos arquivos que já existem na pasta (nunca guarda estado à parte). */
+export function regenerarIndiceCustos(dir) {
+  if (!existsSync(dir)) return;
+  const re = /^P(\d+)(?:-F(\d+))?-custo-(\d{4}-\d{2}-\d{2})\.md$/;
+  const linhas = readdirSync(dir).filter((f) => re.test(f)).map((f) => {
+    const m = re.exec(f);
+    return { plano: Number(m[1]), fase: m[2] ? Number(m[2]) : null, data: m[3], arq: f };
+  }).sort((a, b) => b.data.localeCompare(a.data) || b.plano - a.plano || (b.fase ?? -1) - (a.fase ?? -1));
+  const L = ['# Índice de relatórios de custo', '', 'Gerado por `sg-custo`; não editar à mão (é reconstruído a cada `custo.mjs ... --gravar`).', '', '| Data | Plano | Fase | Relatório |', '|---|---|---|---|'];
+  for (const l of linhas) L.push(`| ${l.data} | P${l.plano} | ${l.fase === null ? '—' : `F${l.fase}`} | [${l.arq}](./${l.arq}) |`);
+  writeFileSync(join(dir, 'INDEX.md'), L.join('\n') + '\n', 'utf8');
 }
 
 /** Conta as demandas registradas da fase (docs/ai/demands/P<plano>.F<fase>.DEM*). */
@@ -195,7 +224,7 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
   const pos = []; const opt = { janela: [], fonte: [], projeto: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--json' || a === '--gravar') opt[a.slice(2)] = true;
+    if (a === '--json' || a === '--gravar' || a === '--sem-gravar') opt[a.slice(2)] = true;
     else if (['--transcritos', '--precos', '--sessao', '--codex'].includes(a)) opt[a.slice(2)] = argv[++i];
     else if (['--janela', '--fonte', '--projeto'].includes(a)) opt[a.slice(2)].push(argv[++i]);
     else pos.push(a);
@@ -204,7 +233,7 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
   const modo = pos[1];
   const fase = modo === 'fase' && pos[2] ? Number(String(pos[2]).replace(/^F/i, '')) : null;
   if (plano === null || !['resumo', 'fase'].includes(modo) || (modo === 'fase' && !Number.isInteger(fase))) {
-    erro('uso: custo.mjs <plano> resumo | <plano> fase <fase> [--fonte claude-code|codex|json:arq|csv:arq] [--transcritos pasta] [--codex pasta] [--projeto pasta] [--precos arquivo] [--sessao id] [--janela P1.F1.T1=ini,fim] [--gravar] [--json]\n');
+    erro('uso: custo.mjs <plano> resumo | <plano> fase <fase> [--fonte claude-code|codex|json:arq|csv:arq] [--transcritos pasta] [--codex pasta] [--projeto pasta] [--precos arquivo] [--sessao id] [--janela P1.F1.T1=ini,fim] [--sem-gravar] [--json]\n');
     return 2;
   }
   let regs; let avisosLeitura;
@@ -213,21 +242,22 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
     if (opt.sessao) regs = regs.filter((r) => String(r.sessao).startsWith(opt.sessao));
     regs = aplicarJanelas(regs, opt.janela.map(lerJanela));
   } catch (e) { erro(`${e.message}\n`); return 2; }
-  const arqPrecos = opt.precos || join(cwd, '.ai', 'local', 'precos-de-modelo.json');
-  const tabela = lerTabelaDePrecos(arqPrecos);
+  const tabela = opt.precos ? lerTabelaDePrecos(opt.precos) : lerTabelaCombinada(cwd);
   const ag = agregar(regs, tabela, plano, fase);
-  if (!tabela) ag.avisos.unshift(`tabela de preços ausente ou ilegível (${arqPrecos}); mostrando só tokens`);
+  if (!tabela) ag.avisos.unshift(`tabela de preços ausente ou ilegível (${opt.precos || '.ai/local/precos-de-modelo.json e .ai/cache/precos-sugeridos.json'}); mostrando só tokens`);
   ag.avisos.unshift(...avisosLeitura);
   const data = new Date().toISOString().slice(0, 10);
   const texto = relatorio(ag, { plano, fase, raiz: cwd, data });
   if (opt.json) saida(JSON.stringify({ plano, fase, ...ag }, null, 2) + '\n');
   else saida(texto);
-  if (opt.gravar) {
+  if (!opt['sem-gravar']) {
     const dir = join(cwd, 'docs', 'ai', 'custos');
     mkdirSync(dir, { recursive: true });
     const arq = join(dir, `P${plano}${fase === null ? '' : `-F${fase}`}-custo-${data}.md`);
     writeFileSync(arq, texto, 'utf8');
+    regenerarIndiceCustos(dir);
     erro(`gravado: ${arq}\n`);
+    erro(`índice: ${join(dir, 'INDEX.md')}\n`);
   }
   return 0;
 }

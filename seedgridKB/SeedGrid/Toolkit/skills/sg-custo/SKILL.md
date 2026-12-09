@@ -12,9 +12,9 @@ O script `scripts/custo.mjs` (Node, sem dependência; os leitores estão em `scr
 ## Como usar
 ```
 node .ai/skills/sg-custo/scripts/custo.mjs <plano> resumo
-node .ai/skills/sg-custo/scripts/custo.mjs <plano> fase <fase> --gravar
+node .ai/skills/sg-custo/scripts/custo.mjs <plano> fase <fase>
 ```
-`<plano>` é o número (`163`) ou o caminho do arquivo do plano. Sem `--fonte`, o script detecta o Claude Code e o Codex pelo que existe na máquina. Opções:
+`<plano>` é o número (`163`) ou o caminho do arquivo do plano. Sem `--fonte`, o script detecta o Claude Code e o Codex pelo que existe na máquina. Desde o P231 (2026-12-09), **gravar o relatório é o padrão** (não precisa de `--gravar`); use `--sem-gravar` só pra ver na tela sem gravar nada. Opções:
 
 | Opção | Efeito |
 |---|---|
@@ -22,10 +22,10 @@ node .ai/skills/sg-custo/scripts/custo.mjs <plano> fase <fase> --gravar
 | `--transcritos <pasta>` | Pasta dos transcritos do Claude Code. Padrão: `~/.claude/projects/<pasta atual com tudo que não é letra ou número trocado por ->`. |
 | `--codex <pasta>` | Pasta das sessões do Codex. Padrão: `~/.codex/sessions`. |
 | `--projeto <pasta>` | Repetível. Pastas do projeto para filtrar as sessões do Codex (que ficam todas juntas, sem pasta por projeto). Padrão: a pasta atual. Entram as sessões cujo `cwd` é a pasta ou uma subpasta; informe também as worktrees, se o Codex rodou nelas. |
-| `--precos <arquivo>` | Tabela de preços. Padrão: `.ai/local/precos-de-modelo.json`. |
+| `--precos <arquivo>` | Tabela de preços explícita (ignora a ordem automática abaixo). |
 | `--sessao <id>` | Só o uso dessa sessão (e dos subagentes dela); aceita o começo do id. Na prática obrigatória quando há várias sessões e você usa `--janela`. |
 | `--janela P<plano>.F<fase>.T<tarefa>=<início>,<fim>` | Repetível. Atribui à tarefa o uso **sem marca e que não é de subagente** (sessão principal do Claude, sessão do Codex sem marca no título, linhas genéricas sem `tarefa`) entre dois instantes ISO. Use os instantes dos marcos (commit, registro de status). **Filtra só por horário, não por sessão:** sem `--sessao` (ou `--fonte`), entra o uso de tudo o que caiu no intervalo. |
-| `--gravar` | Grava o relatório em `docs/ai/custos/P<plano>[-F<fase>]-custo-AAAA-MM-DD.md`. |
+| `--sem-gravar` | Só imprime; não grava em `docs/ai/custos/` nem atualiza o `INDEX.md` de lá. |
 | `--json` | Saída em JSON. |
 
 ## Como o uso é ligado à tarefa
@@ -46,12 +46,16 @@ Regra para o coordenador: **uma tarefa, uma sessão ou subagente, com a marca no
   - Descompactar `.zst` exige **Node 22.15 ou mais novo**; sem isso, o script tenta o programa `zstd` no PATH; sem nenhum dos dois, avisa e ignora as sessões do Codex (o resto do relatório sai).
 - **Genérico (outras LLMs e APIs):** um arquivo JSON (lista, ou `{ "registros": [...] }`) ou CSV (cabeçalho na primeira linha, vírgula ou ponto e vírgula). Colunas: `modelo`, `timestamp` (ou `data`), `entrada`, `saida`, `cache_lido`, `cache_criado_5m`, `cache_criado_1h` (as ausentes valem 0); opcionais: `ferramenta` (padrão `generico`), `tarefa`, `papel`, `sessao`, `valor` e `moeda`. Se a API já informa o custo (`valor`), o script usa esse valor com a `moeda` da linha e não consulta a tabela.
 
-## Tabela de preços (`.ai/local/precos-de-modelo.json`)
-Local ao projeto, **não** vem no toolkit e o preço **nunca** é fixo no código. O dono preenche com os preços que valem. Cada modelo, de qualquer ferramenta, tem a sua linha; **a moeda pode vir por linha** (`moeda`), e a do arquivo vale para as linhas que não a trazem. Não há conversão e moedas diferentes não se somam: o relatório mostra uma parcela por moeda (`BRL 2,00 + USD 1,50`).
+## Tabela de preços: `.ai/cache/precos-sugeridos.json` (toolkit) e `.ai/local/precos-de-modelo.json` (override)
+Desde o P231 (2026-12-09): o preço dos modelos Claude vem do toolkit. Cada chamada de `custo.mjs` (sem `--precos`) monta a tabela assim, **por modelo**:
+1. `.ai/local/precos-de-modelo.json` — se esse arquivo tiver uma linha pro modelo, ela vence (preço negociado, outra moeda, outra LLM que o toolkit não busca). Local ao projeto, não vem no toolkit, o dono preenche à mão.
+2. Sem linha no local, `.ai/cache/precos-sugeridos.json` — gerado pelo `seedgrid-ai init`/`update` (sempre em USD, sem passo manual; veja `SeedGrid/Toolkit/references/custo-por-fase.md`).
+
+Os dois arquivos usam o mesmo formato; **a moeda pode vir por linha** (`moeda`), e a do arquivo vale para as linhas que não a trazem. Não há conversão e moedas diferentes não se somam: o relatório mostra uma parcela por moeda (`BRL 2,00 + USD 1,50`).
 ```json
 {
   "moeda": "USD",
-  "fonte": "onde o dono leu o preço",
+  "fonte": "onde o dono leu o preço (ou a URL buscada pelo toolkit)",
   "precos": [
     { "modelo": "<id do modelo, igual ao do registro>", "vigente_desde": "AAAA-MM-DD", "moeda": "(opcional)",
       "por_milhao": { "entrada": 0, "saida": 0, "cache_lido": 0, "cache_criado_5m": 0, "cache_criado_1h": 0 } }
@@ -60,10 +64,12 @@ Local ao projeto, **não** vem no toolkit e o preço **nunca** é fixo no códig
 ```
 Para cada requisição vale a linha do mesmo `modelo` com a maior `vigente_desde` menor ou igual à data da requisição. Campos que a LLM não tem (por exemplo `cache_criado_1h`) ficam em zero ou ausentes. Os zeros acima são só o formato; não são preços.
 
-**Preço ausente** (sem arquivo, modelo sem linha ou data anterior à primeira vigência): o relatório mostra os tokens, deixa o valor em branco (`— (sem preço)`), imprime um `Aviso: sem preço para <modelo>` por modelo (com o período) e marca o total como **parcial**. O script nunca inventa valor e nunca aborta por isso.
+**Preço ausente** (nenhum dos dois arquivos tem o modelo, ou data anterior à primeira vigência): o relatório mostra os tokens, deixa o valor em branco (`— (sem preço)`), imprime um `Aviso: sem preço para <modelo>` por modelo (com o período) e marca o total como **parcial**. O script nunca inventa valor e nunca aborta por isso.
 
 ## O que o relatório traz
 Uma linha por tarefa, ferramenta, papel e modelo (entrada, saída, cache lido, cache criado, valor); o subtotal por fase com a coluna **Consultas ao fonte** (quantidade de demandas `docs/ai/demands/P<plano>.F<fase>.DEM*` da fase, HO-08); a tabela **Por ferramenta e modelo** quando há mais de uma; e o total do plano. Quem ler: tarefa com muito cache criado repetido costuma ser contexto reaberto; fase com consultas ao fonte indica lacuna da KB.
+
+Cada relatório grava `docs/ai/custos/P<plano>[-F<fase>]-custo-AAAA-MM-DD.md` e regera `docs/ai/custos/INDEX.md` (lista de todos os relatórios já gravados, por data) — reconstruído a partir dos arquivos da pasta, nunca editado à mão.
 
 ## Limites
 - O valor é estimativa pela tabela local, não a fatura.

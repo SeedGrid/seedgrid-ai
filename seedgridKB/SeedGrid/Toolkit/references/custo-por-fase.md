@@ -49,7 +49,7 @@ Ao fechar uma tarefa, o coordenador pode resumir o custo numa linha **abaixo de 
 A linha é **opcional**: plano sem ela continua válido e o `controle.mjs` não reprova a ausência. Planos antigos não mudam. O relatório completo fica em `docs/ai/custos/`; a linha só aponta para ele.
 
 ## Tabela de preços
-O preço **não** vem no toolkit nem fica fixo em código: está em `.ai/local/precos-de-modelo.json`, preenchido pelo dono do projeto, com uma linha por modelo (de qualquer LLM), a data de vigência e, se preciso, a moeda por linha. Moedas diferentes não se somam: o relatório mostra uma parcela por moeda. A fonte do preço (a página oficial do fornecedor) fica registrada no campo `fonte`.
+Desde o P231 (2026-12-09), o preço dos modelos Claude **vem do toolkit**: o `seedgrid-ai init`/`update` busca a tabela oficial (sempre em dólar) e grava `.ai/cache/precos-sugeridos.json` — sem precisar que ninguém copie nada à mão. O `sg-custo` busca por modelo em `.ai/local/precos-de-modelo.json` primeiro (se existir linha pra esse modelo, ela vence — é o lugar pra preço negociado, outra moeda, ou outra LLM que o toolkit não busca) e, sem ela, cai automaticamente para `.ai/cache/precos-sugeridos.json`. Moedas diferentes não se somam: o relatório mostra uma parcela por moeda. A fonte do preço (a página oficial do fornecedor) fica registrada no campo `fonte` de cada arquivo.
 
 ## O que o número não é
 - É **estimativa** pela tabela local, não a fatura do fornecedor.

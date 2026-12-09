@@ -5,6 +5,7 @@ import { loadContent } from '../core/content.js';
 import { setupProductRepo } from '../core/git.js';
 import { garantirHookGit, linhasHookGit, setupGuardrails } from '../core/guardrails.js';
 import { setupMcp } from '../core/mcp.js';
+import { setupPricing } from '../core/pricing.js';
 import { bundledContentDir, cliVersion, resolveProject } from '../core/env.js';
 import { readLock, type LockSource } from '../core/lock.js';
 import { planInstall } from '../core/plan.js';
@@ -97,10 +98,18 @@ export async function runInstall(kind: 'init' | 'update', opts: CommandOptions):
     // P207: a lista de comandos perigosos e o hook de pre-commit são mantidos em dia mesmo sem mudança de conteúdo.
     const gr = await setupGuardrails(projectRoot, targets);
     const hook = await garantirHookGit(projectRoot, true);
+    const pricing = await setupPricing(projectRoot); // P231: preço dos modelos Claude, sempre atualizado, mesmo sem mudança de conteúdo.
     return {
       exitCode: EXIT_OK,
-      report: { ...report, applied: false, ...(gr.length ? { guardrails: gr } : {}), hookGit: hook },
-      lines: [...lines, '', 'Nada a fazer: a instalação já está atualizada.', ...gr.filter((g) => g.status === 'added').map((g) => `Guardrails atualizados em ${g.file}: ${g.reason}.`), ...linhasHookGit(hook)],
+      report: { ...report, applied: false, ...(gr.length ? { guardrails: gr } : {}), hookGit: hook, pricing },
+      lines: [
+        ...lines,
+        '',
+        'Nada a fazer: a instalação já está atualizada.',
+        ...gr.filter((g) => g.status === 'added').map((g) => `Guardrails atualizados em ${g.file}: ${g.reason}.`),
+        ...linhasHookGit(hook),
+        `Preço de modelo (${pricing.file}): ${pricing.reason}.`,
+      ],
     };
   }
   try {
@@ -117,9 +126,10 @@ export async function runInstall(kind: 'init' | 'update', opts: CommandOptions):
         : null;
     const mcp = await setupMcp(projectRoot, targets);
     const hook = await garantirHookGit(projectRoot, true);
+    const pricing = await setupPricing(projectRoot); // P231: preço dos modelos Claude, sempre em dólar, sem passo manual.
     return {
       exitCode: EXIT_OK,
-      report: { ...report, applied: true, operationId, result, ...(repo ? { git: repo } : {}), ...(mcp.length ? { mcp } : {}), ...(gr.length ? { guardrails: gr } : {}), hookGit: hook },
+      report: { ...report, applied: true, operationId, result, ...(repo ? { git: repo } : {}), ...(mcp.length ? { mcp } : {}), ...(gr.length ? { guardrails: gr } : {}), hookGit: hook, pricing },
       lines: [
         ...lines,
         '',
@@ -132,6 +142,7 @@ export async function runInstall(kind: 'init' | 'update', opts: CommandOptions):
         ...gr.filter((g) => g.status === 'added').map((g) => `Guardrails (comandos perigosos e hook de sessão) em ${g.file}: ${g.reason}. Regra: .ai/rules/guardrails.md.`),
         ...gr.filter((g) => g.status === 'skipped').map((g) => `Aviso: guardrails não gravados em ${g.file}: ${g.reason}.`),
         ...linhasHookGit(hook),
+        `Preço de modelo (${pricing.file}): ${pricing.reason}.`,
         ...(result.backupDir ? [`Backup dos arquivos alterados: ${result.backupDir}/`] : []),
         'Abra uma nova sessão do Claude Code ou do Codex para carregar as mudanças.',
         'Verifique com: seedgrid-ai doctor',

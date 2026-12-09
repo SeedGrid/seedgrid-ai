@@ -1,4 +1,4 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parse as parseToml } from 'smol-toml';
 import { ADAPTERS } from '../adapters/index.js';
@@ -260,6 +260,14 @@ export async function doctorCommand(opts: CommandOptions): Promise<CommandResult
       level: 'info',
       area: 'personalização',
       message: hasLocal ? '.ai/local/ presente: personalizações locais serão consideradas.' : '.ai/local/ não existe (opcional).',
+    });
+    const hasPricing = await readFile(resolveInProject(projectRoot, '.ai/cache/precos-sugeridos.json'), 'utf8').then(() => true, () => false);
+    checks.push({
+      level: 'info',
+      area: 'custo',
+      message: hasPricing
+        ? '.ai/cache/precos-sugeridos.json presente: sg-custo usa esse preço quando .ai/local/precos-de-modelo.json não tiver o modelo.'
+        : '.ai/cache/precos-sugeridos.json ausente: rode init/update para gerar (precisa de rede).',
     });
   }
 

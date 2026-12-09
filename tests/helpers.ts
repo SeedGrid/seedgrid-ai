@@ -9,6 +9,7 @@ process.env.SEEDGRID_AI_SKIP_TOOL_DETECTION = '1';
 process.env.SEEDGRID_AI_NO_UPDATE_CHECK = '1';
 process.env.SEEDGRID_AI_SKIP_GIT = '1'; // testes de git ligam de novo, em tests/init-git.test.ts
 process.env.SEEDGRID_AI_SKIP_MCP = '1'; // testes do MCP ligam de novo, em tests/init-mcp.test.ts
+process.env.SEEDGRID_AI_SKIP_PRICING = '1'; // testes de preço (P231) ligam de novo, em tests/pricing.test.ts
 
 const created: string[] = [];
 
