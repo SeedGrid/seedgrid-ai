@@ -25,7 +25,7 @@
              dependencia; mantenha-as alinhadas com estas. -->
         <seedgrid.security.version>2026.12.1</seedgrid.security.version>
         <seedgrid.audit.version>2026.12.0</seedgrid.audit.version>
-        <seedgrid.privacy.version>2026.11.1</seedgrid.privacy.version>
+        <seedgrid.privacy.version>2026.12.0</seedgrid.privacy.version>
         <seedgrid.commons.version>2026.12.0</seedgrid.commons.version>
         <seedgrid.resilience.version>2026.12.1</seedgrid.resilience.version>
         <seedgrid.user-notifications.version>2026.12.0</seedgrid.user-notifications.version>

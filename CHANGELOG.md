@@ -4,6 +4,17 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
+## [0.9.3] — 2026-12-09
+
+> Release 0.9.3 (P231 e BE-75). Boilerplates inalterados nesta versão.
+
+### Adicionado
+- **Preço de modelo Claude vem do toolkit**: `seedgrid-ai init`/`update` buscam a tabela oficial de preços (sempre em USD) e gravam `.ai/cache/precos-sugeridos.json`, sem precisar de passo manual. `sg-custo` busca o preço primeiro em `.ai/local/precos-de-modelo.json` (override opcional por modelo) e, sem ele, usa o cache do toolkit. `seedgrid-ai doctor` avisa quando o cache está ausente.
+- **Relatório de custo gravado por padrão**: `custo.mjs` grava em `docs/ai/custos/` mesmo sem `--gravar` (agora é o padrão; use `--sem-gravar` para só ver na tela) e reconstrói `docs/ai/custos/INDEX.md` a cada gravação.
+
+### Corrigido
+- **Regra `BE-75`**: reescrita para deixar explícito que `@JsonIgnore` no lado filho de uma relação bidirecional é regra geral, válida independente de passar por `@SgAudit` ou não (a serialização JSON recursa igual).
+
 ## [0.9.2] — 2026-12-08
 
 > Release 0.9.2 (P216 e P215). Acompanha as correções de segurança da `security` (publicadas na 2026.11.22 e contidas na 2026.12.0) e a cascata Java 2026.12.x (P215). Boilerplates sincronizados com a `main` `df525cc`.
