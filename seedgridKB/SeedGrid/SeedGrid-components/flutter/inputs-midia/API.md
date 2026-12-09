@@ -238,7 +238,7 @@ Captura de foto pela câmera, com guia de enquadramento e alternância entre fro
 | `onError` | `void Function(SgCameraError code, String message)?` | — | não | React | Camera indisponivel (permission, noCamera, failed). |
 | `previewHeight` | `num?` | `320` † | não | React | Altura da pre-visualizacao em px. |
 | `resolution` | `SgCameraCaptureResolution?` | `medium` † | não | React | Resolucao pedida (640x480, 1280x720, 1920x1080). Com `zoomable`, o padrão passa a ser `high`; o valor informado sempre vence. Valores: `low`, `medium`, `high`. |
-| `zoomable` | `bool?` | `false` † | não | React | Zoom de 1x a 4x antes de capturar: controle deslizante (`SgSlider`) e pinça no toque; a foto sai com o zoom aplicado. |
+| `zoomable` | `bool?` | `false` † | não | React | Zoom de 1x a 4x antes de capturar: controle deslizante (`SgSlider`) e pinça no toque; a foto sai igual ao que aparece na prévia com o zoom aplicado. |
 | `backend` | `SgCameraBackend` | `const SgSystemCameraBackend()` | não | Flutter | Extra do Flutter: origem da camera (padrao: pacote `camera`). |
 
 † padrão declarado no contrato do React; o construtor Dart não o repete (o widget o aplica ao montar; **não confirmado** caso a caso).
@@ -248,7 +248,8 @@ Captura de foto pela câmera, com guia de enquadramento e alternância entre fro
 - `onCapture(Uint8List)`: imagem **JPEG** capturada (bytes). `onError(SgCameraError code, String message)`: câmera indisponível, com `message` já traduzida. `enabled: false` não abre a câmera nem permite capturar. **Sem ligação com formulário** (o widget não tem `name` nem `control`).
 - **Web:** a prévia da câmera frontal é espelhada e a foto capturada **não** é; no Flutter web a câmera usa `getUserMedia` próprio (o `camera_web` falhava com câmeras virtuais paradas).
 
-- **Zoom (`zoomable`)** (P218): no **Android e iOS** é o zoom da câmera (`setZoomLevel`), limitado a 1x–4x, e o controle some quando o aparelho informa máximo 1x; na **web** é por software (prévia ampliada por CSS e recorte central na captura, sem ampliar de volta). Um `backend` próprio só ganha o controle se a sessão implementar `SgZoomableSession` (`maxZoom` e `setZoom`). Vale para a **foto**. **Não testado com câmera real**.
+- **Uma câmera ativa por vez** (P218): com mais de um `SgCameraCapture` montado ao mesmo tempo, só o primeiro liga a câmera de verdade; os demais mostram um botão "Ligar câmera" (chave `components.inputs.camera.activate`) no lugar da prévia. Tocar nesse botão desliga a câmera ativa e liga a escolhida; se a ativa sai da tela, a próxima pendente liga sozinha. Com um só widget, nada muda. **Confirmado** em teste real (celular, Poco X7 Pro) em 2026-12-09.
+- **Zoom (`zoomable`)** (P218): no **Android e iOS** é o zoom da câmera (`setZoomLevel`), limitado a 1x–4x, e o controle some quando o aparelho informa máximo 1x; na **web** é por software (prévia ampliada por CSS; a captura recorta exatamente o que aparece na prévia, não o centro do quadro inteiro — correção depois do teste em aparelho real). Um `backend` próprio só ganha o controle se a sessão implementar `SgZoomableSession` (`maxZoom` e `setZoom`). Vale para a **foto**. **Confirmado** em teste real (celular, Poco X7 Pro) em 2026-12-09.
 
 **Tipos:** `SgCameraError { permission, noCamera, failed }`; `SgCameraBackend` (`list()` e `open(camera, resolution)` devolvendo um `SgCameraSession` com `buildPreview()`, `capture()` e `dispose()`); `SgCameraException(code, [message])`. A classificação do erro da plataforma é `sgClassifyCameraError`. O pacote `camera` (`^0.12.0+2`) é dependência do `seedgrid_components`.
 
@@ -294,4 +295,4 @@ Chaves `components.inputs.datetime.*`, `components.inputs.fileupload.*` (`drop`,
 
 ## Não verificado
 
-- Não executei o showcase nem `flutter test`; a câmera **não foi testada em dispositivo real**, só com `SgCameraBackend` simulado.
+- Câmera testada em dispositivo real (celular, Poco X7 Pro) em 2026-12-09 (P218): zoom, recorte e a regra de uma câmera por vez confirmados. `parity --strict`/`all_pages_test` completos do showcase Flutter não foram rodados explicitamente (achado do P218, registrado, não bloqueia).

@@ -137,7 +137,7 @@ Tipo de props: `SgCameraCaptureProps` (não usa `RhfFieldProps`).
 | `facing` | `"user" \| "environment"` | `"user"` | Não | Câmera inicial: frontal (`user`) ou traseira (`environment`). |
 | `guide` | `"none" \| "oval" \| "rect"` | `"none"` | Não | Guia de enquadramento sobre a pré-visualização. |
 | `resolution` | `"low" \| "medium" \| "high"` | `"medium"` (`"high"` com `zoomable`) | Não | Resolução pedida: `low` 640×480, `medium` 1280×720, `high` 1920×1080. O valor informado sempre vence. |
-| `zoomable` | `boolean` | `false` | Não | Zoom **digital** de 1x a 4x antes de capturar: controle deslizante (`SgSlider`) e pinça no toque. A foto sai recortada no zoom escolhido. |
+| `zoomable` | `boolean` | `false` | Não | Zoom **digital** de 1x a 4x antes de capturar: controle deslizante (`SgSlider`) e pinça no toque. A foto sai igual ao que aparece na prévia com o zoom escolhido. |
 | `onCapture` | `(image: Blob) => void` | — | Não | Imagem **JPEG** capturada. O envio ao servidor é do host. |
 | `onError` | `(code: CameraErrorCode, message: string) => void` | — | Não | Câmera indisponível. `message` já vem traduzida. |
 | `allowSwitch` | `boolean` | `true` | Não | Mostra o botão de alternar frontal/traseira. |
@@ -148,7 +148,9 @@ Tipo de props: `SgCameraCaptureProps` (não usa `RhfFieldProps`).
 
 **Códigos de erro** (`CameraErrorCode`): `permission` (permissão negada), `noCamera` (nenhuma câmera), `failed` (qualquer outra falha); a classificação do erro do navegador é `classifyCameraError` (`cameraLogic.ts`). A trilha da câmera é **liberada ao desmontar** o componente. **Confirmado**; `onFrame` não existe na versão 1.
 
-**Zoom (`zoomable`)** (P218): é feito por software em todo navegador (a prévia é ampliada por CSS e a captura recorta o centro do quadro), sem depender de suporte da câmera nem pedir permissão de PTZ. A foto **não é ampliada de volta**: com `high` (1920×1080), em 2x ela sai com 960×540 e em 4x com 480×270. O zoom vale para a **foto**. O valor ao lado do controle usa o separador decimal do idioma (`2,0x` em `pt-BR`). **Confirmado** em `SgCameraCapture.tsx` e `cameraLogic.ts`; **não testado com câmera real**.
+**Uma câmera ativa por vez** (P218): com mais de um `SgCameraCapture` montado ao mesmo tempo na página, só o primeiro liga a câmera de verdade; os demais mostram um botão "Ligar câmera" (chave `components.inputs.camera.activate`) no lugar da prévia. Tocar nesse botão desliga a câmera ativa e liga a escolhida; se a câmera ativa sai da tela, a próxima pendente liga sozinha. Com um só componente na página, nada muda. **Confirmado** em teste real (celular, Poco X7 Pro) em 2026-12-09 — corrige o defeito "câmera toda preta após dar permissão" visto só em aparelho real.
+
+**Zoom (`zoomable`)** (P218): é feito por software em todo navegador (a prévia é ampliada por CSS); a captura recorta exatamente o que aparece na prévia (não o centro do quadro inteiro, que é maior — correção depois do teste em aparelho real). A foto **não é ampliada de volta**: com `high` (1920×1080), em 2x ela sai aproximadamente com 960×540 e em 4x com 480×270 (a proporção exata depende do enquadramento "cover" da prévia). O zoom vale para a **foto**. O valor ao lado do controle usa o separador decimal do idioma (`2,0x` em `pt-BR`). **Confirmado** em `SgCameraCapture.tsx`/`cameraLogic.ts` e em teste real (celular, Poco X7 Pro) em 2026-12-09.
 
 ## Internacionalização
 
@@ -159,7 +161,7 @@ Chaves em `src/i18n/*.ts` (cinco idiomas: `pt-BR`, `pt-PT`, `en-US`, `es`, `fr`)
 | `SgInputDateTime` | `components.inputs.datetime.invalid`, `.range`, `.min`, `.max` |
 | `SgFileUpload` | `components.inputs.fileupload.drop`, `.dropMany`, `.file`, `.remove`, `.loading`, `.type`, `.size`, `.total`, `.count` |
 | `SgImageUpload` | `components.inputs.imageupload.drop`, `.dropMany`, `.change`, `.remove`, `.loading`, `.type`, `.size`, `.dimension`, `.aspect` |
-| `SgCameraCapture` | `components.inputs.camera.capture`, `.switch`, `.starting`, `.permission`, `.noCamera`, `.failed`, `.retry`, `.zoom` |
+| `SgCameraCapture` | `components.inputs.camera.capture`, `.switch`, `.starting`, `.permission`, `.noCamera`, `.failed`, `.retry`, `.zoom`, `.activate` |
 
 ## Manifesto de IA e MCP
 
