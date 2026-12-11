@@ -4,6 +4,9 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
+### Corrigido
+- **`branch-status.test.ts` não trava mais sem dizer o comando**: os ajudantes de `git` do teste ganham timeout (120 s por `git`, 180 s para o `node branch-status.mjs`) e a falha cita o comando e a pasta. O script da skill `sg-branch-status` não muda.
+
 ## [0.11.1] — 2026-12-28
 
 > Release 0.11.1 (P211, cascata da audit 2026.12.3). Só pins e KB; sem comando nem regra nova.

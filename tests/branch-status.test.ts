@@ -11,14 +11,27 @@ after(cleanupAll);
 const SCRIPT = path.join(bundledContentDir(), 'SeedGrid', 'Toolkit', 'skills', 'sg-branch-status', 'scripts', 'branch-status.mjs');
 const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 
+// Cada processo tem limite de tempo: se travar, o teste falha citando o comando, em vez de pendurar (P232).
+const GIT_TIMEOUT_MS = 120_000;
+const STATUS_TIMEOUT_MS = 180_000;
+function timedOut(e: any, cmd: string, ms: number): void {
+  if (e?.code === 'ETIMEDOUT') throw new Error(`${cmd}: nao terminou em ${ms / 1000}s (timeout)`);
+}
+
 function git(cwd: string, ...a: string[]): string {
-  return execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...a], { cwd, env: ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    return execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...a], { cwd, env: ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: GIT_TIMEOUT_MS });
+  } catch (e: any) {
+    timedOut(e, `git ${a.join(' ')} (em ${cwd})`, GIT_TIMEOUT_MS);
+    throw e;
+  }
 }
 function status(cwd: string, ...a: string[]): { code: number; out: string; json?: any } {
   try {
-    const out = execFileSync('node', [SCRIPT, ...a], { cwd, env: ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const out = execFileSync('node', [SCRIPT, ...a], { cwd, env: ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: STATUS_TIMEOUT_MS });
     return { code: 0, out, json: a.includes('--json') ? JSON.parse(out) : undefined };
   } catch (e: any) {
+    timedOut(e, `node branch-status.mjs ${a.join(' ')} (em ${cwd})`, STATUS_TIMEOUT_MS);
     return { code: e.status, out: `${e.stdout}${e.stderr}` };
   }
 }
