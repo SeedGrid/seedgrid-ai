@@ -7,15 +7,18 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 
-# scripts/ precisa existir antes do npm ci (postinstall = strip-bom)
-COPY package.json package-lock.json ./
+RUN corepack enable
+# scripts/ precisa existir antes do pnpm install (postinstall = strip-bom)
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY scripts ./scripts
-RUN --mount=type=cache,target=/root/.npm \
-    npm ci
+# O lock é o pnpm-lock.yaml; --frozen-lockfile falha se divergir do package.json.
+# A versão do pnpm vem do campo packageManager do package.json (corepack).
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
 
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build
+RUN pnpm run build
 
 # ------------------------------------------------------------------
 # Stage 2 — runtime (Alpine). Só o output standalone do Next.

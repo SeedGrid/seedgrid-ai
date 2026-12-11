@@ -4,6 +4,15 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
+> Base prevista 0.9.4 (a versão do `package.json` não foi alterada; publicar é decisão do dono, P240.F3.D1).
+
+### Corrigido
+- **Dockerfiles do admin e do frontend usam pnpm com lock travado (P240, demanda `P1.FIM.DEM25-2026-12-11`).** O `admin/Dockerfile` gerado fazia `COPY package.json package-lock.json` e `npm ci`, e o frontend fazia `npm install` com um comentário errado, mas os produtos são pnpm e não têm `package-lock.json`: o build da imagem falhava com `"/package-lock.json": not found`. Agora os 3 admins, os 3 frontends, o `modular/frontend` e os templates `admin.Dockerfile.tpl` e `frontend.Dockerfile.tpl` do `sg-new-product` fazem `corepack enable`, copiam `package.json`, `pnpm-lock.yaml` e `pnpm-workspace.yaml`, e rodam `pnpm install --frozen-lockfile` (falha se o lock divergir do `package.json`) e `pnpm run build`; a versão do pnpm vem do `packageManager`. Os 7 `.dockerignore` deixam de excluir `pnpm-lock.yaml`. O teste `modelos-produto` agora exige `pnpm install --frozen-lockfile` e proíbe `npm ci`/`npm install` nos Dockerfiles renderizados.
+
+### Alterado
+- **KB de `SgCameraCapture.zoomable` (P218, `54f9c8d`).** React e Flutter: o recorte do zoom é o que aparece na prévia (antes a KB dizia centro do quadro inteiro), regra de uma câmera ativa por vez (botão "Ligar câmera", chave i18n `components.inputs.camera.activate`) e o aviso de "não testado com câmera real" sai (teste em aparelho real confirmado pelo dono em 2026-12-09).
+- **KB de `SgInputNumber` e `SgInputCurrency` (P233.DOC.T1, `06a20c2`).** React (2026.12.2) e Flutter (main, `3f02527`): `_` troca o sinal, `-` no meio do texto torna o valor negativo, edição que não muda o valor não emite mudança, Backspace no começo e Delete no fim não têm efeito, e o colar segue o idioma (pt-BR e en-US).
+
 ## [0.9.3] — 2026-12-09
 
 > Release 0.9.3 (P231 e BE-75). Boilerplates inalterados nesta versão.
