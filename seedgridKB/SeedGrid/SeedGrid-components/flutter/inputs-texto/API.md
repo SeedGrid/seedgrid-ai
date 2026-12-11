@@ -1181,6 +1181,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 Campo numerico com suporte a valores inteiros e decimais, validacao de limites e integracao com react-hook-form.
 
 - Arquivo: `packages/seedgrid_components/lib/src/inputs/number/sg_input_number.dart` (linha 15) · classe `class SgInputNumber extends StatelessWidget`
+- Versão: pela `main` do `seedgrid-fe-flutter`, commit `3f02527`, sem tag.
 - Contrato gerado das props (nomes, tipos e padrões do React): `packages/seedgrid_components/lib/src/generated/sg_input_number.g.dart`
 - Importação: `import 'package:seedgrid_components/seedgrid_components.dart';`
 - Construtor: `const SgInputNumber({...})` com 45 parâmetro(s) nomeado(s), 43 do contrato React e 2 extra(s) do Flutter; props do React omitidas de propósito (`className`, `style`, atributos HTML; ADR 50): 3.
@@ -1228,8 +1229,8 @@ Campo numerico com suporte a valores inteiros e decimais, validacao de limites e
 | `validation` | `String? Function(num? value)?` | — | não | React | Recebe o mesmo número do `onChange`; roda também com o campo vazio (`0`, ou `null` com `emptyValueIsNull`). Devolve a mensagem de erro ou `null`. Tipo no React: `((value: number \| null) => string \| null)`. |
 | `width` | `Object?` | — | não | React | Numero (px) ou texto ('50%'). Padrao: largura toda. Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `initialValue` | `Object?` | — | não | Flutter | Valor inicial sem formulário (no React, `inputProps.defaultValue`): número ou texto (`1234.5` ou `"12,5"`). Com `name` + `control`, vale só se o campo ainda não existe no formulário, e o formulário guarda o valor como **texto** (`'${initialValue}'`) até a primeira edição (`numeric_field.dart:229`); prefira `defaultValues`/`reset` com número. |
-| `value` | `Object?` | — | não | Flutter | Valor controlado de fora (no React, `inputProps.value`): número ou texto; mudar atualiza o campo (`numeric_field.dart:178-191`). |
+| `initialValue` | `Object?` | — | não | Flutter | Valor inicial sem formulário (no React, `inputProps.defaultValue`): número ou texto (`1234.5` ou `"12,5"`). Com `name` + `control`, vale só se o campo ainda não existe no formulário, e o formulário guarda o valor como **texto** (`'${initialValue}'`) até a primeira edição (`numeric_field.dart`); prefira `defaultValues`/`reset` com número. |
+| `value` | `Object?` | — | não | Flutter | Valor controlado de fora (no React, `inputProps.value`): número ou texto; mudar atualiza o campo (`numeric_field.dart`). |
 | `enabled` | `bool?` | — | não | React | — |
 
 † padrão declarado no contrato do React; o construtor Dart não o repete (o widget o aplica ao montar; **não confirmado** caso a caso).
@@ -1238,9 +1239,9 @@ Campo numerico com suporte a valores inteiros e decimais, validacao de limites e
 
 Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flutter; itens marcados como confirmados no código foram conferidos no widget.
 
-- **Diferença de plataforma:** sem `Intl` no Dart. Separadores vêm de uma tabela gerada a partir do Node (30 locales latinos); fora da tabela cai no idioma e depois em `en-US`. O React trata cada tecla e o Flutter recebe a diferença de texto (um formatador a converte).
+- **Diferença de plataforma:** sem `Intl` no Dart. Separadores vêm de uma tabela gerada a partir do Node (30 locales latinos); fora da tabela cai no idioma e depois em `en-US`. O React trata cada tecla e o Flutter recebe a diferença de texto (um formatador a converte); as regras de teclas, edição no meio e colar são as **mesmas** do React (sem divergência de comportamento).
 - **Não portado:** `inputProps` (aceito e ignorado), `className`/`style`/`register` (3 props omitidas de propósito). `type` não tem efeito. Não há `focusNode` nem `autofocus` neste widget.
-- O valor (em `onChange` e no formulário, quando o usuário digita) é um **número** (`double`), como no React (`numeric_field.dart:322-335`, `_commit`); `null` somente com `emptyValueIsNull`. O campo mostra o número formatado pelo idioma do `SgComponentsI18nProvider`. O que o host **atribui** (`defaultValues`, `reset`, `setValue`, `initialValue`) fica no formulário como foi atribuído (número ou texto) até a primeira edição.
+- O valor (em `onChange` e no formulário, quando o usuário digita) é um **número** (`double`), como no React (`_commit` em `numeric_field.dart`); `null` somente com `emptyValueIsNull`. O campo mostra o número formatado pelo idioma do `SgComponentsI18nProvider`. O que o host **atribui** (`defaultValues`, `reset`, `setValue`, `initialValue`) fica no formulário como foi atribuído (número ou texto) até a primeira edição.
 - Os validadores do componente (`minValue`, `maxValue`, `validation`) rodam também em `handleSubmit` e `trigger` (decisão do dono).
 - Limitações de teste registradas: golden com a fonte de teste do Flutter e sem teste em IME nem em dispositivo.
 
@@ -1248,11 +1249,20 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 
 **Eventos e callbacks** (`inputs/number/sg_input_number.dart`, motor em `inputs/number/numeric_field.dart`)
 - `onChange: ValueChanged<num?>`: o número (`1234.5`) a cada edição do usuário; também dentro de formulário. `onClear` (o botão limpar volta a `0`, ou a vazio/`null` com `emptyValueIsNull`), `onEnter` (foco), `onExit`, `onValidation: ValueChanged<String?>`.
-- Validação (`_messageFor`, `numeric_field.dart:279-305`): o vazio de verdade (`null`, com `emptyValueIsNull`) chama `validation` com `null`, então a `validation` serve de "obrigatório"; o zero conta como valor (P168.F1.T6): `minValue` e `maxValue` devolvem `minValueMessage`/`maxValueMessage` (padrão `components.inputs.number.min/max`) e por fim vem `validation(numero)`. Roda na saída (`validateOnBlur ?? true` ou após interação) e a cada edição se `validateOnBlur == false`.
+- Validação (`_messageFor` em `numeric_field.dart`): o vazio de verdade (`null`, com `emptyValueIsNull`) chama `validation` com `null`, então a `validation` serve de "obrigatório"; o zero conta como valor (P168.F1.T6): `minValue` e `maxValue` devolvem `minValueMessage`/`maxValueMessage` (padrão `components.inputs.number.min/max`) e por fim vem `validation(numero)`. Roda na saída (`validateOnBlur ?? true` ou após interação) e a cada edição se `validateOnBlur == false`.
 - Padrões: `decimals` 2, `allowNegative` `true`, `emptyValueIsNull` `false` (vazio vale `0` e o campo mostra 0,00; com `true` começa vazio e vale `null`), `elevation` `sm`, `textInputType` `decimal`.
 
+**Teclas, edição no meio e colar** (`_NumberFormatter` e a máquina de teclas em `inputs/number/`; mesmas regras do React, inclusive no teclado virtual)
+- `-` no fim alterna o sinal; com o cursor no meio ou sobre uma seleção, `-` torna o número **negativo** (não alterna), respeitando `allowNegative`.
+- `_`: no meio do texto ou sobre uma seleção parcial, troca o sinal sem entrar no texto, respeitando `allowNegative`. Com **tudo selecionado**, a tecla substitui o valor e ele vira zero negativo (`-0`).
+- Backspace com o cursor no começo e Delete com o cursor no fim não fazem nada.
+- Uma edição que **não muda o valor** (caractere não numérico no meio, apagar o milhar) não dispara `onChange` nem marca o campo como interagido.
+- Editar no meio (um caractere inserido ou apagado, ou trecho trocado por no máximo 1 caractere) é lido **estritamente pelo idioma**: em pt-BR `.` é milhar e `,` é decimal (en-US espelhado). Campo `1.234` com `decimals: 0`, apagar o `2` dá `134`.
+- Colar, colar sobre a seleção (selecionar tudo + colar) e trocar o texto inteiro (autopreenchimento) seguem a regra de colar: o último separador é o decimal quando há `.` e `,`; com um só tipo, ele é milhar se for o milhar do idioma e todos os grupos depois do primeiro tiverem 3 dígitos, senão é decimal. pt-BR: `1234.98` e `1.234,98` dão `1.234,98`; en-US: `1234,98` e `1,234.98` dão `1,234.98`. Com `decimals: 0` a parte decimal é descartada sem arredondar.
+- Ler o valor atribuído (`initialValue`, `value`, `defaultValues`, `reset`): a forma canônica usa ponto decimal e não tem milhar (`1234.5` mostra `1.234,50` em pt-BR e `1,234.50` em en-US).
+
 **Controller, formulário e estado**
-- Sem controller. Formulário: `name` + `control`/`SgForm`; `registerField(validator: _formValidate)` roda em `trigger`/`handleSubmit`. `initialValue`/`value` são `Object?` (`1234.5`, `"12,5"`, números ou texto); `value` nulo sem formulário mantém o estado interno. **Carregar da API e editar:** `controller.reset({...})` ou `setValue(name, 12.5)` atualizam o campo (`_syncFromForm`, `numeric_field.dart:233`); exemplo completo em [[SeedGrid/SeedGrid-components/flutter/inputs-texto/Exemplos#CRUD com valores da API (número, moeda e data/hora)|CRUD com valores da API]]. O campo tem `FocusNode` interno, não exposto.
+- Sem controller. Formulário: `name` + `control`/`SgForm`; `registerField(validator: _formValidate)` roda em `trigger`/`handleSubmit`. `initialValue`/`value` são `Object?` (`1234.5`, `"12,5"`, números ou texto); `value` nulo sem formulário mantém o estado interno. **Carregar da API e editar:** `controller.reset({...})` ou `setValue(name, 12.5)` atualizam o campo (`_syncFromForm` em `numeric_field.dart`); exemplo completo em [[SeedGrid/SeedGrid-components/flutter/inputs-texto/Exemplos#CRUD com valores da API (número, moeda e data/hora)|CRUD com valores da API]]. O campo tem `FocusNode` interno, não exposto.
 - Implementa `SgSelfValidating` (`validateNow`) para o `SgWizard`.
 
 **Acessibilidade**
@@ -1265,6 +1275,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 Campo monetario com formatacao de moeda, simbolo e validacao para precos, valores financeiros e totais.
 
 - Arquivo: `packages/seedgrid_components/lib/src/inputs/number/sg_input_currency.dart` (linha 25) · classe `class SgInputCurrency extends StatelessWidget`
+- Versão: pela `main` do `seedgrid-fe-flutter`, commit `3f02527`, sem tag.
 - Contrato gerado das props (nomes, tipos e padrões do React): `packages/seedgrid_components/lib/src/generated/sg_input_currency.g.dart`
 - Importação: `import 'package:seedgrid_components/seedgrid_components.dart';`
 - Construtor: `const SgInputCurrency({...})` com 48 parâmetro(s) nomeado(s), 46 do contrato React e 2 extra(s) do Flutter; props do React omitidas de propósito (`className`, `style`, atributos HTML; ADR 50): 3.
@@ -1315,8 +1326,8 @@ Campo monetario com formatacao de moeda, simbolo e validacao para precos, valore
 | `validation` | `String? Function(num? value)?` | — | não | React | Recebe o mesmo número do `onChange`; roda também com o campo vazio (`0`, ou `null` com `emptyValueIsNull`). Devolve a mensagem de erro ou `null`. Tipo no React: `((value: number \| null) => string \| null)`. |
 | `width` | `Object?` | — | não | React | Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `initialValue` | `Object?` | — | não | Flutter | Valor inicial sem formulário (no React, `inputProps.defaultValue`): número ou texto (`1234.56` ou `"1234,56"`). Com `name` + `control`, vale só se o campo ainda não existe no formulário, e o formulário guarda o valor como **texto** (`'${initialValue}'`) até a primeira edição (`numeric_field.dart:229`); prefira `defaultValues`/`reset` com número. |
-| `value` | `Object?` | — | não | Flutter | Valor controlado de fora (no React, `inputProps.value`): número ou texto; mudar atualiza o campo (`numeric_field.dart:178-191`). |
+| `initialValue` | `Object?` | — | não | Flutter | Valor inicial sem formulário (no React, `inputProps.defaultValue`): número ou texto (`1234.56` ou `"1234,56"`). Com `name` + `control`, vale só se o campo ainda não existe no formulário, e o formulário guarda o valor como **texto** (`'${initialValue}'`) até a primeira edição (`numeric_field.dart`); prefira `defaultValues`/`reset` com número. |
+| `value` | `Object?` | — | não | Flutter | Valor controlado de fora (no React, `inputProps.value`): número ou texto; mudar atualiza o campo (`numeric_field.dart`). |
 | `enabled` | `bool?` | — | não | React | — |
 
 † padrão declarado no contrato do React; o construtor Dart não o repete (o widget o aplica ao montar; **não confirmado** caso a caso).
@@ -1338,7 +1349,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 - Moeda: `currency` (ISO 4217, padrão `BRL`), `locale` (padrão: o do `SgComponentsI18nProvider`), `currencyDisplay` (padrão `symbol`), `currencySymbolOverride`, `currencySymbolPlacement` (padrão `auto`), `showCurrencySymbol` (padrão `true`), `useGrouping` (padrão `true`). O símbolo vira prefixo ou sufixo, combinado com `prefixText`/`suffixText` (`combineAffix`). `decimals` omitido usa as casas da moeda (`meta.minorUnit`).
 
 **Controller, formulário e estado**
-- Igual ao `SgInputNumber` (mesmo `NumericField`): `name` + `control`/`SgForm`, `initialValue`/`value` como `Object?` (número ou texto), `FocusNode` interno não exposto, `SgSelfValidating` para o `SgWizard`.
+- Igual ao `SgInputNumber` (mesmo `NumericField`), inclusive teclas, edição no meio e colar (`_`, `-`, Backspace/Delete sem efeito nas pontas, edição sem mudança de valor sem `onChange`): `name` + `control`/`SgForm`, `initialValue`/`value` como `Object?` (número ou texto), `FocusNode` interno não exposto, `SgSelfValidating` para o `SgWizard`.
 
 **Acessibilidade**
 - Igual ao `SgInputNumber`: `Semantics(label, textField: true)` e botão de limpar com `Tooltip` do i18n.
