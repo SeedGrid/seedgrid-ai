@@ -4,7 +4,7 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
-> Base prevista 0.9.4 (a versão do `package.json` não foi alterada; publicar é decisão do dono, P240.F3.D1).
+## [0.9.4] — 2026-12-11
 
 ### Corrigido
 - **Dockerfiles do admin e do frontend usam pnpm com lock travado (P240, demanda `P1.FIM.DEM25-2026-12-11`).** O `admin/Dockerfile` gerado fazia `COPY package.json package-lock.json` e `npm ci`, e o frontend fazia `npm install` com um comentário errado, mas os produtos são pnpm e não têm `package-lock.json`: o build da imagem falhava com `"/package-lock.json": not found`. Agora os 3 admins, os 3 frontends, o `modular/frontend` e os templates `admin.Dockerfile.tpl` e `frontend.Dockerfile.tpl` do `sg-new-product` fazem `corepack enable`, copiam `package.json`, `pnpm-lock.yaml` e `pnpm-workspace.yaml`, e rodam `pnpm install --frozen-lockfile` (falha se o lock divergir do `package.json`) e `pnpm run build`; a versão do pnpm vem do `packageManager`. Os 7 `.dockerignore` deixam de excluir `pnpm-lock.yaml`. O teste `modelos-produto` agora exige `pnpm install --frozen-lockfile` e proíbe `npm ci`/`npm install` nos Dockerfiles renderizados.
