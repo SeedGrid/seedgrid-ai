@@ -32,12 +32,92 @@
 // Pendencia: item aberto que nao terminou tem uma linha `Pendencia: ... Quem resolve: <quem> ...` (Motivo e Desde sao opcionais mas
 // recomendados). Com a pendencia completa o item aberto NAO e problema nas conferencias com --completa (e repassado ao dono no
 // `fechamento`); sem ela, e item esquecido e volta ao ciclo. O texto entre < > do modelo nao conta como pendencia.
+// Custo (a partir do aidlc VERSAO_CUSTO, comparacao numerica no X.Y.Z inicial; o sufixo -plt... e ignorado): no `checklist` e no
+// `fechamento`, (a) tarefa [x] com id T<n> sem linha "Custo:" e problema (decisao D<n> nunca e cobrada); (b) fase fechada (toda
+// tarefa [x] ou [>], com ao menos uma T<n> [x]) sem "**Custo da fase" e problema; (c) a Fase FIM fechada sem "**Custo do plano" e
+// problema. Plano com aidlc anterior nao e cobrado; plano sem aidlc tambem nao (com aviso).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const MAX_PADRAO = 4;
 const ID = /^[A-Za-z][0-9A-Za-z]*\.[0-9A-Za-z.]+$/;
+export const VERSAO_CUSTO = '0.10.0';
+
+/** Valor do campo `aidlc:` do cabecalho (primeiros 600 caracteres), sem aspas; null se ausente. */
+export function aidlcDe(texto) {
+  const m = /^aidlc:[ \t]*["']?([^\s"'#]+)/m.exec(String(texto).replace(/^﻿/, '').slice(0, 600));
+  return m ? m[1] : null;
+}
+
+/** Compara o X.Y.Z inicial de duas versoes, numericamente (0.10.0 > 0.9.9; 0.10.0-plt.0.7.0 == 0.10.0). null se nao der para ler. */
+export function compararVersao(a, b) {
+  const p = (v) => { const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(v ?? '').trim()); return m ? m.slice(1, 4).map(Number) : null; };
+  const x = p(a); const y = p(b);
+  if (!x || !y) return null;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+  return 0;
+}
+
+/** O plano e cobrado pelo custo? So com aidlc >= VERSAO_CUSTO. Ausente ou ilegivel: nao (o chamador avisa). */
+export function cobraCusto(aidlc) {
+  const c = aidlc ? compararVersao(aidlc, VERSAO_CUSTO) : null;
+  return c !== null && c >= 0;
+}
+
+const ehTarefaT = (t) => /\.T\d+$/.test(t.id);
+/** Linha "- Custo: <valor>" no corpo da tarefa (vazia ou placeholder `<...>` nao conta; "Custo-de:" nao e esta linha). */
+const temCusto = (corpo) => /^\s*[-*]\s+Custo\s*:[ \t]*[^\s<]/im.test(corpo.join('\n'));
+/**
+ * Linha de resumo "**Custo da fase F2:** US$ 1,20" (ou "**Custo do plano:** ...") com valor preenchido, fora de bloco de codigo
+ * (``` ou ~~~). O rotulo e exato: "Custo da fase F2" nao aceita o resumo da F1 nem o da F20.
+ */
+const temResumo = (linhas, rotulo) => {
+  const re = new RegExp(`^\\s*\\*\\*${rotulo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b[^*]*\\*\\*\\s*:?\\s*(.*)$`, 'i');
+  let cerca = null;
+  for (const l of linhas) {
+    const c = /^\s*(`{3,}|~{3,})/.exec(l);
+    if (c) {
+      if (cerca === null) cerca = c[1];
+      else if (c[1][0] === cerca[0] && c[1].length >= cerca.length) cerca = null;
+      continue;
+    }
+    if (cerca !== null) continue;
+    const m = re.exec(l);
+    if (m && /^[^\s<]/.test(m[1].trim())) return true;
+  }
+  return false;
+};
+/** Rotulo da fase no resumo: F1, F3b (a chave numerica ganha o F); FIM e outras chaves ficam como estao. */
+const rotuloDaFase = (f) => (/^\d/.test(f.chave) ? `F${f.chave}` : f.chave);
+const ehFaseFim = (f) => /^FIM$/i.test(f.chave);
+/** Fase fechada para a cobranca: nenhuma tarefa aberta, [~] ou [?] (so [x] e [>]) e ao menos uma T<n> [x]. */
+const faseFechada = (f) => f.tarefas.length > 0 && f.tarefas.every((t) => t.estado === 'x' || t.estado === '>') && f.tarefas.some((t) => t.estado === 'x' && ehTarefaT(t));
+const numeroDoPlano = (plano) => { for (const t of plano.todas) { const m = /^P(\d+)\./.exec(t.id); if (m) return m[1]; } return '<plano>'; };
+const CUSTO = 'node .ai/skills/sg-custo/scripts/custo.mjs';
+
+/** Problemas de custo de uma fase (D4: (a) tarefa, (b) resumo da fase, (c) resumo do plano na FIM). Vazio se o plano nao e cobrado. */
+export function problemasDeCusto(plano, fase) {
+  if (!plano.cobraCusto) return [];
+  const n = numeroDoPlano(plano);
+  const erros = [];
+  for (const t of fase.tarefas) {
+    if (t.estado === 'x' && ehTarefaT(t) && !temCusto(t.corpo)) erros.push(`${t.id}: tarefa [x] sem linha "Custo:" (aidlc ${plano.aidlc} >= ${VERSAO_CUSTO}; rode \`${CUSTO} ${n} tarefa ${t.id} --curto\`, ou "Custo: sem uso marcado")`);
+  }
+  if (faseFechada(fase)) {
+    if (ehFaseFim(fase)) {
+      if (!temResumo(fase.linhas, 'Custo do plano')) erros.push(`fase ${fase.chave}: fechada sem "**Custo do plano:**" (rode \`${CUSTO} ${n} resumo --curto\` e cole o bloco no fim da fase)`);
+    } else if (!temResumo(fase.linhas, `Custo da fase ${rotuloDaFase(fase)}`)) {
+      erros.push(`fase ${fase.chave}: fechada sem "**Custo da fase ${rotuloDaFase(fase)}:**" (rode \`${CUSTO} ${n} fase ${fase.chave} --curto\` e cole o bloco depois da ultima tarefa)`);
+    }
+  }
+  return erros;
+}
+
+/** Aviso (nao problema) quando o plano nao tem aidlc: a cobranca de custo fica desligada. */
+export function avisosDeCusto(plano) {
+  return plano.aidlc ? [] : [`plano sem "aidlc:" no cabecalho: cobranca de custo desligada (vale a partir do aidlc ${VERSAO_CUSTO})`];
+}
 
 /** Linha `Pendencia: ...` do corpo da tarefa: { texto, motivo, quem, desde } ou null (ausente ou placeholder `<...>` do modelo). */
 export function lerPendencia(corpo) {
@@ -60,12 +140,13 @@ export function lerPlano(texto) {
   for (const linha of linhas) {
     const f = /^##\s+Fase\s+(.+?)\s*$/.exec(linha);
     if (f) {
-      fase = { titulo: f[1], chave: f[1].split(/[\s—–:-]+/)[0], tarefas: [] };
+      fase = { titulo: f[1], chave: f[1].split(/[\s—–:-]+/)[0], tarefas: [], linhas: [] };
       fases.push(fase);
       tarefa = null;
       continue;
     }
     if (/^#{1,2}\s/.test(linha)) { fase = null; tarefa = null; continue; } // outro titulo: fecha a fase atual
+    if (fase) fase.linhas.push(linha); // texto da fase (inclui o resumo de custo depois da ultima tarefa)
     const t = /^\s*[-*]\s+\[([ x~>?])\]\s+\*\*(\S+?)[\s:—–-]/.exec(linha);
     if (t && fase) {
       tarefa = { id: t[2].replace(/[*:]+$/, ''), estado: t[1], cabecalho: linha, corpo: [], fase: fase.chave };
@@ -84,7 +165,8 @@ export function lerPlano(texto) {
     t.pendencia = lerPendencia(t.corpo);
     t.temEvidencia = /Evid[eê]ncia\s*(\([^)]*\))?\s*:\s*\S/i.test(t.corpo.join('\n')) || /Evid[eê]ncia\s*(\([^)]*\))?\s*:\s*\S/i.test(cab);
   }
-  return { fases, todas };
+  const aidlc = aidlcDe(texto);
+  return { fases, todas, aidlc, cobraCusto: cobraCusto(aidlc) };
 }
 
 const mesmoCaminho = (a, b) => {
@@ -202,7 +284,8 @@ export function fechamento(plano, texto) {
       for (const x of b.abertos) pulados.push(`${b.nome}/${x}: item da varredura aberto sem "Pendencia" (foi pulado; volta ao ciclo)`);
     }
   }
-  return { pulados, pendentes, erros };
+  for (const f of plano.fases) erros.push(...problemasDeCusto(plano, f));
+  return { pulados, pendentes, erros, avisos: avisosDeCusto(plano) };
 }
 
 export function checklist(plano, chave, completa, exetoDecisoes = false) {
@@ -216,7 +299,8 @@ export function checklist(plano, chave, completa, exetoDecisoes = false) {
     if (aberta && t.pendencia && !t.pendencia.quem) erros.push(`${t.id}: "Pendencia:" sem "Quem resolve:"`);
     if (completa && aberta && !paradas.has(t.id) && !(t.pendencia && t.pendencia.quem)) erros.push(`${t.id}: tarefa ainda aberta (sem "Pendencia:" com "Quem resolve:", foi esquecida)`);
   }
-  return { erros, fase };
+  erros.push(...problemasDeCusto(plano, fase));
+  return { erros, fase, avisos: avisosDeCusto(plano) };
 }
 
 // Tabela de varredura (plano que percorre todos os componentes, extensions, telas...): um bloco entre
@@ -288,9 +372,8 @@ function main(argv) {
   const plano = lerPlano(texto);
   if (plano.todas.length === 0) { console.error('nenhuma tarefa no formato "- [ ] **ID Titulo**" dentro de "## Fase ..."'); return 2; }
   if (cmd === 'status') {
-    const aidlc = /^aidlc:[ \t]*(\S+)/m.exec(texto.slice(0, 600));
-    if (!aidlc) console.error('[aviso] plano sem "aidlc:" no cabecalho (copie o contentVersion de .ai/toolkit-lock.json)');
-    else console.log(`AIDLC do plano: ${aidlc[1]}`);
+    if (!plano.aidlc) console.error('[aviso] plano sem "aidlc:" no cabecalho (copie o contentVersion de .ai/toolkit-lock.json)');
+    else console.log(`AIDLC do plano: ${plano.aidlc}`);
     const aDefinir = plano.todas.filter((t) => /<definir/i.test(t.cabecalho + '\n' + t.corpo.join('\n'))).map((t) => t.id);
     if (aDefinir.length) console.error(`[aviso] ${aDefinir.length} tarefa(s) com "<definir>" ainda por preencher (leia o plano e preencha antes de apresentar): ${aDefinir.slice(0, 12).join(', ')}${aDefinir.length > 12 ? ', ...' : ''}`);
     const pt = portao(plano);
@@ -307,6 +390,7 @@ function main(argv) {
     const chave = resto.find((a) => !a.startsWith('--'));
     if (!chave) { console.error('informe a fase'); return 2; }
     const r = checklist(plano, chave, resto.includes('--completa'), resto.includes('--exceto-decisoes'));
+    for (const a of r.avisos || []) console.error('[aviso] ' + a);
     for (const e of r.erros) console.error('  ' + e);
     console.log(`[controle] fase ${chave}: ${r.erros.length} problema(s).`);
     return r.erros.length ? 1 : 0;
@@ -331,6 +415,7 @@ function main(argv) {
   }
   if (cmd === 'fechamento') {
     const f = fechamento(plano, texto);
+    for (const a of f.avisos) console.error('[aviso] ' + a);
     for (const e of f.erros) console.error('  ' + e);
     for (const x of f.pulados) console.error('  PULADO ' + x);
     const sem = (x) => x || '-';

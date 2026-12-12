@@ -385,3 +385,172 @@ test('o modelo de plano, a skill, o arquiteto e a coordenacao exigem o portao de
   assert.match(le('agents/arquiteto.md'), /Portão de decisões/);
   assert.match(le('rules/coordenacao.md'), /Portão de decisões/);
 });
+
+// P236.F2.T1: cobrança de custo por aidlc (D4).
+const ctl = mod as unknown as {
+  aidlcDe: (t: string) => string | null;
+  compararVersao: (a: string, b: string) => number | null;
+  cobraCusto: (a: string | null) => boolean;
+  VERSAO_CUSTO: string;
+};
+/** Plano com F1 fechada (T1 [x], D1 [x]) e a FIM fechada; `custo` liga as linhas de custo, `resumo` os blocos de resumo. */
+const PLANO_CUSTO = (aidlc: string | null, { custo = true, resumo = true, fimFechada = true } = {}) => `---
+numero: 9
+${aidlc === null ? '' : `aidlc: ${aidlc}\n`}status: em-andamento
+---
+# Plano 9
+
+## Fase 0 — Decisões
+
+- [x] **P9.F0.D1 Escolha** (\`depende-de\`: nada; \`escreve\`: este plano)
+  - Evidencia: decisão do dono registrada em 2026-12-10
+
+## Fase 1 — Base
+
+- [x] **P9.F1.T1 Código** (\`depende-de\`: P9.F0.D1; \`escreve\`: src/a.ts)
+  - Evidencia: commit abc1234
+${custo ? '  - Custo: US$ 0,42 · extension-java US$ 0,30 · documentador US$ 0,12\n' : ''}  - Custo-de: seedgrid-quarkus-ext-audit
+- [x] **P9.F1.D2 Dúvida que surgiu** (\`depende-de\`: nada; \`escreve\`: este plano)
+  - Evidencia: resposta do dono
+${resumo ? `
+**Custo da fase F1:** US$ 0,42 (tarefas US$ 0,30 · coordenação US$ 0,12)
+- Por papel: extension-java US$ 0,30 · documentador US$ 0,12
+` : ''}
+## Fase 2 — Aberta
+
+- [x] **P9.F2.T1 Feita** (\`depende-de\`: P9.F1.T1; \`escreve\`: src/b.ts)
+  - Evidencia: commit def5678
+  - Custo: sem uso marcado
+- [ ] **P9.F2.T2 Aberta** (\`depende-de\`: P9.F2.T1; \`escreve\`: src/c.ts)
+
+## Fase FIM — Fechamento
+
+- [${fimFechada ? 'x' : ' '}] **P9.FIM.T1 Custo do plano** (\`depende-de\`: P9.F2.T2; \`escreve\`: este plano)
+  - Evidencia: custo.mjs 9 resumo
+${custo ? '  - Custo: US$ 0,05\n' : ''}${resumo ? `
+**Custo do plano:** US$ 0,47 (tarefas US$ 0,35 · coordenação US$ 0,12)
+` : `
+**Custo do plano:** <preencher na FIM.T1>
+`}
+## Notas
+`;
+
+test('custo: aidlc lido do cabeçalho e comparado numericamente no X.Y.Z (sufixo -plt ignorado)', () => {
+  assert.equal(ctl.VERSAO_CUSTO, '0.10.0');
+  assert.equal(ctl.aidlcDe(PLANO_CUSTO('0.10.0-plt.0.7.0')), '0.10.0-plt.0.7.0');
+  assert.equal(ctl.aidlcDe('---\naidlc: "0.10.0"   # contentVersion\n---\n'), '0.10.0');
+  assert.equal(ctl.aidlcDe(PLANO_CUSTO(null)), null);
+  assert.equal(ctl.compararVersao('0.10.0', '0.9.9'), 1, '0.10.0 > 0.9.9 (numérico, não texto)');
+  assert.equal(ctl.compararVersao('0.9.9', '0.10.0'), -1);
+  assert.equal(ctl.compararVersao('0.10.0-plt.0.7.0', '0.10.0'), 0);
+  assert.equal(ctl.compararVersao('lixo', '0.10.0'), null);
+  for (const v of ['0.9.2', '0.9.2-plt.0.6.0', '0.9.9', null, 'lixo']) assert.equal(ctl.cobraCusto(v), false, `sem cobrança: ${v}`);
+  for (const v of ['0.10.0', '0.10.0-plt.0.7.0', '0.10.1', '1.0.0']) assert.equal(ctl.cobraCusto(v), true, `com cobrança: ${v}`);
+});
+
+test('custo: aidlc 0.9.2, 0.9.2-plt.0.6.0 e ausente não são cobrados, mesmo sem linha Custo nem resumo', () => {
+  for (const v of ['0.9.2', '0.9.2-plt.0.6.0', null]) {
+    const p = mod.lerPlano(PLANO_CUSTO(v, { custo: false, resumo: false }));
+    for (const f of ['0', '1', '2', 'FIM']) assert.deepEqual(mod.checklist(p, f, false).erros, [], `aidlc ${v}, fase ${f}`);
+    assert.deepEqual(mod.fechamento(p, PLANO_CUSTO(v, { custo: false, resumo: false })).erros, [], `fechamento aidlc ${v}`);
+  }
+  const f = arquivo(PLANO_CUSTO(null, { custo: false, resumo: false }));
+  const r = roda(f, 'checklist', '1');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /\[aviso\] plano sem "aidlc:".*cobranca de custo desligada/);
+  assert.doesNotMatch(roda(arquivo(PLANO_CUSTO('0.9.2', { custo: false, resumo: false })), 'checklist', '1').stderr, /aviso/);
+});
+
+test('custo: aidlc 0.10.0 e 0.10.0-plt.0.7.0 cobram (a) tarefa T sem Custo, (b) fase fechada sem resumo, (c) FIM sem Custo do plano', () => {
+  for (const v of ['0.10.0', '0.10.0-plt.0.7.0']) {
+    const p = mod.lerPlano(PLANO_CUSTO(v, { custo: false, resumo: false }));
+    const e1 = mod.checklist(p, '1', false).erros;
+    assert.equal(e1.length, 2, e1.join('\n'));
+    assert.match(e1[0]!, /^P9\.F1\.T1: tarefa \[x\] sem linha "Custo:".*custo\.mjs 9 tarefa P9\.F1\.T1 --curto/);
+    assert.match(e1[1]!, /^fase 1: fechada sem "\*\*Custo da fase F1:\*\*".*custo\.mjs 9 fase 1 --curto/);
+    assert.ok(!e1.some((e) => /D2/.test(e)), 'D<n> nunca é cobrada');
+    assert.deepEqual(mod.checklist(p, '0', false).erros, [], 'fase só de decisões: nada cobrado');
+    assert.deepEqual(mod.checklist(p, '2', false).erros, [], 'fase com tarefa aberta não é fechada; T1 tem "Custo: sem uso marcado"');
+    const eFim = mod.checklist(p, 'FIM', false).erros;
+    assert.equal(eFim.length, 2, eFim.join('\n'));
+    assert.match(eFim[1]!, /^fase FIM: fechada sem "\*\*Custo do plano:\*\*".*custo\.mjs 9 resumo --curto/, 'placeholder <...> não conta');
+    assert.equal(mod.fechamento(p, PLANO_CUSTO(v, { custo: false, resumo: false })).erros.length, 4);
+  }
+});
+
+test('custo: com as linhas preenchidas passa; o resumo depois da última tarefa é reconhecido; FIM aberta não cobra o resumo', () => {
+  const texto = PLANO_CUSTO('0.10.0');
+  const p = mod.lerPlano(texto);
+  for (const f of ['0', '1', '2', 'FIM']) assert.deepEqual(mod.checklist(p, f, false).erros, [], `fase ${f}`);
+  assert.deepEqual(mod.fechamento(p, texto).erros, []);
+  // O resumo fica no texto da fase, depois da última tarefa (que é uma decisão D2).
+  assert.ok(p.fases.find((x) => x.chave === '1')!.tarefas.at(-1)!.id === 'P9.F1.D2');
+  const aberta = mod.lerPlano(PLANO_CUSTO('0.10.0', { resumo: false, fimFechada: false }));
+  assert.deepEqual(mod.checklist(aberta, 'FIM', false).erros, [], 'FIM aberta: sem cobrança do resumo');
+  const f = arquivo(texto);
+  const r = roda(f, 'checklist', '1', '--completa');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /fase 1: 0 problema/);
+  const ruim = roda(arquivo(PLANO_CUSTO('0.10.0', { custo: false })), 'checklist', '1');
+  assert.equal(ruim.status, 1);
+  assert.match(ruim.stderr, /P9\.F1\.T1: tarefa \[x\] sem linha "Custo:"/);
+  const fech = roda(arquivo(PLANO_CUSTO('0.10.0', { resumo: false })), 'fechamento');
+  assert.equal(fech.status, 1);
+  assert.match(fech.stderr, /fase FIM: fechada sem "\*\*Custo do plano:\*\*"/);
+});
+
+/** Plano 0.10.0 com F1, F2 e F3b fechadas; `resumos` diz o texto depois da última tarefa de cada fase. */
+const PLANO_RESUMOS = (resumos: Record<'1' | '2' | '3b', string>) => `---
+numero: 9
+aidlc: 0.10.0
+status: em-andamento
+---
+# Plano 9
+
+## Fase 1 — Base
+
+- [x] **P9.F1.T1 Código** (\`depende-de\`: nada; \`escreve\`: src/a.ts)
+  - Evidencia: commit abc1234
+  - Custo: US$ 0,42
+${resumos['1']}
+## Fase 2 — Segunda
+
+- [x] **P9.F2.T1 Feita** (\`depende-de\`: P9.F1.T1; \`escreve\`: src/b.ts)
+  - Evidencia: commit def5678
+  - Custo: US$ 0,10
+${resumos['2']}
+## Fase 3b — Subfase
+
+- [x] **P9.F3b.T1 Feita** (\`depende-de\`: P9.F2.T1; \`escreve\`: src/c.ts)
+  - Evidencia: commit 0123abc
+  - Custo: US$ 0,05
+${resumos['3b']}
+## Notas
+`;
+const R1 = '\n**Custo da fase F1:** US$ 0,42 (tarefas US$ 0,42)\n';
+const R2 = '\n**Custo da fase F2:** US$ 0,10 (tarefas US$ 0,10)\n';
+const R3b = '\n**Custo da fase F3b:** US$ 0,05 (tarefas US$ 0,05)\n';
+
+test('custo: o resumo tem de ser o da própria fase (F2, F3b), fora de bloco de código', () => {
+  const ok = mod.lerPlano(PLANO_RESUMOS({ '1': R1, '2': R2, '3b': R3b }));
+  for (const f of ['1', '2', '3b']) assert.deepEqual(mod.checklist(ok, f, false).erros, [], `fase ${f} com o próprio resumo`);
+  // O resumo da F1 colado na F2 não vale para a F2.
+  const colado = mod.lerPlano(PLANO_RESUMOS({ '1': R1, '2': R1, '3b': R3b }));
+  assert.deepEqual(mod.checklist(colado, '1', false).erros, []);
+  const e2 = mod.checklist(colado, '2', false).erros;
+  assert.equal(e2.length, 1, e2.join('\n'));
+  assert.match(e2[0]!, /^fase 2: fechada sem "\*\*Custo da fase F2:\*\*"/);
+  // F1 não aceita o da F10 nem o da F1b; F3b não aceita o da F3.
+  const parecido = mod.lerPlano(PLANO_RESUMOS({ '1': '\n**Custo da fase F10:** US$ 1\n\n**Custo da fase F1b:** US$ 1\n', '2': R2, '3b': '\n**Custo da fase F3:** US$ 1\n' }));
+  assert.match(mod.checklist(parecido, '1', false).erros.join('\n'), /fase 1: fechada sem "\*\*Custo da fase F1:\*\*"/);
+  assert.match(mod.checklist(parecido, '3b', false).erros.join('\n'), /fase 3b: fechada sem "\*\*Custo da fase F3b:\*\*"/);
+  // Dentro de bloco de código (``` ou ~~~) não conta; depois do bloco fechado volta a contar.
+  const emBloco = mod.lerPlano(PLANO_RESUMOS({ '1': '\n```markdown' + R1 + '```\n', '2': '\n~~~' + R2 + '~~~\n', '3b': '\n```\nexemplo\n```\n' + R3b }));
+  assert.match(mod.checklist(emBloco, '1', false).erros.join('\n'), /fase 1: fechada sem "\*\*Custo da fase F1:\*\*"/);
+  assert.match(mod.checklist(emBloco, '2', false).erros.join('\n'), /fase 2: fechada sem "\*\*Custo da fase F2:\*\*"/);
+  assert.deepEqual(mod.checklist(emBloco, '3b', false).erros, [], 'resumo depois do bloco fechado conta');
+  // Pela linha de comando: o fechamento reprova a F2 com o resumo da F1.
+  const fech = roda(arquivo(PLANO_RESUMOS({ '1': R1, '2': R1, '3b': R3b })), 'fechamento');
+  assert.equal(fech.status, 1);
+  assert.match(fech.stderr, /fase 2: fechada sem "\*\*Custo da fase F2:\*\*"/);
+});

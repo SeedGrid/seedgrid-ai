@@ -1,7 +1,7 @@
 // Leitores de uso por ferramenta para o sg-custo. Todos devolvem a MESMA estrutura de registro:
 //   { ferramenta, modelo, timestamp, tokens: {entrada, saida, cache_lido, cache_criado_5m, cache_criado_1h},
 //     plano, fase, tarefa, papel, subagente, sessao, origem, valorInformado?, moeda? }
-// Le SO campos de uso (modelo, data, tokens) e, para ligar a tarefa, a marca P<plano>.F<fase>.T<tarefa>.
+// Le SO campos de uso (modelo, data, tokens) e, para ligar a tarefa, a marca P<plano>.F<fase>.T<tarefa> (ou .D<n>; fase 2b ou FIM).
 // Nunca devolve nem grava conteudo de conversa. Nao le credenciais (auth.json etc.).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -11,12 +11,46 @@ import zlib from 'node:zlib';
 
 export const TIPOS = ['entrada', 'saida', 'cache_lido', 'cache_criado_5m', 'cache_criado_1h'];
 export const zero = () => Object.fromEntries(TIPOS.map((t) => [t, 0]));
-export const MARCA = /^\s*P(\d+)\.F(\d+)\.T(\d+)/; // inicio do description do subagente (Claude Code)
-const MARCA_EM_QUALQUER_LUGAR = /P(\d+)\.F(\d+)\.T(\d+)/; // titulo da sessao (Codex)
+// Marca P<plano>.F<fase>.(T|D)<n>: fase numerica (0, 1, 2...), subfase (2b, 3c...) ou FIM; T = tarefa, D = decisao do dono.
+export const MARCA = /^\s*P(\d+)\.(FIM|F\d+[a-zA-Z]?)\.([TD])(\d+)/; // inicio do description do subagente (Claude Code)
+const MARCA_EM_QUALQUER_LUGAR = /P(\d+)\.(FIM|F\d+[a-zA-Z]?)\.([TD])(\d+)/; // titulo da sessao (Codex)
+
+/**
+ * Chave de texto da fase: '0', '1', '2b', 'FIM'. Aceita numero, '3b', 'F3b', 'FIM', 'fim', 'F1'. Devolve null se invalida.
+ * Zeros a esquerda caem ('03' -> '3'); a letra da subfase fica minuscula.
+ */
+export function chaveFase(f) {
+  if (f === null || f === undefined) return null;
+  const s = String(f).trim().replace(/^F(?=\d)/i, '');
+  if (/^F?FIM$/i.test(s)) return 'FIM';
+  const m = /^(\d+)([a-zA-Z]?)$/.exec(s);
+  return m ? `${Number(m[1])}${m[2].toLowerCase()}` : null;
+}
+/** Valor guardado no registro: numero na fase so numerica (compativel com o JSON antigo); texto na subfase e na FIM. */
+export function valorFase(f) {
+  const c = chaveFase(f);
+  return c !== null && /^\d+$/.test(c) ? Number(c) : c;
+}
+/** Rotulo da fase: F0, F2b, FIM. */
+export function rotuloFase(f) {
+  const c = chaveFase(f);
+  return c === 'FIM' ? 'FIM' : `F${c}`;
+}
+/** Ordem das fases: 0, 1, 2, 2b, 3, ..., FIM (FIM por ultimo; chave invalida depois da FIM). */
+export function compararFase(a, b) {
+  const pos = (k) => {
+    if (k === 'FIM') return [Number.MAX_SAFE_INTEGER, ''];
+    const m = /^(\d+)([a-z]?)$/.exec(k || '');
+    return m ? [Number(m[1]), m[2]] : [Infinity, ''];
+  };
+  const [na, la] = pos(chaveFase(a)); const [nb, lb] = pos(chaveFase(b));
+  if (na !== nb) return na < nb ? -1 : 1;
+  return la < lb ? -1 : la > lb ? 1 : 0;
+}
 
 const semMarca = () => ({ plano: null, fase: null, tarefa: '' });
 function marcaDe(m) {
-  return m ? { plano: Number(m[1]), fase: Number(m[2]), tarefa: `P${m[1]}.F${m[2]}.T${m[3]}` } : semMarca();
+  return m ? { plano: Number(m[1]), fase: valorFase(m[2]), tarefa: `P${m[1]}.${rotuloFase(m[2])}.${m[3]}${m[4]}` } : semMarca();
 }
 
 // ───────────────────────────── Claude Code ─────────────────────────────
@@ -194,7 +228,7 @@ function titulosDoCodex(dir) {
 /**
  * Registros do Codex de um ou mais projetos. As sessoes do Codex ficam todas juntas (nao ha pasta por projeto):
  * so entram as cujo `cwd` (session_meta) e o de um dos `projetos` (ou uma subpasta dele).
- * A tarefa vem da marca P<plano>.F<fase>.T<tarefa> no titulo da sessao; sem marca, fica sem tarefa (use --sessao/--janela).
+ * A tarefa vem da marca P<plano>.F<fase>.T<tarefa> (ou .D<n>) no titulo da sessao; sem marca, fica sem tarefa (use --sessao/--janela).
  */
 export function coletarCodex(dir, projetos, avisos = []) {
   const regs = [];
@@ -240,7 +274,7 @@ const num = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return
 /**
  * Registros de outras LLMs e APIs, por arquivo JSON (lista, ou { registros: [...] }) ou CSV.
  * Colunas: modelo, timestamp (ou data), entrada, saida, cache_lido, cache_criado_5m, cache_criado_1h (as ausentes valem 0);
- * opcionais: ferramenta, tarefa (P<plano>.F<fase>.T<tarefa>), papel, sessao, valor (custo ja calculado pela API) e moeda.
+ * opcionais: ferramenta, tarefa (P<plano>.F<fase>.T<tarefa> ou .D<n>; fase 2b ou FIM), papel, sessao, valor (custo ja calculado pela API) e moeda.
  */
 export function coletarGenerico(arquivo, formato = null) {
   const texto = readFileSync(arquivo, 'utf8');

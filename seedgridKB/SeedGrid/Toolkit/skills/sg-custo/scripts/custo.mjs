@@ -3,7 +3,7 @@
 // Le SO campos de uso (modelo, data, tokens). Nunca le nem grava conteudo de conversa; nao toca em credenciais.
 //
 //   node custo.mjs <plano> resumo                 o plano inteiro, uma linha por tarefa, subtotal por fase e total
-//   node custo.mjs <plano> fase <fase>            so uma fase (1 ou F1)
+//   node custo.mjs <plano> fase <fase>            so uma fase (1 ou F1; subfase 3b ou F3b; FIM)
 //   <plano>: o numero (163) ou o caminho do arquivo do plano (P163-....md)
 //
 // Fontes (--fonte, repetivel; sem --fonte detecta claude-code e codex pelo que existe na maquina):
@@ -15,7 +15,7 @@
 // Opcoes:
 //   --precos <arquivo>      tabela de precos (padrao: .ai/local/precos-de-modelo.json na pasta atual)
 //   --sessao <id>           so o uso dessa sessao (e dos subagentes dela); aceita o comeco do id
-//   --janela P1.F1.T1=<inicio>,<fim>
+//   --janela P1.F1.T1=<inicio>,<fim>   (tambem P1.F2b.T1, P1.FIM.T1 e P1.F0.D2)
 //                           atribui a uma tarefa o uso SEM MARCA que nao e de subagente (sessao principal do Claude, sessao do
 //                           Codex sem marca no titulo, linhas genericas) entre dois instantes ISO (repetivel). Filtra so por
 //                           horario: numa pasta com varias sessoes use junto com --sessao
@@ -23,14 +23,15 @@
 //   --sem-gravar            so imprime, nao grava nada em docs/ai/custos/
 //   --json                  saida em JSON
 //
-// Ligacao uso -> tarefa: Claude Code: o `description` do Agent comeca com P<plano>.F<fase>.T<tarefa>; Codex: a marca esta no
+// Ligacao uso -> tarefa: Claude Code: o `description` do Agent comeca com P<plano>.F<fase>.T<tarefa>
+// (ou .D<n> para decisao do dono; fase 0, 1, 2b, ..., FIM); Codex: a marca esta no
 // titulo da sessao; generico: coluna `tarefa`. Uso deduplicado (Claude: message.id; Codex: diferenca entre totais acumulados).
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { TIPOS, zero, coletarClaude, coletarCodex, coletarGenerico, pastaDeTranscritos, pastaDoCodex, tokensDoUso, lerRequisicoes, usoDoRollout, lerCsv } from './leitores.mjs';
+import { TIPOS, zero, coletarClaude, coletarCodex, coletarGenerico, pastaDeTranscritos, pastaDoCodex, tokensDoUso, lerRequisicoes, usoDoRollout, lerCsv, chaveFase, valorFase, rotuloFase, compararFase } from './leitores.mjs';
 
-export { TIPOS, zero, tokensDoUso, lerRequisicoes, pastaDeTranscritos };
+export { TIPOS, zero, tokensDoUso, lerRequisicoes, pastaDeTranscritos, chaveFase, valorFase, rotuloFase, compararFase };
 /** Compatibilidade: leitor do Claude Code. */
 export const coletar = coletarClaude;
 export { coletarClaude, coletarCodex, coletarGenerico, usoDoRollout, lerCsv };
@@ -48,11 +49,11 @@ export function aplicarJanelas(regs, janelas) {
 }
 
 export function lerJanela(texto) {
-  const m = /^P(\d+)\.F(\d+)\.T(\d+)=([^,]+),(.+)$/.exec(texto);
-  if (!m) throw new Error(`--janela invalida: ${texto} (esperado P<plano>.F<fase>.T<tarefa>=<inicio>,<fim>)`);
-  const inicio = Date.parse(m[4]); const fim = Date.parse(m[5]);
+  const m = /^P(\d+)\.(FIM|F\d+[a-zA-Z]?)\.([TD])(\d+)=([^,]+),(.+)$/.exec(texto);
+  if (!m) throw new Error(`--janela invalida: ${texto} (esperado P<plano>.F<fase>.T<tarefa>=<inicio>,<fim>; fase 2b ou FIM; .D<n> para decisao)`);
+  const inicio = Date.parse(m[5]); const fim = Date.parse(m[6]);
   if (Number.isNaN(inicio) || Number.isNaN(fim)) throw new Error(`--janela com data invalida: ${texto}`);
-  return { tarefa: `P${m[1]}.F${m[2]}.T${m[3]}`, plano: Number(m[1]), fase: Number(m[2]), inicio, fim };
+  return { tarefa: `P${m[1]}.${rotuloFase(m[2])}.${m[3]}${m[4]}`, plano: Number(m[1]), fase: valorFase(m[2]), inicio, fim };
 }
 
 /**
@@ -119,8 +120,9 @@ export function agregar(regs, tabela, plano, fase = null) {
   const semPreco = new Map(); // modelo -> dias sem preco (um aviso por modelo, nao um por dia)
   const porTarefa = new Map();
   const semTarefa = { principal: novoGrupo(), subagentes: novoGrupo() };
+  const faseK = fase === null ? null : chaveFase(fase);
   for (const r of regs) {
-    const doPlano = r.plano === plano && (fase === null || r.fase === fase);
+    const doPlano = r.plano === plano && (faseK === null || chaveFase(r.fase) === faseK);
     const { valor, moeda, aviso } = precificar(r, tabela);
     if (aviso && doPlano) { if (!semPreco.has(r.modelo)) semPreco.set(r.modelo, new Set()); semPreco.get(r.modelo).add(r.timestamp.slice(0, 10) || 'data desconhecida'); }
     if (!doPlano) {
@@ -132,7 +134,7 @@ export function agregar(regs, tabela, plano, fase = null) {
     if (!l) { l = { tarefa: r.tarefa, fase: r.fase, ferramenta: r.ferramenta, papel: r.papel, modelo: r.modelo, ...novoGrupo() }; porTarefa.set(chave, l); }
     somarEm(l, r.tokens, valor, moeda);
   }
-  const linhas = [...porTarefa.values()].sort((a, b) => a.fase - b.fase || a.tarefa.localeCompare(b.tarefa, 'en', { numeric: true }) || a.ferramenta.localeCompare(b.ferramenta) || a.papel.localeCompare(b.papel));
+  const linhas = [...porTarefa.values()].sort((a, b) => compararFase(a.fase, b.fase) || a.tarefa.localeCompare(b.tarefa, 'en', { numeric: true }) || a.ferramenta.localeCompare(b.ferramenta) || a.papel.localeCompare(b.papel));
   const fases = [...new Set(linhas.map((l) => l.fase))].map((f) => ({ fase: f, ...juntar(linhas.filter((l) => l.fase === f)) }));
   const chaveFm = new Map();
   for (const l of linhas) {
@@ -146,13 +148,13 @@ export function agregar(regs, tabela, plano, fase = null) {
 /** Regrava docs/ai/custos/INDEX.md a partir dos arquivos que já existem na pasta (nunca guarda estado à parte). */
 export function regenerarIndiceCustos(dir) {
   if (!existsSync(dir)) return;
-  const re = /^P(\d+)(?:-F(\d+))?-custo-(\d{4}-\d{2}-\d{2})\.md$/;
+  const re = /^P(\d+)(?:-(?:F(\d+[a-z]?)|(FIM)))?-custo-(\d{4}-\d{2}-\d{2})\.md$/;
   const linhas = readdirSync(dir).filter((f) => re.test(f)).map((f) => {
     const m = re.exec(f);
-    return { plano: Number(m[1]), fase: m[2] ? Number(m[2]) : null, data: m[3], arq: f };
-  }).sort((a, b) => b.data.localeCompare(a.data) || b.plano - a.plano || (b.fase ?? -1) - (a.fase ?? -1));
+    return { plano: Number(m[1]), fase: m[2] || m[3] || null, data: m[4], arq: f };
+  }).sort((a, b) => b.data.localeCompare(a.data) || b.plano - a.plano || (a.fase === null || b.fase === null ? (a.fase === null) - (b.fase === null) : compararFase(b.fase, a.fase)));
   const L = ['# Índice de relatórios de custo', '', 'Gerado por `sg-custo`; não editar à mão (é reconstruído a cada `custo.mjs ... --gravar`).', '', '| Data | Plano | Fase | Relatório |', '|---|---|---|---|'];
-  for (const l of linhas) L.push(`| ${l.data} | P${l.plano} | ${l.fase === null ? '—' : `F${l.fase}`} | [${l.arq}](./${l.arq}) |`);
+  for (const l of linhas) L.push(`| ${l.data} | P${l.plano} | ${l.fase === null ? '—' : rotuloFase(l.fase)} | [${l.arq}](./${l.arq}) |`);
   writeFileSync(join(dir, 'INDEX.md'), L.join('\n') + '\n', 'utf8');
 }
 
@@ -160,7 +162,7 @@ export function regenerarIndiceCustos(dir) {
 export function consultasAoFonte(raiz, plano, fase) {
   const dir = join(raiz, 'docs', 'ai', 'demands');
   if (!existsSync(dir)) return 0;
-  const re = new RegExp(`^P${plano}\\.F${fase}\\.DEM\\d+`);
+  const re = new RegExp(`^P${plano}\\.${rotuloFase(fase)}\\.DEM\\d+`);
   return readdirSync(dir).filter((f) => re.test(f)).length;
 }
 
@@ -179,11 +181,11 @@ const criado = (g) => g.tokens.cache_criado_5m + g.tokens.cache_criado_1h;
 const colunasTokens = (g) => `${fmtTokens(g.tokens.entrada)} | ${fmtTokens(g.tokens.saida)} | ${fmtTokens(g.tokens.cache_lido)} | ${fmtTokens(criado(g))}`;
 
 export function relatorio(ag, { plano, fase, raiz = '.', data = '' }) {
-  const L = [`# Custo do P${plano}${fase === null ? '' : ` — fase F${fase}`}${data ? ` (${data})` : ''}`, ''];
+  const L = [`# Custo do P${plano}${fase === null ? '' : ` — fase ${rotuloFase(fase)}`}${data ? ` (${data})` : ''}`, ''];
   L.push('| Tarefa | Ferramenta | Papel | Modelo | Entrada | Saída | Cache lido | Cache criado | Valor |', '|---|---|---|---|---:|---:|---:|---:|---:|');
   for (const l of ag.linhas) L.push(`| ${l.tarefa || '(sem tarefa)'} | ${l.ferramenta} | ${l.papel} | ${l.modelo} | ${colunasTokens(l)} | ${fmtValor(l)} |`);
   L.push('', '## Por fase', '', '| Fase | Entrada | Saída | Cache lido | Cache criado | Valor | Consultas ao fonte |', '|---|---:|---:|---:|---:|---:|---:|');
-  for (const f of ag.fases) L.push(`| F${f.fase} | ${colunasTokens(f)} | ${fmtValor(f)} | ${consultasAoFonte(raiz, plano, f.fase)} |`);
+  for (const f of ag.fases) L.push(`| ${rotuloFase(f.fase)} | ${colunasTokens(f)} | ${fmtValor(f)} | ${consultasAoFonte(raiz, plano, f.fase)} |`);
   if (new Set(ag.porFerramenta.map((x) => x.ferramenta)).size > 1 || ag.porFerramenta.length > 1) {
     L.push('', '## Por ferramenta e modelo', '', '| Ferramenta | Modelo | Entrada | Saída | Cache lido | Cache criado | Valor |', '|---|---|---:|---:|---:|---:|---:|');
     for (const x of ag.porFerramenta) L.push(`| ${x.ferramenta} | ${x.modelo} | ${colunasTokens(x)} | ${fmtValor(x)} |`);
@@ -231,9 +233,9 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
   }
   const plano = pos[0] ? planoNumero(pos[0]) : null;
   const modo = pos[1];
-  const fase = modo === 'fase' && pos[2] ? Number(String(pos[2]).replace(/^F/i, '')) : null;
-  if (plano === null || !['resumo', 'fase'].includes(modo) || (modo === 'fase' && !Number.isInteger(fase))) {
-    erro('uso: custo.mjs <plano> resumo | <plano> fase <fase> [--fonte claude-code|codex|json:arq|csv:arq] [--transcritos pasta] [--codex pasta] [--projeto pasta] [--precos arquivo] [--sessao id] [--janela P1.F1.T1=ini,fim] [--sem-gravar] [--json]\n');
+  const fase = modo === 'fase' && pos[2] ? valorFase(pos[2]) : null;
+  if (plano === null || !['resumo', 'fase'].includes(modo) || (modo === 'fase' && fase === null)) {
+    erro('uso: custo.mjs <plano> resumo | <plano> fase <fase: 1, F1, 3b, FIM> [--fonte claude-code|codex|json:arq|csv:arq] [--transcritos pasta] [--codex pasta] [--projeto pasta] [--precos arquivo] [--sessao id] [--janela P1.F1.T1=ini,fim (ou P1.FIM.T1, P1.F0.D2)] [--sem-gravar] [--json]\n');
     return 2;
   }
   let regs; let avisosLeitura;
@@ -253,7 +255,7 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
   if (!opt['sem-gravar']) {
     const dir = join(cwd, 'docs', 'ai', 'custos');
     mkdirSync(dir, { recursive: true });
-    const arq = join(dir, `P${plano}${fase === null ? '' : `-F${fase}`}-custo-${data}.md`);
+    const arq = join(dir, `P${plano}${fase === null ? '' : `-${rotuloFase(fase)}`}-custo-${data}.md`);
     writeFileSync(arq, texto, 'utf8');
     regenerarIndiceCustos(dir);
     erro(`gravado: ${arq}\n`);
