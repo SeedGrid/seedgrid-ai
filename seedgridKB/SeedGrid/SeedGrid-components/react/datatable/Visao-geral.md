@@ -75,7 +75,7 @@ O modo cartões e a rolagem infinita têm testes próprios: `tests/datatable-car
 
 ## Limitações e pontos de atenção
 
-- Não há `aria-sort`, nem navegação de linhas por teclado. **Confirmado**.
+- Não há `aria-sort`. No modo tabela não há navegação de linhas por teclado; no modo cartões com `selectionMode` há (listbox/option, setas, Home/End, Enter e Espaço; prop `ariaLabel` para nomear a lista; ver a seção "Acessibilidade comprovável" da `API`). **Confirmado**.
 - `rows` só define o valor inicial de linhas por página; não existe prop controlada para isso. **Confirmado**.
 - O `id` serve também de chave de persistência: duas tabelas com o mesmo `id` dentro do mesmo `SgEnvironmentProvider` compartilham o layout de colunas. **Inferência**, pela chave `datatable:<id>:columns`.
 - Para o gerenciador de colunas e a persistência, dê `columnId` ou `field` estáveis. Colunas sem nenhum dos dois usam o índice como chave. **Confirmado**.

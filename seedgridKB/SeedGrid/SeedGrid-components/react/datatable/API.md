@@ -20,7 +20,7 @@ O componente é genérico: `SgDatatable<T extends SgDatatableRow = SgDatatableRo
 
 `SgDatatableProps`, `SgDatatableMobileMode`, `SgDatatableRow`, `SgDatatableColumn`, `SgDatatableColumnAlign`, `SgDatatableCellMeta`, `SgDatatableFilterEvent`, `SgDatatableFilterMatchMode`, `SgDatatablePageEvent`, `SgDatatableRef`, `SgDatatableSelection`, `SgDatatableSelectionMode`, `SgDatatableSortEvent`, `SgDatatableSortOrder`. **Confirmado** em `src/index.ts`.
 
-## Props de `SgDatatable` (41)
+## Props de `SgDatatable` (42)
 
 | Prop | Tipo | Padrão | Obrigatória | Descrição |
 |---|---|---|---|---|
@@ -41,6 +41,7 @@ O componente é genérico: `SgDatatable<T extends SgDatatableRow = SgDatatableRo
 | `onSort` | `((event: SgDatatableSortEvent) => void)` | — | Não | `{sortField, sortOrder}`. |
 | `removableSort` | `boolean` | `true` | Não | Ciclo asc → desc → sem ordem (senão volta a asc). |
 | `selectionMode` | `SgDatatableSelectionMode` | — | Não | `single` ou `multiple` (clique na linha). |
+| `ariaLabel` | `string` | — | Não | Nome acessível da lista de cartões (`role="listbox"`); só vale **com `selectionMode`** e no modo cartões. Omitida, usa o título da tabela (`groupBoxProps.title` ou `title`); sem título, a lista fica sem nome. Prop nova (a partir da próxima versão publicada após a 2026.12.2). |
 | `selection` | `SgDatatableSelection<T>` | — | Não | Seleção controlada (`T`, `T[]` ou `null`). |
 | `onSelectionChange` | `((selection: SgDatatableSelection<T>) => void)` | — | Não | Recebe a nova seleção. |
 | `showGlobalFilter` | `boolean` | `false` | Não | Campo de filtro global (match `contains`). |
@@ -204,7 +205,9 @@ Todos os textos visíveis vêm de `components.datatable.*`:
 - Linhas com `aria-selected` quando selecionadas.
 - Paginação com `aria-label` (`components.datatable.pagination`). Os botões têm `aria-label` próprio, e a página atual tem `aria-current="page"`.
 - O botão do gerenciador de colunas tem `aria-label`.
-- Não há `aria-sort` nos cabeçalhos ordenáveis. A seleção de linha é feita só por clique (o `<tr>` não tem `tabIndex`).
+- Não há `aria-sort` nos cabeçalhos ordenáveis. No **modo tabela** a seleção de linha é feita só por clique (o `<tr>` não tem `tabIndex`).
+- **Modo cartões com `selectionMode`** (a partir da próxima versão publicada após a 2026.12.2): a lista é `role="listbox"` (`aria-multiselectable` em `multiple`) com nome pela prop `ariaLabel` (ou pelo título da tabela), e cada cartão é `role="option"` com `aria-selected` explícito (`true`/`false`) e `tabIndex` móvel (roving tabindex: um cartão por vez na ordem de Tab). Setas, Home e End movem o foco entre cartões; Enter e Espaço alternam a seleção, **só quando o foco está no próprio cartão** (não nos botões e links de dentro dele). Sem `selectionMode` a lista continua `list`/`listitem`. "Carregando" e "vazio" ficam numa região `role="status"` (`aria-live="polite"`) sempre presente.
+- **Para quem escreve teste:** nos cartões com seleção, busque `getByRole('option')` (e `getByRole('listbox')`), não `getByRole('listitem')`; sem seleção, `listitem` continua valendo.
 
 **Confirmado** pela presença ou ausência no código.
 

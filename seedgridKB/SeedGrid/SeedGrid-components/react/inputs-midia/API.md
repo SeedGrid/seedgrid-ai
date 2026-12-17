@@ -109,6 +109,8 @@ Tipo de props: `SgFileUploadProps = RhfFieldProps & { … }` (`name`/`control` d
 
 **Arrastar e soltar:** a área aceita arrastar arquivos (`onDrop`) além do clique. **Só no React**: o Flutter não tem arrastar e soltar.
 
+**Acessibilidade** (a partir da próxima versão publicada após a 2026.12.2; vale também para o `SgImageUpload`, que compõe o `SgFileUpload`): "carregando" vira região `role="status"` com `aria-live="polite"` sempre presente e a zona ganha `aria-busy`. O erro continua em `role="alert"`.
+
 ## `SgImageUpload`
 
 Tipo de props: `SgImageUploadProps = Omit<SgFileUploadProps, "mediaType" | "extraCheck" | "thumbnailBuilder" | "thumbnailSize" | "dropTextKey" | "dropManyTextKey" | "typeNames" | "pickerAccept" | "keyPrefix"> & { … }`. É uma **composição** do `SgFileUpload` com `mediaType: ["image"]`, miniatura da imagem e as regras que só existem para imagem. **Funciona igual ao `SgFileUpload`** (decisão do dono): valor sempre lista, `maxFiles` (padrão `1`), `maxSizePerFile`/`maxSizeTotal`, `onError` com o nome do arquivo, `value`/`defaultValue`/`onChange` com `SgFileValue[]`, formulário. **Removidos** (sem retrocompatibilidade): o valor `File \| string \| null` e `maxSizeBytes`.
@@ -145,6 +147,8 @@ Tipo de props: `SgCameraCaptureProps` (não usa `RhfFieldProps`).
 | `hintText` | `string` | — | Não | Texto de ajuda. |
 | `enabled` | `boolean` | `true` | Não | Com `false`, não abre a câmera nem permite capturar. |
 | `className` | `string` | — | Não | Classe CSS do contêiner. |
+
+**Acessibilidade** (a partir da próxima versão publicada após a 2026.12.2): região `role="status"` (`aria-live="polite"`, só para leitor de tela) anuncia "iniciando", "pronta" e "foto tirada" (chaves i18n novas `components.inputs.camera.ready` e `components.inputs.camera.captured`, 5 idiomas). O erro continua em `role="alert"`.
 
 **Códigos de erro** (`CameraErrorCode`): `permission` (permissão negada), `noCamera` (nenhuma câmera), `failed` (qualquer outra falha); a classificação do erro do navegador é `classifyCameraError` (`cameraLogic.ts`). A trilha da câmera é **liberada ao desmontar** o componente. **Confirmado**; `onFrame` não existe na versão 1.
 

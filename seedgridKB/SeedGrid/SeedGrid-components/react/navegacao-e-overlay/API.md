@@ -276,7 +276,7 @@ Consome `useComponentsI18n()` (`components.dialog.ariaLabel`, `components.dialog
 - Container com `role="dialog"`, `aria-modal="true"` e `aria-label` (ver `ariaLabel`). Botão de fechar com `aria-label` i18n e ícone `aria-hidden`. **Confirmado**.
 - Teclado: `Esc` fecha; `Tab`/`Shift+Tab` circulam entre os focáveis do conteúdo (*focus trap*) — **ambos só ativos quando `closeOnEsc` é `true`**. **Confirmado**.
 - `restoreFocus` devolve o foco ao elemento ativo antes da abertura; `lockBodyScroll` aplica `overflow: hidden` no `body` enquanto aberto. **Confirmado**.
-- Não usa `aria-labelledby`/`aria-describedby` ligados ao título/corpo.
+- Nome do diálogo: `title` string e `ariaLabel` seguem em `aria-label`. A partir da próxima versão publicada após a 2026.12.2, com `title` **ReactNode (não string)** o diálogo é nomeado por `aria-labelledby` apontando para o título renderizado, em vez do texto genérico (vale também para o `SgConfirmationDialog`). Não há `aria-describedby` ligado ao corpo.
 
 ### Tipos auxiliares exportados
 
