@@ -235,6 +235,7 @@
         "assets/relatorio-de-agente.md",
         "scripts/controle.mjs",
         "scripts/migrar-marcas.mjs",
+        "scripts/sessao-plano.mjs",
         "scripts/varredura-componentes.mjs"
       ]
     },
