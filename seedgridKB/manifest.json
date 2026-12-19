@@ -234,8 +234,10 @@
         "assets/plano-varredura.md",
         "assets/relatorio-de-agente.md",
         "scripts/controle.mjs",
+        "scripts/fila-ao-parar.mjs",
         "scripts/migrar-marcas.mjs",
         "scripts/sessao-plano.mjs",
+        "scripts/trava-sessao.mjs",
         "scripts/varredura-componentes.mjs"
       ]
     },
