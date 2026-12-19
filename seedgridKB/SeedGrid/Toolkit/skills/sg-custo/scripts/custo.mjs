@@ -4,6 +4,7 @@
 //
 //   node custo.mjs <plano> resumo                 o plano inteiro, uma linha por tarefa, subtotal por fase e total
 //   node custo.mjs <plano> fase <fase>            so uma fase (1 ou F1; subfase 3b ou F3b; FIM)
+//   node custo.mjs <plano> tarefa <id> [--curto]  so uma tarefa (P<plano>.F<fase>.T<n>): imprime so a linha "- Custo: ..."
 //   <plano>: o numero (163) ou o caminho do arquivo do plano (P163-....md)
 //
 // Fontes (--fonte, repetivel; sem --fonte detecta claude-code e codex pelo que existe na maquina):
@@ -25,6 +26,11 @@
 //   --gravar                aceito por compatibilidade; gravar em docs/ai/custos/ (com INDEX.md) e' o padrao desde o P231
 //   --destino <pasta>       grava o relatorio e o INDEX.md nessa pasta (relativa a pasta atual); sem a opcao, docs/ai/custos/
 //   --sem-gravar            so imprime, nao grava nada (vence --gravar e --destino)
+//   --curto                 imprime so a(s) linha(s) para colar no plano: "- Custo: ..." (tarefa) ou o bloco "**Custo da fase F2:**" /
+//                           "**Custo do plano:**" (fase, resumo; com Por papel, Coordenacao e Detalhe/planilha). O relatorio completo
+//                           segue sendo gravado (salvo --sem-gravar); a planilha so e citada se resumo-custos.xlsx existe no destino.
+//                           Os links Detalhe/planilha sao relativos a pasta corrente (ou ao --destino literal). --json ignora --curto.
+//                           "fase FIM --curto" e recusada (rc=2): o custo do plano sai so com "resumo --curto"
 //   --json                  saida em JSON
 //
 // Ligacao uso -> tarefa: Claude Code: o `description` do Agent comeca com P<plano>.F<fase>.T<tarefa>
@@ -261,6 +267,48 @@ export function relatorio(ag, { plano, fase, raiz = '.', data = '' }) {
   return L.join('\n') + '\n';
 }
 
+/** Valor de um grupo para a linha Custo: (PR1): "US$ 1,23"; outra moeda pelo codigo ("BRL 2,00"); sem preco, tokens. */
+export function fmtCurto(g) {
+  const partes = Object.entries(g.valores).sort(([a], [b]) => a.localeCompare(b)).map(([m, v]) => `${m === 'USD' ? 'US$' : m} ${v.toFixed(2).replace('.', ',')}`);
+  if (partes.length === 0) return `saída ${fmtTokens(g.tokens.saida)} tokens (sem preço)`;
+  return partes.join(' + ') + (g.parcial ? ' (parcial)' : '');
+}
+
+/** Linha "  - Custo: <total> · <papel> <valor> · ..." de uma tarefa (id normalizado, ex.: P9.F1.T1), ou "sem uso marcado". */
+export function linhaCustoTarefa(ag, id) {
+  const ls = ag.linhas.filter((l) => l.tarefa === id);
+  if (ls.length === 0) return '  - Custo: sem uso marcado';
+  const porPapel = new Map();
+  for (const l of ls) porPapel.set(l.papel, [...(porPapel.get(l.papel) || []), l]);
+  const partes = [...porPapel.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([p, g]) => `${p} ${fmtCurto(juntar(g))}`);
+  return `  - Custo: ${[fmtCurto(juntar(ls)), ...partes].join(' · ')}`;
+}
+
+function textoJanela(janelas, plano, faseK) {
+  const js = janelas.filter((w) => w.plano === plano && (faseK === null || (w.fase !== null && chaveFase(w.fase) === faseK)));
+  return js.map((w) => {
+    const i = new Date(w.inicio).toISOString().slice(0, 16); const f = new Date(w.fim).toISOString().slice(0, 16);
+    return i.slice(0, 10) === f.slice(0, 10) ? `${i}/${f.slice(11)}` : `${i}/${f}`;
+  }).join('; ');
+}
+
+/**
+ * Bloco de resumo para colar no plano (contrato da P236): "**Custo da fase F2:** ..." (fase) ou "**Custo do plano:** ..."
+ * (plano todo e fase FIM), com "- Por papel", "- Coordenacao" e "- Detalhe". `detalhe`/`planilha` sao { nome, href } ou null.
+ */
+export function blocoCusto(ag, { fase, janelas = [], plano, detalhe = null, planilha = null }) {
+  const doPlano = fase === null || chaveFase(fase) === 'FIM';
+  const medida = ag.coordenacao.total.requisicoes > 0;
+  const rotulo = `**Custo ${doPlano ? 'do plano' : `da fase ${rotuloFase(fase)}`}:**`;
+  if (ag.linhas.length === 0 && !medida) return `${rotulo} sem uso marcado\n`;
+  const L = [`${rotulo} ${fmtCurto(ag.total)} (tarefas ${fmtCurto(ag.totalTarefas)} · coordenação ${medida ? fmtCurto(ag.coordenacao.total) : 'não medida'})`];
+  L.push(`- Por papel: ${ag.porPapel.length ? ag.porPapel.map((p) => `${p.papel} ${fmtCurto(p)}`).join(' · ') : 'sem uso marcado'}`);
+  const j = medida ? textoJanela(janelas, plano, fase === null ? null : chaveFase(fase)) : '';
+  L.push(medida ? `- Coordenação: ${fmtCurto(ag.coordenacao.total)} (sessão principal${j ? `; janela ${j}` : ''})` : '- Coordenação: não medida');
+  if (detalhe) L.push(`- Detalhe: [${detalhe.nome}](${detalhe.href})${planilha ? ` · planilha: [${planilha.nome}](${planilha.href})` : ''}`);
+  return L.join('\n') + '\n';
+}
+
 function planoNumero(arg) {
   const m = /^\d+$/.test(arg) ? [null, arg] : /(?:^|[\\/])P(\d+)-/.exec(arg);
   return m ? Number(m[1]) : null;
@@ -289,7 +337,7 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
   const pos = []; const opt = { janela: [], fonte: [], projeto: [], coordenacao: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--json' || a === '--gravar' || a === '--sem-gravar') opt[a.slice(2)] = true;
+    if (a === '--json' || a === '--gravar' || a === '--sem-gravar' || a === '--curto') opt[a.slice(2)] = true;
     else if (['--transcritos', '--precos', '--sessao', '--codex', '--destino'].includes(a)) opt[a.slice(2)] = argv[++i];
     else if (['--janela', '--fonte', '--projeto', '--coordenacao'].includes(a)) opt[a.slice(2)].push(argv[++i]);
     else pos.push(a);
@@ -297,8 +345,14 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
   const plano = pos[0] ? planoNumero(pos[0]) : null;
   const modo = pos[1];
   const fase = modo === 'fase' && pos[2] ? valorFase(pos[2]) : null;
-  if (plano === null || !['resumo', 'fase'].includes(modo) || (modo === 'fase' && fase === null)) {
-    erro('uso: custo.mjs <plano> resumo | <plano> fase <fase: 1, F1, 3b, FIM> [--fonte claude-code|codex|json:arq|csv:arq] [--transcritos pasta] [--codex pasta] [--projeto pasta] [--precos arquivo] [--sessao id] [--janela P1.F1.T1=ini,fim (ou P1.FIM.T1, P1.F0.D2)] [--coordenacao P1[.F1]=ini,fim] [--destino pasta] [--sem-gravar] [--json]\n');
+  const mt = modo === 'tarefa' && pos[2] ? /^P(\d+)\.(FIM|F\d+[a-zA-Z]?)\.([TD])(\d+)$/.exec(pos[2]) : null;
+  const tarefaId = mt && Number(mt[1]) === plano ? `P${mt[1]}.${rotuloFase(mt[2])}.${mt[3]}${mt[4]}` : null;
+  if (plano === null || !['resumo', 'fase', 'tarefa'].includes(modo) || (modo === 'fase' && fase === null) || (modo === 'tarefa' && tarefaId === null)) {
+    erro('uso: custo.mjs <plano> resumo | <plano> fase <fase: 1, F1, 3b, FIM> | <plano> tarefa <P1.F1.T1> [--curto] [--fonte claude-code|codex|json:arq|csv:arq] [--transcritos pasta] [--codex pasta] [--projeto pasta] [--precos arquivo] [--sessao id] [--janela P1.F1.T1=ini,fim (ou P1.FIM.T1, P1.F0.D2)] [--coordenacao P1[.F1]=ini,fim] [--destino pasta] [--sem-gravar] [--curto] [--json]\n');
+    return 2;
+  }
+  if (opt.curto && modo === 'fase' && chaveFase(fase) === 'FIM') {
+    erro('o custo do plano sai com `resumo --curto`; a fase FIM não tem custo próprio\n');
     return 2;
   }
   let regs; let avisosLeitura;
@@ -313,13 +367,20 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
   if (!tabela) ag.avisos.unshift(`tabela de preços ausente ou ilegível (${opt.precos || '.ai/local/precos-de-modelo.json e .ai/cache/precos-sugeridos.json'}); mostrando só tokens`);
   ag.avisos.unshift(...avisosLeitura);
   const data = new Date().toISOString().slice(0, 10);
+  if (modo === 'tarefa') { saida(linhaCustoTarefa(ag, tarefaId) + '\n'); return 0; } // uma linha para o plano: nao grava relatorio
   const texto = relatorio(ag, { plano, fase, raiz: cwd, data });
+  const dir = opt.destino ? resolve(cwd, opt.destino) : join(cwd, 'docs', 'ai', 'custos');
+  const nome = `P${plano}${fase === null ? '' : `-${rotuloFase(fase)}`}-custo-${data}.md`;
+  const gravar = !opt['sem-gravar'];
   if (opt.json) saida(JSON.stringify({ plano, fase, ...ag }, null, 2) + '\n');
-  else saida(texto);
-  if (!opt['sem-gravar']) {
-    const dir = opt.destino ? resolve(cwd, opt.destino) : join(cwd, 'docs', 'ai', 'custos');
+  else if (opt.curto) {
+    const rel = (n) => (opt.destino ? `${opt.destino.replace(/\\/g, '/').replace(/\/+$/, '')}/${n}` : `docs/ai/custos/${n}`);
+    const planilha = existsSync(join(dir, 'resumo-custos.xlsx')) ? { nome: 'resumo-custos.xlsx', href: rel('resumo-custos.xlsx') } : null;
+    saida(blocoCusto(ag, { fase, janelas: opt.coordenacao.map(lerCoordenacao), plano, detalhe: gravar ? { nome, href: rel(nome) } : null, planilha }));
+  } else saida(texto);
+  if (gravar) {
     mkdirSync(dir, { recursive: true });
-    const arq = join(dir, `P${plano}${fase === null ? '' : `-${rotuloFase(fase)}`}-custo-${data}.md`);
+    const arq = join(dir, nome);
     writeFileSync(arq, texto, 'utf8');
     regenerarIndiceCustos(dir);
     erro(`gravado: ${arq}\n`);
