@@ -20,4 +20,5 @@ Faz o papel do MCP de componentes com poucos tokens. Regra: **nunca invente prop
 
 - Os dados (`data/props.json`) vêm dos tipos TypeScript da versão documentada (ver `SeedGrid/Versoes.md`); se o projeto usa outra versão, confira no pacote instalado.
 - O validador confere nomes, obrigatoriedade, enums e tipos simples; expressão (`{algo}`) só tem a presença conferida. Comportamento e regras de negócio continuam no `API.md`.
+- Formulário: campo mascarado (CPF, CNPJ, CPF/CNPJ, telefone, CEP, e-mail) é ligado ao `react-hook-form` e não leva validação própria (FE-28; o bloqueio do envio vem da versão do pacote que trouxer a T1s da P210, ainda não publicada). No Flutter o campo só bloqueia o envio dentro de `SgForm` com `handleSubmit` (FE-52).
 - Hooks e funções (`toast`, `useSgTime`…) não têm props de componente: use o `API.md` do grupo.

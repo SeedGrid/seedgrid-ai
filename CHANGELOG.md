@@ -4,6 +4,12 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
+### Adicionado
+- **`sg-review` confere o campo SeedGrid sem formulário (pedido do dono em 2026-12-19).** Nova busca mecânica: Flutter, arquivo `.dart` com `SgInputCPF`, `SgInputCNPJ`, `SgInputCPFCNPJ`, `SgInputPhone`, `SgInputPostalCode` ou `SgInputEmail` sem `SgForm`/`handleSubmit` é reportado como `FE-52`; React, validação própria de dígito verificador de CPF/CNPJ fora do componente é reportada como `FE-28`. Sem id novo; trata showcase e testes como falso positivo.
+
+### Alterado
+- **Formulário com campo SeedGrid (P210.T1s/T1t, pedido do dono em 2026-12-19).** `FE-28` (React) e `FE-52` (Flutter) passam a dizer que o campo mascarado só impede o envio de valor inválido dentro de um formulário: no Flutter, `SgForm` + `handleSubmit` (ADR 49; fora do `SgForm` só mostra o erro no blur, sem bloquear); no React, `react-hook-form` (a partir da versão do `@seedgrid/fe-components` que trouxer a T1s, ainda não publicada). As skills `sg-crud-front-flutter`, `sg-crud-front` (com o checklist) e `sg-componente` repetem a exigência em texto curto.
+
 ## [0.10.1] — 2026-12-25
 
 ### Adicionado

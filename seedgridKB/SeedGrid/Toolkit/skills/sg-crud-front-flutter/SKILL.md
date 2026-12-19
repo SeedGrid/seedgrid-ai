@@ -30,6 +30,7 @@ Antes de escrever, leia as notas de Flutter da KB: `SeedGrid-components/flutter/
 
 - `SgFormController(defaultValues)` + `SgForm(onValid)`; cada campo se liga por `name` e `control`. Faça `dispose` do controller.
 - **Sem `setState` de página (ADR 63):** o campo ligado por `name` e `control` guarda o próprio valor; leia no envio (`handleSubmit`) ou com `form.watch('nome')`, e para reagir a uma mudança escute o controller com `ListenableBuilder(listenable: form, builder: ...)`, que reconstrói só aquele trecho. Valor solto fora do formulário (alvo da exclusão, aba, filtro): `ValueNotifier` com `ValueListenableBuilder`. Não use `setState` na tela inteira para isso: ele reconstrói a página. Se um componente só funcionar com valor controlado pela página, avise a `front` em vez de contornar com `setState`.
+- **Todo campo SeedGrid (CPF, CNPJ, CPF/CNPJ, telefone, CEP, e-mail e os demais) vai dentro do `SgForm` e o envio passa por `handleSubmit` (FE-52).** Só assim o valor inválido é bloqueado (contrato da ADR 49): fora do `SgForm` o campo mostra o erro no blur, mas **não bloqueia** o envio, e nunca monte botão solto com `onChanged` próprio. Nenhum componente usa o `Form`/`FormField` nativo do Flutter. Campo `enabled: false`/`readOnly` não bloqueia pela máscara; `required` e `validation` do consumidor continuam valendo. O erro novo aparece só no blur (`validateOnBlur`); `onValidation` segue por tecla e `minLength`/`maxLength`/`minNumberOfWords` não chegam mais a ele.
 - Input certo por tipo: `SgInputText`, `SgInputEmail`, `SgCombobox<String>`, `SgInputCurrency` (valor em string `"0.00"`, converta no submit), `SgToggleSwitch`. Nunca `SgInputText` para número ou dinheiro. Salvar com `SgButtonType.submit`.
 - Obrigatórios por `required: true` e `requiredMessage` no próprio campo; validação própria por `validation` (o `SgRules` e a prop `rules` não existem mais no Flutter); mensagens pelo i18n.
 
@@ -54,6 +55,7 @@ Antes de escrever, leia as notas de Flutter da KB: `SeedGrid-components/flutter/
 - [ ] Confirmação antes de excluir; aviso ao salvar.
 - [ ] Coluna ID com `publicId` curto e copiar (FE-36); ações de linha com lápis e lixeira (FE-37).
 - [ ] Validação dos obrigatórios; input certo por tipo.
+- [ ] Todo campo SeedGrid dentro do `SgForm` e o envio por `handleSubmit` (sem botão solto com `onChanged` próprio) (FE-52).
 - [ ] Textos pelo i18n.
 - [ ] Teste de fluxo: carregar, buscar, editar, criar com validação, excluir com confirmação.
 - [ ] Se for exemplo de showcase: regras do `AGENTS.md` (código 1:1 com o renderizado, `SgPlayground`, Referência de Props, cabeçalho fixo).

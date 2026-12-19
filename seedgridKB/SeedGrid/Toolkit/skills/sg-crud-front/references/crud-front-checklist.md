@@ -18,6 +18,7 @@ Before finishing a CRUD task, verify:
 - `publicId` is used in the edit URL and in the detail/update/delete proxy routes
 - Edit page uses SeedGrid form components
 - Numeric and monetary fields use the right input type, never `SgInputText`: `SgInputCurrency` (`currency="BRL"`, `decimals={2}`) for money; `SgInputNumber` (`decimals={0}`) for integer counts. Verify the field rejects letters at type-time, not only at submit
+- Masked fields (CPF, CNPJ, phone, postal code, e-mail) sit in a `react-hook-form` form and the page has no own validation of them (FE-28)
 - Copy is user-facing, not technical
 - Table loading uses a table-shaped skeleton (`DatatableSkeleton`: header + body rows, column count matching the table), not a single rectangle; row count is capped (e.g. `Math.min(pageSize, 8)`). Edit/form pages may still use a rectangular `SgSkeleton`
 - A list load failure shows `ListLoadError` (with retry) instead of the table, never an empty list
