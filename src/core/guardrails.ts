@@ -75,6 +75,74 @@ export function claudePermissions(): { deny: string[]; ask: string[] } {
 /** Comando do hook de início de sessão do Claude Code (P207.F0.D3). */
 export const SESSION_START_COMMAND = 'node .ai/skills/sg-check-secrets/scripts/ativar-hook.mjs';
 
+/** Hook PreToolUse da trava de sessão por plano (P236.F9.T3/T4) e o hook SubagentStop da fila (D19). Scripts do sg-plan-goal. */
+export const TRAVA_SCRIPT = '.ai/skills/sg-plan-goal/scripts/trava-sessao.mjs';
+export const FILA_SCRIPT = '.ai/skills/sg-plan-goal/scripts/fila-ao-parar.mjs';
+export const TRAVA_COMMAND = `node ${TRAVA_SCRIPT}`;
+export const FILA_COMMAND = `node ${FILA_SCRIPT}`;
+export const TRAVA_MATCHER = 'Agent|Task|Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell';
+
+export interface GuardrailsOptions {
+  /**
+   * Pasta do work (planos); quando conhecida, o comando dos hooks de plano define `SEEDGRID_WORK` (o hook só a acha por cwd, `<cwd>-work` ou essa variável).
+   * Nota: a sintaxe `SEEDGRID_WORK="..." node ...` é de shell POSIX (Git Bash); não vale num hook configurado para PowerShell.
+   * O comando relativo (`node .ai/skills/...`) depende de o cwd do hook ser a raiz do projeto.
+   * PENDÊNCIA (dono): quem passa `{ work }` ainda não existe; `install.ts` (init/update) chama `setupGuardrails` sem ele.
+   * `$`, crase, `%`, aspas e quebras de linha são removidos do caminho (nada que o shell expanda); `\` vira `/`.
+   */
+  work?: string;
+}
+
+type HookEntry = { matcher?: string; hooks?: Array<{ type?: string; command?: string }> };
+
+function escRe(t: string): string {
+  return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** O comando é EXATAMENTE uma das formas do toolkit: a base, ou a base com o prefixo `SEEDGRID_WORK="..."`. Comando do dono (flag, wrapper) não é. */
+function ehDoToolkit(command: unknown, base: string): boolean {
+  return typeof command === 'string' && new RegExp(`^(SEEDGRID_WORK="[^"]*" )?${escRe(base)}$`).test(command);
+}
+
+function comandoComWork(base: string, work?: string): string {
+  if (!work) return base;
+  const limpo = work.replace(/\\/g, '/').replace(/["$`%\r\n]/g, '');
+  return limpo ? `SEEDGRID_WORK="${limpo}" ${base}` : base;
+}
+
+/**
+ * Garante uma entrada do toolkit em `hooks.<evento>`, sem tocar nas do dono. Só reescreve comando que seja exatamente uma forma do toolkit;
+ * comando customizado do dono que cite o script é mantido intacto (e conta como presente). O matcher só é ajustado em entrada só do toolkit.
+ * Devolve quantos itens mudou.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function garantirHookDePlano(hooks: any, evento: string, script: string, command: string, matcher?: string): number {
+  const base = `node ${script}`;
+  const lista: HookEntry[] = hooks[evento] ?? [];
+  hooks[evento] = lista;
+  const dele = lista.find((e) => Array.isArray(e?.hooks) && e.hooks.some((h) => ehDoToolkit(h?.command, base)));
+  if (dele) {
+    let mudou = 0;
+    const h = dele.hooks!.find((x) => ehDoToolkit(x?.command, base))!;
+    if (h.command !== command) {
+      h.command = command;
+      mudou = 1;
+    }
+    if (matcher && dele.hooks!.length === 1 && dele.matcher !== matcher) {
+      dele.matcher = matcher;
+      mudou = 1;
+    }
+    return mudou;
+  }
+  if (lista.some((e) => comScript(e, script))) return 0;
+  lista.push({ ...(matcher ? { matcher } : {}), hooks: [{ type: 'command', command }] });
+  return 1;
+}
+
+function comScript(e: HookEntry, script: string): boolean {
+  return Array.isArray(e?.hooks) && e.hooks.some((h) => typeof h?.command === 'string' && h.command.includes(script));
+}
+
 export interface GuardrailsSetup {
   file: string;
   /** added: acrescentou algo; present: já estava em dia; skipped: nada feito (motivo em `reason`). */
@@ -86,7 +154,7 @@ export interface GuardrailsSetup {
  * `.claude/settings.json` (Claude Code): acrescenta as permissões `deny`/`ask` da lista e o hook SessionStart, sem remover nem
  * reordenar nada que o dono já tenha. Idempotente. Arquivo inválido nunca é alterado.
  */
-async function claudeSettings(projectRoot: string): Promise<GuardrailsSetup> {
+async function claudeSettings(projectRoot: string, opts: GuardrailsOptions = {}): Promise<GuardrailsSetup> {
   const file = '.claude/settings.json';
   const full = path.join(projectRoot, file);
   let raw: string | null = null;
@@ -116,6 +184,10 @@ async function claudeSettings(projectRoot: string): Promise<GuardrailsSetup> {
   }
   if (hooks?.SessionStart !== undefined && !Array.isArray(hooks.SessionStart)) return { file, status: 'skipped', reason: 'hooks.SessionStart inválido; não alterado' };
 
+  for (const ev of ['PreToolUse', 'SubagentStop']) {
+    if (hooks?.[ev] !== undefined && !Array.isArray(hooks[ev])) return { file, status: 'skipped', reason: `hooks.${ev} inválido; não alterado` };
+  }
+
   let added = 0;
   const want = claudePermissions();
   json.permissions = { ...(perm ?? {}) };
@@ -133,7 +205,9 @@ async function claudeSettings(projectRoot: string): Promise<GuardrailsSetup> {
     added += 1;
   }
   json.hooks.SessionStart = ss;
-  if (added === 0) return { file, status: 'present', reason: 'permissões e hook de sessão já em dia' };
+  added += garantirHookDePlano(json.hooks, 'PreToolUse', TRAVA_SCRIPT, comandoComWork(TRAVA_COMMAND, opts.work), TRAVA_MATCHER);
+  added += garantirHookDePlano(json.hooks, 'SubagentStop', FILA_SCRIPT, comandoComWork(FILA_COMMAND, opts.work));
+  if (added === 0) return { file, status: 'present', reason: 'permissões e hooks já em dia' };
   await mkdir(path.dirname(full), { recursive: true });
   await writeFile(full, JSON.stringify(json, null, 2).replace(/\n/g, eol) + eol, 'utf8');
   return { file, status: 'added', reason: `${added} item(ns) acrescentado(s) (lista de ${GUARDRAILS_DATA})` };
@@ -142,13 +216,14 @@ async function claudeSettings(projectRoot: string): Promise<GuardrailsSetup> {
 /**
  * Impõe a lista de comandos perigosos onde a ferramenta oferece permissão por código. Hoje: Claude Code.
  * Codex e as demais ficam com a regra escrita (.ai/rules/guardrails.md, referenciada no AGENTS.md) até haver adaptador.
+ * Limite (P236.F9.T4): os hooks de plano (trava e fila) só são instalados no Claude; o formato da config de hooks do Codex não foi provado na F9.T0.
  */
-export async function setupGuardrails(projectRoot: string, targets: readonly Target[]): Promise<GuardrailsSetup[]> {
+export async function setupGuardrails(projectRoot: string, targets: readonly Target[], opts: GuardrailsOptions = {}): Promise<GuardrailsSetup[]> {
   if (process.env.SEEDGRID_AI_SKIP_GUARDRAILS === '1') return [];
   const out: GuardrailsSetup[] = [];
   if (targets.includes('claude')) {
     try {
-      out.push(await claudeSettings(projectRoot));
+      out.push(await claudeSettings(projectRoot, opts));
     } catch (err) {
       out.push({ file: '.claude/settings.json', status: 'skipped', reason: `erro: ${(err as Error).message.split('\n')[0]}` });
     }
@@ -240,6 +315,23 @@ export async function removerGuardrails(projectRoot: string): Promise<Guardrails
     removed += ss.length - keep.length;
     if (keep.length > 0) json.hooks.SessionStart = keep;
     else delete json.hooks.SessionStart;
+  }
+  for (const [ev, script] of [['PreToolUse', TRAVA_SCRIPT], ['SubagentStop', FILA_SCRIPT]] as const) {
+    const lista = json.hooks?.[ev];
+    if (!Array.isArray(lista)) continue;
+    const keep: HookEntry[] = [];
+    for (const e of lista as HookEntry[]) {
+      const base = `node ${script}`;
+      if (!Array.isArray(e?.hooks) || !e.hooks.some((h) => ehDoToolkit(h?.command, base))) {
+        keep.push(e);
+        continue;
+      }
+      const resto = e.hooks.filter((h) => !ehDoToolkit(h?.command, base));
+      removed += (e.hooks ?? []).length - resto.length;
+      if (resto.length > 0) keep.push({ ...e, hooks: resto });
+    }
+    if (keep.length > 0) json.hooks[ev] = keep;
+    else delete json.hooks[ev];
   }
   if (json.hooks && typeof json.hooks === 'object' && Object.keys(json.hooks).length === 0) delete json.hooks;
   if (removed === 0) return { file, status: 'present', reason: 'nada do toolkit para remover' };
