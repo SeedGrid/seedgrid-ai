@@ -232,6 +232,7 @@
         "SKILL.md",
         "assets/plano-de-tarefas.md",
         "assets/plano-varredura.md",
+        "assets/relatorio-de-agente.md",
         "scripts/controle.mjs",
         "scripts/migrar-marcas.mjs",
         "scripts/varredura-componentes.mjs"

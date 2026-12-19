@@ -41,7 +41,31 @@
 // "n/a <motivo>" ([ ] e [~] = ainda nao feita = problema no [x]); o agente do Revisor tem de ser diferente do agente do Dev (comparado
 // sem maiusculas). No `checklist` e no `fechamento`. `status` e `proximas` mostram em qual das 3 a tarefa aberta esta parada.
 // Plano antigo, sem aidlc >= VERSAO_CUSTO e sem nenhuma das linhas, continua passando. Migracao dos planos abertos: migrar-marcas.mjs.
-import { readFileSync } from 'node:fs';
+//
+// Fila e marcas por comando (D18 e D19; o unico comando que ESCREVE no plano e o `marcar`, e quem o roda e so o documentador):
+//   node controle.mjs <plano.md> fila [dev|revisor|qa] [--json]
+//                                                          o que cada papel pode pegar: dev = tarefa aberta com depende-de [x] e Dev nao
+//                                                          fechado; revisor = Dev fechado e Revisor nao; qa = Dev e Revisor fechados e QA
+//                                                          nao; "fechar" = as 3 fechadas e a tarefa ainda aberta. Sai 0 (e so leitura).
+//   node controle.mjs <plano.md> fila [papel] --aguardar [--timeout seg] [--intervalo seg]
+//                                                          bloqueia no script (sem LLM) ate algum papel ter trabalho (sai 0), o plano fechar
+//                                                          (sai 3) ou estourar o timeout (padrao 1500 s; sai 4); relê o plano a cada
+//                                                          --intervalo (padrao 10 s). Para o Monitor, em execucao sem supervisao.
+//   node controle.mjs <plano.md> marcar <tarefa> dev|revisor|qa --agente <nome> --evidencia <texto> [--substituir] [--package <package.json>]
+//   node controle.mjs <plano.md> marcar <tarefa> revisor|qa --na "<motivo>"    grava "- Revisor|QA: n/a <motivo>"; nunca para dev; motivo obrigatorio;
+//                                                          so se o escreve da tarefa for documentacao (.md), o plano ou nada; mesmas recusas de ordem etc.
+//   node controle.mjs <plano.md> marcar --relatorio <arquivo>    tarefa, papel, agente e evidencia vem do relatorio padrao do agente
+//                                                          (assets/relatorio-de-agente.md); so Veredito "aprovado" grava.
+//                                                          Grava a linha "- Dev|Revisor|QA: [x] <agente> <evidencia>" da tarefa. Recusa (sai 1,
+//                                                          nada muda): tarefa aberta so; Dev antes do depende-de [x]; Revisor antes do Dev; QA antes
+//                                                          do Revisor; Revisor igual ao Dev; marca ja feita com outro conteudo (sem --substituir).
+//                                                          A mesma marca de novo e idempotente. Trava de arquivo (<plano>.lock): marcacoes
+//                                                          simultaneas nao se perdem (token na trava; gravacao atomica por arquivo temporario e rename). Preserva CRLF/LF e BOM.
+//                                                          Evidencia do QA (trava anti-esquecimento, NAO prova que rodou): TODO par "`comando` -> saida" precisa de comando
+//                                                          com mais de uma palavra que exista (package.json, linha Evidencia: de outra tarefa ou escreve da tarefa).
+//                                                          --substituir nao troca marca n/a nem marca com outra posterior ja fechada.
+import { randomBytes } from 'node:crypto';
+import { closeSync, linkSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -456,16 +480,419 @@ export function varredura(texto, completa = false) {
   return { blocos, erros };
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Fila por papel e gravacao das marcas (D18 e D19). Sem LLM, determinístico.
+// ---------------------------------------------------------------------------------------------------------------------
+export const PAPEIS = ['dev', 'revisor', 'qa'];
+const ROTULO_DO_PAPEL = { dev: 'Dev', revisor: 'Revisor', qa: 'QA' };
+const CABECALHO_TAREFA = /^\s*[-*]\s+\[([ x~>?])\]\s+\*\*(\S+?)[\s:—–-]/;
+const emAberto = (t) => (t.estado === ' ' || t.estado === '~') && !ehDecisao(t);
+
+/**
+ * O que cada papel pode pegar agora. dev: tarefa aberta com depende-de [x] e Dev ainda nao fechado (e portao fechado); revisor: Dev
+ * fechado ([x] ou n/a) e Revisor nao; qa: Dev e Revisor fechados e QA nao; fechar: as 3 fechadas e a tarefa ainda aberta (falta o [x]).
+ * Decisao D<n>, [?], [>] e [x] nunca entram.
+ */
+export function fila(plano) {
+  const feitas = new Set(plano.todas.filter((t) => t.estado === 'x').map((t) => t.id));
+  const pt = portao(plano);
+  const r = { dev: [], revisor: [], qa: [], fechar: [], portaoAberto: pt.aberto };
+  for (const t of plano.todas) {
+    if (!emAberto(t)) continue;
+    const item = { id: t.id, estado: t.estado, escreve: t.escreve };
+    const m = t.marcas;
+    if (!fechada(m.Dev)) { if (!pt.aberto && t.dependeDe.every((d) => feitas.has(d))) r.dev.push(item); }
+    else if (!fechada(m.Revisor)) r.revisor.push(item);
+    else if (!fechada(m.QA)) r.qa.push(item);
+    else r.fechar.push(item);
+  }
+  return r;
+}
+
+/** O plano fechou: ha tarefa e todas estao [x] ou [>]. */
+export const planoFechado = (plano) => plano.todas.length > 0 && plano.todas.every((t) => t.estado === 'x' || t.estado === '>');
+
+/** Espera sincrona (sem LLM, sem polling de agente): bloqueia o processo por `ms`. */
+export function dormir(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.max(1, ms)); }
+
+/**
+ * Bloqueia ate algum papel (ou o `papel` pedido) ter trabalho, o plano fechar ou estourar o timeout.
+ * Devolve { resultado: 'trabalho' | 'fechado' | 'timeout', fila }. `ler()` devolve o texto atual do plano (a cada volta).
+ */
+export function aguardarFila(ler, { papel = null, timeoutMs = 1500000, intervaloMs = 10000, agora = Date.now, esperar = dormir } = {}) {
+  const t0 = agora();
+  for (;;) {
+    let plano = null;
+    try { plano = lerPlano(ler()); } catch { plano = null; } // arquivo sendo gravado: tenta na proxima volta
+    if (plano && plano.todas.length) {
+      if (planoFechado(plano)) return { resultado: 'fechado', fila: fila(plano) };
+      const f = fila(plano);
+      const alvo = papel ? f[papel] : [...f.dev, ...f.revisor, ...f.qa, ...f.fechar];
+      if (alvo.length) return { resultado: 'trabalho', fila: f };
+    }
+    if (agora() - t0 >= timeoutMs) return { resultado: 'timeout', fila: plano ? fila(plano) : null };
+    esperar(Math.min(intervaloMs, Math.max(1, timeoutMs - (agora() - t0))));
+  }
+}
+
+// ---- relatorio padrao de agente (assets/relatorio-de-agente.md) -------------------------------------------------------
+
+/**
+ * Le o relatorio padrao: linhas "- Tarefa:", "- Papel:", "- Agente:", "- Veredito:" e as linhas de comando "- `cmd` -> saida".
+ * Devolve { tarefa, papel, agente, veredito, comandos: [{comando, saida}], erros }.
+ */
+export function lerRelatorio(texto) {
+  const r = { tarefa: null, papel: null, agente: null, veredito: null, comandos: [], erros: [] };
+  for (const l of String(texto).replace(/^﻿/, '').split(/\r?\n/)) {
+    const m = /^\s*[-*]\s+(Tarefa|Papel|Agente|Veredito)\s*:\s*(.*)$/i.exec(l);
+    if (m) {
+      const k = m[1].toLowerCase();
+      const v = m[2].trim().replace(/^`|`$/g, '');
+      if (v && !/<[^>]*>/.test(v) && !v.includes(' | ') && r[k] === null) r[k] = v; // placeholder do modelo (<...> ou "a | b") nao conta
+    }
+    const c = /^\s*[-*]\s+(`[^`]+`\s*(?:->|=>|→|:|=)\s*\S.*)$/.exec(l);
+    if (c) r.comandos.push(...comandosDaEvidencia(c[1]));
+  }
+  for (const k of ['tarefa', 'papel', 'agente', 'veredito']) if (!r[k]) r.erros.push(`relatorio sem a linha "- ${k[0].toUpperCase()}${k.slice(1)}:"`);
+  if (r.papel && !PAPEIS.includes(r.papel.toLowerCase())) r.erros.push(`relatorio com Papel "${r.papel}" (use dev, revisor ou qa)`);
+  if (r.veredito && !/^aprovad[oa]$/i.test(r.veredito)) r.erros.push(`relatorio com Veredito "${r.veredito}": so "aprovado" (exato) grava a marca (reprovado ou com ressalva volta ao dev)`);
+  return r;
+}
+
+// ---- evidencia conferivel do QA (D19) ---------------------------------------------------------------------------------
+
+/** Pares comando + saida da evidencia: "`comando` -> saida" (separador ->, =>, → , : ou =; a saida vai ate a proxima crase). */
+export function comandosDaEvidencia(evidencia) {
+  const pares = [];
+  const re = /`([^`]+)`\s*(?:->|=>|→|:|=)\s*(\S[^`]*)/g;
+  for (let m = re.exec(String(evidencia)); m; m = re.exec(String(evidencia))) pares.push({ comando: m[1].trim().replace(/\s+/g, ' '), saida: m[2].trim() });
+  return pares;
+}
+
+const semExt = (p) => p.replace(/\.[A-Za-z0-9]+$/, '');
+/**
+ * O comando existe? Trava anti-esquecimento, NAO prova de que rodou. Vale se (a) aparece, como palavra inteira, em `textoPlano` (o que o
+ * chamador passa: as linhas "Evidencia:" das OUTRAS tarefas do plano, nunca o texto livre); (b) `npm run X`, `npm test`, `pnpm X`, `yarn X`:
+ * X e script do package.json; (c) algum caminho do comando e (ou esta em) um caminho do `escreve` da tarefa (a extensao e ignorada, para
+ * `build-test/.../x.test.js` casar com `tests/x.test.ts`).
+ */
+export function comandoExiste(comando, { textoPlano = '', scripts = {}, escreve = [] } = {}) {
+  const c = String(comando).trim().replace(/\s+/g, ' ');
+  if (!c) return false;
+  if (new RegExp(`(^|[^\\w-])${escReg(c)}($|[^\\w-])`).test(String(textoPlano).replace(/[ \t]+/g, ' '))) return true;
+  const s = /^(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?([\w:.-]+)/.exec(c);
+  if (s && Object.hasOwn(scripts, s[1]) && (/^(?:pnpm|yarn|bun)\s/.test(c) || /^npm\s+run\s/.test(c) || ['test', 'start', 'stop', 'restart'].includes(s[1]))) return true;
+  if (/^npm\s+t\b/.test(c) && Object.hasOwn(scripts, 'test')) return true;
+  for (const tok of c.split(' ')) {
+    if (tok.startsWith('-') || !(tok.includes('/') || /\.[A-Za-z0-9]+$/.test(tok))) continue;
+    const t = tok.replace(/\\/g, '/').replace(/^['"]|['"]$/g, '');
+    for (const p of escreve) {
+      const e = p.replace(/\\/g, '/');
+      if (mesmoCaminho(t, e) || semExt(t.split('/').pop()) === semExt(e.split('/').pop()) && semExt(e.split('/').pop())) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Regra de evidencia do `marcar qa` (trava anti-esquecimento, nao prova que rodou): ha ao menos um par comando + saida colados, TODOS os
+ * comandos existem e nenhum e de uma palavra so. Devolve a lista de erros.
+ */
+export function problemasDaEvidenciaQA(evidencia, contexto) {
+  const pares = comandosDaEvidencia(evidencia);
+  if (!pares.length) return ['evidencia do QA sem comando e saida colados (use "`comando` -> saida", ex.: "`npm test` -> 27/27")'];
+  const uma = pares.filter((p) => !/\s/.test(p.comando));
+  if (uma.length) return [`comando de uma palavra so nao vale como evidencia do QA: ${uma.map((p) => '`' + p.comando + '`').join(', ')} (use o comando completo, com argumento)`];
+  const faltam = pares.filter((p) => !comandoExiste(p.comando, contexto));
+  if (faltam.length) return [`comando(s) da evidencia do QA que nao existem (conferi o package.json, as linhas Evidencia: de outras tarefas e o escreve da tarefa): ${faltam.map((p) => '`' + p.comando + '`').join(', ')}`];
+  return [];
+}
+
+// ---- gravar a marca ---------------------------------------------------------------------------------------------------
+
+const semCr = (l) => l.replace(/\r$/, '');
+const escReg = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Grava a marca `papel` da tarefa `tarefa` no TEXTO do plano. Puro (nao le nem grava arquivo).
+ * Devolve { ok: true, texto, ja } ou { ok: false, erro }. `ja` = a mesma marca ja estava gravada (nada mudou).
+ * Recusa: papel/agente/evidencia invalidos, tarefa ausente/repetida/decisao/nao aberta, ordem errada (Dev -> Revisor -> QA), Revisor igual ao
+ * Dev, Dev com depende-de aberto, marca ja feita com outro conteudo (sem `substituir`) e evidencia de QA sem comando e saida conferiveis.
+ * Preserva CRLF/LF por linha e o BOM; so a linha da marca muda (ou entra).
+ */
+/**
+ * O `escreve` e so documentacao? Cada item: "nada", "este plano" / "o plano" / "plano" (so isso), ou caminho .md que NAO seja regra, papel ou skill:
+ * SKILL.md, qualquer .md sob um diretorio `rules` ou `agents` (.ai/rules, .ai/agents, .claude/agents, .codex/agents...) nao contam, porque
+ * mudam o comportamento dos agentes e passam por revisor e qa. Vazio (nao declarado) ou qualquer outra coisa = nao e so documentacao.
+ */
+export function escreveSoDocumentacao(escreve) {
+  const itens = (escreve ?? []).map((e) => String(e).replace(/[`*]/g, '').trim().replace(/\\/g, '/')).filter(Boolean);
+  if (!itens.length) return false;
+  const docOk = (e) => {
+    if (/^nada$/i.test(e) || /^(?:este plano|o plano|plano)$/i.test(e)) return true;
+    if (!/\.md$/i.test(e)) return false;
+    const partes = e.split('/');
+    if (/^SKILL\.md$/i.test(partes[partes.length - 1])) return false;
+    return !partes.slice(0, -1).some((p) => /^(?:rules|agents)$/i.test(p));
+  };
+  return itens.every(docOk);
+}
+
+export function marcarTexto(texto, { tarefa, papel, agente, evidencia, substituir = false, scripts = {}, na } = {}) {
+  const recusa = (erro) => ({ ok: false, erro });
+  const p = String(papel ?? '').toLowerCase();
+  if (!PAPEIS.includes(p)) return recusa(`papel "${papel}" invalido (use dev, revisor ou qa)`);
+  if (!tarefa) return recusa('informe a tarefa (ex.: P9.F1.T1)');
+  const ehNa = na !== undefined;
+  if (ehNa) {
+    if (p === 'dev') return recusa('--na vale so para revisor e qa, nunca para dev');
+    if (!String(na ?? '').replace(/\s+/g, ' ').trim()) return recusa('--na exige o motivo (texto nao vazio)');
+  } else {
+    if (!agente || !/^[\w.-]+$/.test(agente)) return recusa('informe --agente <nome> (uma palavra: letras, numeros, ponto, hifen ou sublinhado)');
+    if (!String(evidencia ?? '').replace(/\s+/g, ' ').trim()) return recusa('informe --evidencia <texto>');
+  }
+  const ev = ehNa ? String(na).replace(/\s+/g, ' ').trim() : String(evidencia).replace(/\s+/g, ' ').trim();
+  const rot = ROTULO_DO_PAPEL[p];
+
+  const plano = lerPlano(texto);
+  const alvo = plano.todas.filter((t) => t.id === tarefa);
+  if (alvo.length === 0) return recusa(`tarefa ${tarefa} nao encontrada`);
+  if (alvo.length > 1) return recusa(`tarefa ${tarefa} repetida no plano (${alvo.length} vezes)`);
+  const t = alvo[0];
+  if (ehDecisao(t) || t.estado === '?') return recusa(`${tarefa} e decisao do dono: nao tem marcas`);
+
+  // ja gravada? (antes de olhar o estado: repetir a mesma marca e idempotente)
+  const atual = t.marcas[rot];
+  const novoTexto = ev;
+  if (ehNa) { if (atual && atual.tipo === 'na' && atual.texto.replace(/\s+/g, ' ') === novoTexto) return { ok: true, texto, ja: true }; }
+  else if (atual && atual.tipo === 'feita' && norm(atual.agente) === norm(agente) && atual.texto.replace(/\s+/g, ' ') === novoTexto) return { ok: true, texto, ja: true };
+  if (t.estado !== ' ' && t.estado !== '~') return recusa(`${tarefa} esta [${t.estado}]: so tarefa aberta ([ ] ou [~]) recebe marca`);
+  if (ehNa && atual && (atual.tipo === 'feita' || atual.tipo === 'na')) return recusa(`${tarefa}: ${rot} ja esta ${atual.tipo === 'feita' ? `[x] por ${atual.agente}` : 'n/a com outro motivo'}; --na nao troca marca fechada`);
+  if (ehNa && !escreveSoDocumentacao(t.escreve)) return recusa(`${tarefa}: --na so vale para tarefa cujo escreve e documentacao (.md), o plano ou nada; o escreve desta tem outro tipo ou nao foi declarado (${t.escreve.join(', ') || 'vazio'})`);
+  if (atual && atual.tipo === 'na') return recusa(`${tarefa}: ${rot} esta n/a (${atual.texto}); marca n/a nunca e trocada pelo comando`);
+  if (atual && atual.tipo === 'feita' && !substituir) return recusa(`${tarefa}: ${rot} ja esta [x] por ${atual.agente} com outro conteudo (use --substituir para uma nova rodada)`);
+  if (atual && atual.tipo === 'feita' && substituir) {
+    // trocar uma marca ja feita so e seguro enquanto nada depois dela esta fechado (senao a ordem e o revisor-diferente-do-dev ficariam sem conferencia)
+    const depois = ROTULOS_MARCA.slice(ROTULOS_MARCA.indexOf(rot) + 1).filter((r) => fechada(t.marcas[r]));
+    if (depois.length) return recusa(`${tarefa}: nao troco ${rot} com ${depois.join(' e ')} ja fechad${depois.length > 1 ? 'os' : 'o'} (reabra ${depois.join(' e ')} antes)`);
+  }
+
+  // ordem: Dev -> Revisor -> QA
+  const feitas = new Set(plano.todas.filter((x) => x.estado === 'x').map((x) => x.id));
+  const m = t.marcas;
+  if (p === 'dev') {
+    const falta = t.dependeDe.filter((d) => !feitas.has(d));
+    if (falta.length) return recusa(`${tarefa}: Dev antes do depende-de ficar [x] (falta ${falta.join(', ')})`);
+  }
+  if (p === 'revisor' || p === 'qa') {
+    if (!fechada(m.Dev)) return recusa(`${tarefa}: ordem errada, ${rot} antes do Dev (a ordem e Dev -> Revisor -> QA)`);
+  }
+  if (!ehNa && p === 'revisor' && m.Dev.tipo === 'feita' && norm(m.Dev.agente) === norm(agente)) return recusa(`${tarefa}: Revisor igual ao Dev (${agente}); o revisor tem de ser outro agente`);
+  if (p === 'qa' && !fechada(m.Revisor)) return recusa(`${tarefa}: ordem errada, QA antes do Revisor (a ordem e Dev -> Revisor -> QA)`);
+
+  const linhas = texto.split('\n');
+  // localiza a tarefa (so dentro de "## Fase ...", como o lerPlano) e o fim do corpo
+  const cabs = [];
+  let emFase = false;
+  for (let i = 0; i < linhas.length; i++) {
+    const l = semCr(linhas[i]);
+    if (/^##\s+Fase\s+/.test(l)) { emFase = true; continue; }
+    if (/^#{1,2}\s/.test(l)) { emFase = false; continue; }
+    const c = emFase ? CABECALHO_TAREFA.exec(l) : null;
+    if (c) cabs.push({ i, id: c[2].replace(/[*:]+$/, '') });
+  }
+  const k = cabs.findIndex((c) => c.id === tarefa);
+  if (k < 0) return recusa(`tarefa ${tarefa} nao encontrada no texto`);
+  const ini = cabs[k].i;
+  const limite = k + 1 < cabs.length ? cabs[k + 1].i : linhas.length;
+  let ultimo = ini;
+  for (let j = ini + 1; j < limite; j++) {
+    const l = semCr(linhas[j]);
+    if (/^#{1,2}\s/.test(l)) break;
+    if (!l.trim()) continue;
+    if (!/^\s+\S/.test(l)) break;
+    ultimo = j;
+  }
+  const corpoIdx = []; for (let j = ini + 1; j <= ultimo; j++) corpoIdx.push(j);
+  const corpo = corpoIdx.map((j) => semCr(linhas[j]));
+  const indent = indentDoCorpo(corpo) ?? '  ';
+
+  // evidencia conferivel do QA: so valem as linhas "Evidencia:" das outras tarefas (nao o texto livre do plano), o package.json e o escreve
+  if (p === 'qa' && !ehNa) {
+    const textoPlano = plano.todas.filter((x) => x.id !== tarefa).flatMap((x) => x.corpo.filter((l) => /^\s*[-*]\s+Evid[eê]ncia\b/i.test(l))).join('\n');
+    const erros = problemasDaEvidenciaQA(ev, { textoPlano, scripts, escreve: t.escreve });
+    if (erros.length) return recusa(`${tarefa}: ${erros[0]}`);
+  }
+
+  const reLinha = (r) => new RegExp(`^${escReg(indent)}[-*]\\s+${r}[ \\t]*:`);
+  const achar = (r) => {
+    const re = reLinha(r);
+    const idx = corpoIdx.filter((j) => re.test(semCr(linhas[j])));
+    return idx.find((j) => { const v = lerMarca(semCr(linhas[j]).replace(/^[^:]*:[ \t]*/, '')); return v && v.tipo !== 'invalida'; }) ?? idx[0] ?? null;
+  };
+  const cr = linhas[ini].endsWith('\r') ? '\r' : '';
+  const novaLinha = ehNa ? `${indent}- ${rot}: n/a ${ev}` : `${indent}- ${rot}: [x] ${agente} ${ev}`;
+  const existente = achar(rot);
+  if (existente !== null) {
+    linhas[existente] = novaLinha + (linhas[existente].endsWith('\r') ? '\r' : '');
+  } else {
+    const ordem = ROTULOS_MARCA;
+    const pos = ordem.indexOf(rot);
+    const antes = ordem.slice(0, pos).map(achar).filter((x) => x !== null);
+    const depois = ordem.slice(pos + 1).map(achar).filter((x) => x !== null);
+    let onde;
+    if (antes.length) onde = Math.max(...antes) + 1;
+    else if (depois.length) onde = Math.min(...depois);
+    else {
+      const reEv = new RegExp(`^${escReg(indent)}[-*]\\s+Evid[eê]ncia\\b`, 'i');
+      const ev0 = corpoIdx.find((j) => reEv.test(semCr(linhas[j])));
+      onde = ev0 !== undefined ? ev0 : ultimo + 1;
+    }
+    // ultima linha do arquivo sem fim de linha: ela ganha o \r antes da nova (a nova fica sem, o arquivo segue sem fim de linha)
+    if (onde === linhas.length && cr) { if (!linhas[onde - 1].endsWith('\r')) linhas[onde - 1] += '\r'; linhas.splice(onde, 0, novaLinha); }
+    else linhas.splice(onde, 0, novaLinha + cr);
+  }
+  const novo = linhas.join('\n');
+  // conferencia: o plano regravado tem de ler a marca do jeito que foi pedida
+  const depoisDe = lerPlano(novo).todas.find((x) => x.id === tarefa);
+  const lida = depoisDe && depoisDe.marcas[rot];
+  if (!lida || lida.tipo !== (ehNa ? 'na' : 'feita') || (!ehNa && norm(lida.agente) !== norm(agente))) return recusa(`${tarefa}: nao consegui gravar a marca ${rot} no formato esperado (nada foi alterado)`);
+  return { ok: true, texto: novo, ja: false };
+}
+
+/** Quebra a trava velha (mtime > velhaMs) com rename atomico; se o que foi renomeado nao era a trava vista como velha (outro a refez), devolve-a. */
+function quebrarTravaVelha(lock, velhaMs) {
+  let visto;
+  try { if (Date.now() - statSync(lock).mtimeMs <= velhaMs) return; visto = readFileSync(lock, 'utf8'); } catch { return; }
+  const aparte = `${lock}.velha-${process.pid}-${randomBytes(4).toString('hex')}`;
+  try { renameSync(lock, aparte); } catch { return; } // outro quebrou antes de mim
+  let lido = null;
+  try { lido = readFileSync(aparte, 'utf8'); } catch { /* sumiu */ }
+  if (lido !== visto) { try { linkSync(aparte, lock); } catch { /* o lugar ja foi retomado */ } } // peguei a trava nova de outro: devolvo
+  try { unlinkSync(aparte); } catch { /* ja removida */ }
+}
+
+/**
+ * Executa `fn({ minha })` com a trava de arquivo `<arquivo>.lock`: criada com `wx` e com um token (pid + aleatorio) dentro; so quem a criou a
+ * remove (o `finally` confere o token); trava velha (> velhaMs, padrao 30 s) e quebrada por rename atomico, sem apagar a nova de outro.
+ * `minha()` diz se a trava ainda e desta execucao.
+ */
+export function comTrava(arquivo, fn, { esperaMs = 15000, velhaMs = 30000 } = {}) {
+  const lock = `${arquivo}.lock`;
+  const token = `${process.pid}-${randomBytes(8).toString('hex')}`;
+  const t0 = Date.now();
+  for (;;) {
+    try { const fd = openSync(lock, 'wx'); try { writeSync(fd, token); } finally { closeSync(fd); } break; } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      quebrarTravaVelha(lock, velhaMs);
+      if (Date.now() - t0 > esperaMs) throw new Error(`plano travado por outra marcacao (${lock})`);
+      dormir(20 + Math.floor(Math.random() * 30));
+    }
+  }
+  const minha = () => { try { return readFileSync(lock, 'utf8') === token; } catch { return false; } };
+  try { return fn({ minha }); } finally { if (minha()) { try { unlinkSync(lock); } catch { /* ja removida */ } } }
+}
+
+/** Grava o texto de forma atomica: arquivo temporario na mesma pasta e rename (tenta de novo se o Windows segurar o destino por um instante). */
+export function gravarAtomico(arquivo, texto) {
+  const tmp = `${arquivo}.${process.pid}-${randomBytes(4).toString('hex')}.tmp`;
+  try {
+    writeFileSync(tmp, texto, 'utf8');
+    for (let i = 0; ; i++) {
+      try { renameSync(tmp, arquivo); return; } catch (e) { if (i >= 8 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e; dormir(25); }
+    }
+  } catch (e) { try { unlinkSync(tmp); } catch { /* nada a limpar */ } throw e; }
+}
+
+/** Opcoes de linha de comando: `comValor` consomem o proximo argumento, `booleanas` nao; o resto e posicional. */
+function lerOpcoes(args, comValor, booleanas) {
+  const o = { pos: [], invalidas: [] };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (comValor.includes(a)) { if (i + 1 >= args.length) o.invalidas.push(`${a} sem valor`); else o[a] = args[++i]; }
+    else if (booleanas.includes(a)) o[a] = true;
+    else if (a.startsWith('--')) o.invalidas.push(`opcao desconhecida ${a}`);
+    else o.pos.push(a);
+  }
+  return o;
+}
+
+function lerScripts(caminho) {
+  try { const s = JSON.parse(readFileSync(caminho, 'utf8')).scripts; return s && typeof s === 'object' ? s : {}; } catch { return {}; }
+}
+
+function comandoMarcar(arquivo, resto) {
+  const o = lerOpcoes(resto, ['--agente', '--evidencia', '--relatorio', '--package', '--na'], ['--substituir']);
+  if (o.invalidas.length) { console.error(`[marcar] ${o.invalidas.join('; ')}`); return 2; }
+  if (o['--na'] !== undefined && (o['--relatorio'] || o['--agente'] || o['--evidencia'])) { console.error('[marcar] --na nao se combina com --relatorio, --agente nem --evidencia'); return 2; }
+  let tarefa = o.pos[0]; let papel = o.pos[1]; let agente = o['--agente']; let evidencia = o['--evidencia'];
+  if (o['--relatorio']) {
+    let rel;
+    try { rel = lerRelatorio(readFileSync(o['--relatorio'], 'utf8')); } catch { console.error(`[marcar] nao consegui ler o relatorio ${o['--relatorio']}`); return 2; }
+    if (rel.erros.length) { for (const e of rel.erros) console.error(`[marcar] recusado: ${e}`); return 1; }
+    if (tarefa && tarefa !== rel.tarefa) { console.error(`[marcar] recusado: o relatorio e da tarefa ${rel.tarefa}, nao de ${tarefa}`); return 1; }
+    if (papel && papel.toLowerCase() !== rel.papel.toLowerCase()) { console.error(`[marcar] recusado: o relatorio e do papel ${rel.papel}, nao de ${papel}`); return 1; }
+    tarefa = rel.tarefa; papel = rel.papel;
+    agente = agente ?? rel.agente;
+    evidencia = evidencia ?? [`${rel.veredito}`, ...rel.comandos.map((c) => `\`${c.comando}\` -> ${c.saida}`)].join('; ');
+  }
+  const scripts = lerScripts(o['--package'] ?? 'package.json');
+  let r;
+  try {
+    r = comTrava(arquivo, ({ minha }) => {
+      const texto = readFileSync(arquivo, 'utf8');
+      const atraso = Number(process.env.SG_CONTROLE_ATRASO_MS) || 0; // gancho de teste: alarga a janela da corrida
+      if (atraso) dormir(atraso);
+      const res = marcarTexto(texto, { tarefa, papel, agente, evidencia, substituir: o['--substituir'] === true, scripts, na: o['--na'] });
+      if (res.ok && !res.ja) { if (!minha()) throw new Error('a trava do plano foi perdida; nada foi gravado, tente de novo'); gravarAtomico(arquivo, res.texto); }
+      return res;
+    });
+  } catch (e) { console.error(`[marcar] ${e.message}`); return 1; }
+  if (!r.ok) { console.error(`[marcar] recusado: ${r.erro}`); return 1; }
+  console.log(`[marcar] ${tarefa} ${ROTULO_DO_PAPEL[papel.toLowerCase()]}: ${r.ja ? 'ja estava gravada (nada mudou)' : o['--na'] !== undefined ? 'gravada (n/a)' : `gravada (${agente})`}`);
+  return 0;
+}
+
+function imprimirFila(f, papel) {
+  const dizer = (nome, itens) => console.log(`fila ${nome} (${itens.length}): ${itens.map((i) => i.id + (i.estado === '~' ? ' (em andamento)' : '')).join(', ') || '-'}`);
+  if (f.portaoAberto && (!papel || papel === 'dev')) console.log('[aviso] portao de decisoes aberto: a fila do dev fica vazia ate o portao fechar');
+  for (const p of papel ? [papel] : PAPEIS) dizer(p, f[p]);
+  if (!papel) dizer('fechar [x] (as 3 marcas fechadas; falta o [x] da tarefa, do documentador)', f.fechar);
+}
+
+function comandoFila(arquivo, resto, texto) {
+  const o = lerOpcoes(resto, ['--timeout', '--intervalo'], ['--aguardar', '--json']);
+  if (o.invalidas.length) { console.error(`[fila] ${o.invalidas.join('; ')}`); return 2; }
+  const papel = o.pos[0] ? o.pos[0].toLowerCase() : null;
+  if (o.pos.length > 1 || (papel && !PAPEIS.includes(papel))) { console.error('[fila] uso: fila [dev|revisor|qa] [--aguardar [--timeout seg] [--intervalo seg]] [--json]'); return 2; }
+  if (!o['--aguardar']) {
+    const f = fila(lerPlano(texto));
+    if (o['--json']) console.log(JSON.stringify(papel ? { [papel]: f[papel], portaoAberto: f.portaoAberto } : f, null, 2));
+    else imprimirFila(f, papel);
+    return 0;
+  }
+  const seg = (v, padrao) => { const n = Number(v); return v === undefined || !Number.isFinite(n) || n < 0 ? padrao : n; };
+  const r = aguardarFila(() => readFileSync(arquivo, 'utf8'), { papel, timeoutMs: seg(o['--timeout'], 1500) * 1000, intervaloMs: Math.max(50, seg(o['--intervalo'], 10) * 1000) });
+  if (o['--json']) console.log(JSON.stringify(r, null, 2));
+  else {
+    if (r.fila) imprimirFila(r.fila, papel);
+    console.log(`[fila] aguardar: ${{ trabalho: 'ha trabalho', fechado: 'plano fechado', timeout: 'timeout, sem trabalho novo' }[r.resultado]}`);
+  }
+  return { trabalho: 0, fechado: 3, timeout: 4 }[r.resultado];
+}
+
 function main(argv) {
   const [arquivo, cmd, ...resto] = argv;
   if (!arquivo || !cmd) {
-    console.error('Uso: controle.mjs <plano.md> status | checklist <fase> [--completa [--exceto-decisoes]] | pendencias | varredura [--completa] | fechamento | portao | proximas [--max N] [--json] [--sem-portao]');
+    console.error('Uso: controle.mjs <plano.md> status | checklist <fase> [--completa [--exceto-decisoes]] | pendencias | varredura [--completa] | fechamento | portao | proximas [--max N] [--json] [--sem-portao] | fila [dev|revisor|qa] [--aguardar] | marcar <tarefa> dev|revisor|qa --agente <nome> --evidencia <texto>');
     return 2;
   }
   let texto;
   try { texto = readFileSync(arquivo, 'utf8'); } catch { console.error(`nao consegui ler ${arquivo}`); return 2; }
   const plano = lerPlano(texto);
   if (plano.todas.length === 0) { console.error('nenhuma tarefa no formato "- [ ] **ID Titulo**" dentro de "## Fase ..."'); return 2; }
+  if (cmd === 'fila') return comandoFila(arquivo, resto, texto);
+  if (cmd === 'marcar') return comandoMarcar(arquivo, resto);
   if (cmd === 'status') {
     if (!plano.aidlc) console.error('[aviso] plano sem "aidlc:" no cabecalho (copie o contentVersion de .ai/toolkit-lock.json)');
     else console.log(`AIDLC do plano: ${plano.aidlc}`);

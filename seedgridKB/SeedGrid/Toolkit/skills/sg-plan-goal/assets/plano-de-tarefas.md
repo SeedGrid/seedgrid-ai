@@ -34,7 +34,7 @@ Ordem das fases, série e paralelo vêm da seção "Ordem de execução" abaixo:
 
 ## Definição de pronto (vale para toda tarefa)
 
-Testes verdes, commit, as 3 marcas `Dev:`, `Revisor:` e `QA:` fechadas (`[x] <agente> <evidência>` ou `n/a <motivo>`; o revisor é outro agente que não o dev; o `controle.mjs` cobra com `aidlc` 0.10.0 ou maior), linha `Evidencia:` preenchida, linha `Custo:` preenchida (com `aidlc` 0.10.0 ou maior o `controle.mjs` cobra; `Custo: sem uso marcado` é aceito), documentação e KB atualizadas, checklist da tarefa todo `[x]` (ou `n/a` com motivo). **Durante o plano só commit.** Push e merge só no fim e só com autorização do dono (exceção já autorizada: as KBs e o work).
+Testes verdes, commit, as 3 marcas `Dev:`, `Revisor:` e `QA:` fechadas (`[x] <agente> <evidência>` ou `n/a <motivo>`; o revisor é outro agente que não o dev; o `controle.mjs` cobra com `aidlc` 0.10.0 ou maior; o `documentador` grava cada marca com `controle.mjs <plano> marcar`, e a fila de cada papel é `controle.mjs <plano> fila`), linha `Evidencia:` preenchida, linha `Custo:` preenchida (com `aidlc` 0.10.0 ou maior o `controle.mjs` cobra; `Custo: sem uso marcado` é aceito), documentação e KB atualizadas, checklist da tarefa todo `[x]` (ou `n/a` com motivo). **Durante o plano só commit.** Push e merge só no fim e só com autorização do dono (exceção já autorizada: as KBs e o work).
 
 ## Como o goal corre (vale para o plano inteiro)
 
