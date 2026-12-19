@@ -34,7 +34,7 @@ Ordem das fases, série e paralelo vêm da seção "Ordem de execução" abaixo:
 
 ## Definição de pronto (vale para toda tarefa)
 
-Testes verdes, commit, linha `Evidencia:` preenchida, documentação e KB atualizadas, checklist da tarefa todo `[x]` (ou `n/a` com motivo). **Durante o plano só commit.** Push e merge só no fim e só com autorização do dono (exceção já autorizada: as KBs e o work).
+Testes verdes, commit, linha `Evidencia:` preenchida, linha `Custo:` preenchida (com `aidlc` 0.10.0 ou maior o `controle.mjs` cobra; `Custo: sem uso marcado` é aceito), documentação e KB atualizadas, checklist da tarefa todo `[x]` (ou `n/a` com motivo). **Durante o plano só commit.** Push e merge só no fim e só com autorização do dono (exceção já autorizada: as KBs e o work).
 
 ## Como o goal corre (vale para o plano inteiro)
 
@@ -90,17 +90,26 @@ Aceite da fase: <condição verificável>.
   - Aceite: <critério observável>
   - Testes: <unitários e de integração>
   - Evidencia: <comando, teste ou hash; preencha só ao marcar [x]>
+  - Custo: <ao marcar [x], cole a linha de `node .ai/skills/sg-custo/scripts/custo.mjs <plano> tarefa <id> --curto`, ex.: US$ 0,42 · front-componentes US$ 0,30 · documentador US$ 0,12; sem uso marcado: `Custo: sem uso marcado`>
   - Pendencia: <só se não terminou. Motivo: ...; Quem resolve: ...; Desde: AAAA-MM-DD>
 
 - [ ] **P000.F1.T2 <Título curto>** (`depende-de`: P000.F1.T1; `escreve`: docs/)
   - Modo: paralelo (onda 2)
   - Aceite: <critério observável>
+  - Evidencia: <preencha só ao marcar [x]>
+  - Custo: <preencha só ao marcar [x]>
+
+**Custo da fase F1:** <ao fechar a fase, cole o bloco de `custo.mjs <plano> fase 1 --curto`: valor total (tarefas · coordenação), `- Por papel:`, `- Coordenação:`, `- Detalhe:` com o relatório em `docs/ai/custos/` e a planilha>
 
 ## Fase 2 — <nome>
 
 - [ ] **P000.F2.T1 <Título curto>** (`depende-de`: P000.F1.T1, P000.F1.T2; `escreve`: src/outro/)
   - Modo: série (onda 3)
   - Aceite: <critério observável>
+  - Evidencia: <preencha só ao marcar [x]>
+  - Custo: <preencha só ao marcar [x]>
+
+**Custo da fase F2:** <ao fechar a fase, cole o bloco de `custo.mjs <plano> fase 2 --curto`>
 
 ## Fase FIM — Conferência e fechamento
 
@@ -111,14 +120,23 @@ Aceite da fase: todos os checklists conferidos; só ficam abertos itens com `Pen
   - Item `[ ]` ou `[~]` **sem** `Pendencia:` foi pulado: **volta ao ciclo** (reabrir a tarefa, executar, conferir de novo). Repetir até não restar item pulado.
   - Item `[x]` sem `Evidencia:` ou sem "Quem conferiu" volta para `[ ]`.
   - Aceite: nenhuma tarefa nem linha da varredura em `[ ]`/`[~]` sem `Pendencia:`; as saídas dos comandos coladas na evidência.
+  - Evidencia: <preencha só ao marcar [x]>
+  - Custo: <preencha só ao marcar [x]>
 
 - [ ] **P000.FIM.T2 Repassar as pendências ao dono** (`depende-de`: P000.FIM.T1; `escreve`: este plano)
   - Listar, em tabela (Item | Motivo da pendência | Quem resolve | O que destrava), tudo que ficou com `Pendencia:`, mais as perguntas `[?]` (`controle.mjs <plano> pendencias`). Entregar ao dono no chat.
   - Aceite: tabela entregue; cada pendência tem motivo e responsável; nada pendente sem constar.
+  - Evidencia: <preencha só ao marcar [x]>
+  - Custo: <preencha só ao marcar [x]>
 
-- [ ] **P000.FIM.T3 Fechar o plano** (`depende-de`: P000.FIM.T2; `escreve`: este plano)
+- [ ] **P000.FIM.T3 Fechar o plano (e rodar o custo do plano)** (`depende-de`: P000.FIM.T2; `escreve`: este plano)
   - Com tudo resolvido: `status: concluido`, `fechado-por` preenchido, plano arquivado, índice regerado. Com pendências do dono: o plano fica `em-andamento` **só com os itens pendentes abertos** (todo o resto resolvido) ou, por decisão do dono, as pendências vão para plano novo (`[>]` com o destino).
-  - Aceite: `status` coerente com a situação; `INDEX.md` conferido.
+  - Antes de fechar: rodar o custo do plano (`node .ai/skills/sg-custo/scripts/custo.mjs <plano> resumo --curto`), colar o bloco em `**Custo do plano:**` no fim desta fase e regerar a planilha `docs/ai/custos/resumo-custos.xlsx` (`seedgrid-ai custo consolidar`).
+  - Aceite: `status` coerente com a situação; `INDEX.md` conferido; `**Custo do plano:**` preenchido.
+  - Evidencia: <preencha só ao marcar [x]>
+  - Custo: <preencha só ao marcar [x]>
+
+**Custo do plano:** <ao fechar o plano, cole o bloco de `custo.mjs <plano> resumo --curto`>
 
 ## Como o executor usa este plano
 
