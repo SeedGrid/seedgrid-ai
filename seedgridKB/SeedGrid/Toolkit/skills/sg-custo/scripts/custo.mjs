@@ -19,6 +19,9 @@
 //                           atribui a uma tarefa o uso SEM MARCA que nao e de subagente (sessao principal do Claude, sessao do
 //                           Codex sem marca no titulo, linhas genericas) entre dois instantes ISO (repetivel). Filtra so por
 //                           horario: numa pasta com varias sessoes use junto com --sessao
+//   --coordenacao P1[.F1]=<inicio>,<fim>   (repetivel) atribui a coordenacao do plano (ou da fase) o uso SEM MARCA fora de
+//                           subagente nessa janela; preenche a linha "Coordenacao" de "## Por papel" (sempre presente; sem
+//                           coordenacao medida diz "nao medida"), que entra no total como parcela separada. O que sobra sem tarefa e sem janela e a "Coordenacao geral"
 //   --gravar                aceito por compatibilidade; gravar em docs/ai/custos/ (com INDEX.md) e' o padrao desde o P231
 //   --destino <pasta>       grava o relatorio e o INDEX.md nessa pasta (relativa a pasta atual); sem a opcao, docs/ai/custos/
 //   --sem-gravar            so imprime, nao grava nada (vence --gravar e --destino)
@@ -55,6 +58,26 @@ export function lerJanela(texto) {
   const inicio = Date.parse(m[5]); const fim = Date.parse(m[6]);
   if (Number.isNaN(inicio) || Number.isNaN(fim)) throw new Error(`--janela com data invalida: ${texto}`);
   return { tarefa: `P${m[1]}.${rotuloFase(m[2])}.${m[3]}${m[4]}`, plano: Number(m[1]), fase: valorFase(m[2]), inicio, fim };
+}
+
+/** `--coordenacao P<n>[.F<f>]=<inicio>,<fim>`: recurso para sessoes sem `sessoes-coordenacao` (D3/D14 (c)). */
+export function lerCoordenacao(texto) {
+  const m = /^P(\d+)(?:\.(FIM|F\d+[a-zA-Z]?))?=([^,]+),(.+)$/.exec(texto);
+  if (!m) throw new Error(`--coordenacao invalida: ${texto} (esperado P<plano>[.F<fase>]=<inicio>,<fim>)`);
+  const inicio = Date.parse(m[3]); const fim = Date.parse(m[4]);
+  if (Number.isNaN(inicio) || Number.isNaN(fim)) throw new Error(`--coordenacao com data invalida: ${texto}`);
+  return { plano: Number(m[1]), fase: m[2] ? valorFase(m[2]) : null, inicio, fim };
+}
+
+/** Marca (em `r.coordenacao`) o uso sem tarefa e fora de subagente que cai numa janela de coordenacao. Nao mexe em plano/fase/tarefa. */
+export function aplicarCoordenacao(regs, janelas) {
+  for (const r of regs) {
+    if (r.tarefa || r.subagente) continue;
+    const t = Date.parse(r.timestamp);
+    const j = janelas.find((w) => t >= w.inicio && t <= w.fim);
+    if (j) r.coordenacao = { plano: j.plano, fase: j.fase };
+  }
+  return regs;
 }
 
 /**
@@ -117,14 +140,25 @@ function avisosDeSemPreco(semPreco) {
 }
 
 /** Soma por tarefa, ferramenta, papel e modelo. Uso sem tarefa do plano fica fora das somas (aparece em `semTarefa`). */
-export function agregar(regs, tabela, plano, fase = null) {
+export function agregar(regs, tabela, plano, fase = null, { papel = false } = {}) {
   const semPreco = new Map(); // modelo -> dias sem preco (um aviso por modelo, nao um por dia)
   const porTarefa = new Map();
   const semTarefa = { principal: novoGrupo(), subagentes: novoGrupo() };
   const faseK = fase === null ? null : chaveFase(fase);
+  const coord = new Map(); // fase da coordenacao (ou null = do plano todo) -> grupo
   for (const r of regs) {
     const doPlano = r.plano === plano && (faseK === null || chaveFase(r.fase) === faseK);
     const { valor, moeda, aviso } = precificar(r, tabela);
+    if (papel && !r.tarefa && !r.subagente && r.coordenacao && r.coordenacao.plano === plano) {
+      const cf = r.coordenacao.fase;
+      if (faseK === null || (cf !== null && chaveFase(cf) === faseK)) {
+        const k = cf === null ? '' : chaveFase(cf);
+        if (!coord.has(k)) coord.set(k, { fase: cf, ...novoGrupo() });
+        somarEm(coord.get(k), r.tokens, valor, moeda);
+        if (aviso) { if (!semPreco.has(r.modelo)) semPreco.set(r.modelo, new Set()); semPreco.get(r.modelo).add(r.timestamp.slice(0, 10) || 'data desconhecida'); }
+        continue;
+      }
+    }
     if (aviso && doPlano) { if (!semPreco.has(r.modelo)) semPreco.set(r.modelo, new Set()); semPreco.get(r.modelo).add(r.timestamp.slice(0, 10) || 'data desconhecida'); }
     if (!doPlano) {
       if (r.plano === null && fase === null) somarEm(r.subagente ? semTarefa.subagentes : semTarefa.principal, r.tokens, valor, moeda);
@@ -143,7 +177,22 @@ export function agregar(regs, tabela, plano, fase = null) {
     chaveFm.set(k, [...(chaveFm.get(k) || []), l]);
   }
   const porFerramenta = [...chaveFm.entries()].map(([k, ls]) => ({ ferramenta: ls[0].ferramenta, modelo: ls[0].modelo, ...juntar(ls) }));
-  return { linhas, fases, porFerramenta, total: juntar(linhas), semTarefa, avisos: avisosDeSemPreco(semPreco) };
+  const resultado = { linhas, fases, porFerramenta, total: juntar(linhas), semTarefa, avisos: avisosDeSemPreco(semPreco) };
+  if (!papel) return resultado;
+  const porPapelDe = (ls) => {
+    const m = new Map();
+    for (const l of ls) m.set(l.papel, [...(m.get(l.papel) || []), l]);
+    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([p, g]) => ({ papel: p, ...juntar(g) }));
+  };
+  const grupos = [...coord.values()].sort((a, b) => (a.fase === null ? -1 : b.fase === null ? 1 : compararFase(a.fase, b.fase)));
+  const totalCoord = juntar(grupos);
+  resultado.fases = resultado.fases.map((f) => ({ ...f, porPapel: porPapelDe(linhas.filter((l) => l.fase === f.fase)), coordenacao: coord.get(chaveFase(f.fase)) || null }));
+  resultado.porPapel = porPapelDe(linhas);
+  resultado.totalTarefas = resultado.total;
+  resultado.coordenacao = { total: totalCoord, fases: grupos, geral: fase === null ? semTarefa.principal : null };
+  resultado.total = juntar([resultado.total, totalCoord]); // D3: a coordenacao entra no total, como parcela separada
+  resultado.avisos = avisosDeSemPreco(semPreco);
+  return resultado;
 }
 
 /** Regrava docs/ai/custos/INDEX.md a partir dos arquivos que já existem na pasta (nunca guarda estado à parte). */
@@ -191,7 +240,20 @@ export function relatorio(ag, { plano, fase, raiz = '.', data = '' }) {
     L.push('', '## Por ferramenta e modelo', '', '| Ferramenta | Modelo | Entrada | Saída | Cache lido | Cache criado | Valor |', '|---|---|---:|---:|---:|---:|---:|');
     for (const x of ag.porFerramenta) L.push(`| ${x.ferramenta} | ${x.modelo} | ${colunasTokens(x)} | ${fmtValor(x)} |`);
   }
+  if (ag.porPapel) {
+    L.push('', '## Por papel', '', '| Fase | Papel | Entrada | Saída | Cache lido | Cache criado | Valor |', '|---|---|---:|---:|---:|---:|---:|');
+    for (const f of ag.fases) {
+      for (const p of f.porPapel) L.push(`| ${rotuloFase(f.fase)} | ${p.papel} | ${colunasTokens(p)} | ${fmtValor(p)} |`);
+      if (f.coordenacao) L.push(`| ${rotuloFase(f.fase)} | Coordenação | ${colunasTokens(f.coordenacao)} | ${fmtValor(f.coordenacao)} |`);
+    }
+    for (const p of ag.porPapel) L.push(`| Total | ${p.papel} | ${colunasTokens(p)} | ${fmtValor(p)} |`);
+    const doPlano = ag.coordenacao.fases.find((c) => c.fase === null);
+    if (doPlano) L.push(`| Plano | Coordenação | ${colunasTokens(doPlano)} | ${fmtValor(doPlano)} |`);
+    L.push(`| Total | Coordenação | ${colunasTokens(ag.coordenacao.total)} | ${ag.coordenacao.total.requisicoes > 0 ? fmtValor(ag.coordenacao.total) : 'Coordenação: não medida'} |`);
+  }
   L.push('', `**Total do plano:** entrada ${fmtTokens(ag.total.tokens.entrada)} · saída ${fmtTokens(ag.total.tokens.saida)} · cache lido ${fmtTokens(ag.total.tokens.cache_lido)} · cache criado ${fmtTokens(criado(ag.total))} · valor ${fmtValor(ag.total)}${ag.total.parcial ? ' — total PARCIAL: faltou preço' : ''}`);
+  if (ag.porPapel) L.push('', ag.coordenacao.total.requisicoes > 0 ? `Tarefas: ${fmtValor(ag.totalTarefas)} + coordenação: ${fmtValor(ag.coordenacao.total)} = ${fmtValor(ag.total)}.` : `Tarefas: ${fmtValor(ag.totalTarefas)} + coordenação: não medida.`);
+  if (ag.coordenacao?.geral && ag.coordenacao.geral.requisicoes > 0 && ag.coordenacao.total.requisicoes > 0) L.push('', `Coordenação geral (fora do total): ${ag.coordenacao.geral.requisicoes} requisições, entrada ${fmtTokens(ag.coordenacao.geral.tokens.entrada)}, saída ${fmtTokens(ag.coordenacao.geral.tokens.saida)}, valor ${fmtValor(ag.coordenacao.geral)}.`);
   const resto = (g) => `${g.requisicoes} requisições, saída ${fmtTokens(g.tokens.saida)}, cache lido ${fmtTokens(g.tokens.cache_lido)}`;
   if (ag.semTarefa.principal.requisicoes > 0) L.push('', `Uso sem tarefa atribuída, fora de subagente (fora das somas acima; use --janela e --sessao, ou a marca no título da sessão do Codex): ${resto(ag.semTarefa.principal)}.`);
   if (ag.semTarefa.subagentes.requisicoes > 0) L.push('', `Subagentes sem marca P<plano>.F<fase>.T<tarefa> no description (fora das somas acima): ${resto(ag.semTarefa.subagentes)}.`);
@@ -224,19 +286,19 @@ export function coletarFontes(opt, cwd, home = undefined) {
 }
 
 export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) => process.stdout.write(s), erro = (s) => process.stderr.write(s) } = {}) {
-  const pos = []; const opt = { janela: [], fonte: [], projeto: [] };
+  const pos = []; const opt = { janela: [], fonte: [], projeto: [], coordenacao: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--json' || a === '--gravar' || a === '--sem-gravar') opt[a.slice(2)] = true;
     else if (['--transcritos', '--precos', '--sessao', '--codex', '--destino'].includes(a)) opt[a.slice(2)] = argv[++i];
-    else if (['--janela', '--fonte', '--projeto'].includes(a)) opt[a.slice(2)].push(argv[++i]);
+    else if (['--janela', '--fonte', '--projeto', '--coordenacao'].includes(a)) opt[a.slice(2)].push(argv[++i]);
     else pos.push(a);
   }
   const plano = pos[0] ? planoNumero(pos[0]) : null;
   const modo = pos[1];
   const fase = modo === 'fase' && pos[2] ? valorFase(pos[2]) : null;
   if (plano === null || !['resumo', 'fase'].includes(modo) || (modo === 'fase' && fase === null)) {
-    erro('uso: custo.mjs <plano> resumo | <plano> fase <fase: 1, F1, 3b, FIM> [--fonte claude-code|codex|json:arq|csv:arq] [--transcritos pasta] [--codex pasta] [--projeto pasta] [--precos arquivo] [--sessao id] [--janela P1.F1.T1=ini,fim (ou P1.FIM.T1, P1.F0.D2)] [--destino pasta] [--sem-gravar] [--json]\n');
+    erro('uso: custo.mjs <plano> resumo | <plano> fase <fase: 1, F1, 3b, FIM> [--fonte claude-code|codex|json:arq|csv:arq] [--transcritos pasta] [--codex pasta] [--projeto pasta] [--precos arquivo] [--sessao id] [--janela P1.F1.T1=ini,fim (ou P1.FIM.T1, P1.F0.D2)] [--coordenacao P1[.F1]=ini,fim] [--destino pasta] [--sem-gravar] [--json]\n');
     return 2;
   }
   let regs; let avisosLeitura;
@@ -244,9 +306,10 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
     ({ regs, avisos: avisosLeitura } = coletarFontes(opt, cwd, home));
     if (opt.sessao) regs = regs.filter((r) => String(r.sessao).startsWith(opt.sessao));
     regs = aplicarJanelas(regs, opt.janela.map(lerJanela));
+    regs = aplicarCoordenacao(regs, opt.coordenacao.map(lerCoordenacao));
   } catch (e) { erro(`${e.message}\n`); return 2; }
   const tabela = opt.precos ? lerTabelaDePrecos(opt.precos) : lerTabelaCombinada(cwd);
-  const ag = agregar(regs, tabela, plano, fase);
+  const ag = agregar(regs, tabela, plano, fase, { papel: true });
   if (!tabela) ag.avisos.unshift(`tabela de preços ausente ou ilegível (${opt.precos || '.ai/local/precos-de-modelo.json e .ai/cache/precos-sugeridos.json'}); mostrando só tokens`);
   ag.avisos.unshift(...avisosLeitura);
   const data = new Date().toISOString().slice(0, 10);
