@@ -34,7 +34,7 @@ Ordem das fases, série e paralelo vêm da seção "Ordem de execução" abaixo:
 
 ## Definição de pronto (vale para toda tarefa)
 
-Testes verdes, commit, linha `Evidencia:` preenchida, linha `Custo:` preenchida (com `aidlc` 0.10.0 ou maior o `controle.mjs` cobra; `Custo: sem uso marcado` é aceito), documentação e KB atualizadas, checklist da tarefa todo `[x]` (ou `n/a` com motivo). **Durante o plano só commit.** Push e merge só no fim e só com autorização do dono (exceção já autorizada: as KBs e o work).
+Testes verdes, commit, as 3 marcas `Dev:`, `Revisor:` e `QA:` fechadas (`[x] <agente> <evidência>` ou `n/a <motivo>`; o revisor é outro agente que não o dev; o `controle.mjs` cobra com `aidlc` 0.10.0 ou maior), linha `Evidencia:` preenchida, linha `Custo:` preenchida (com `aidlc` 0.10.0 ou maior o `controle.mjs` cobra; `Custo: sem uso marcado` é aceito), documentação e KB atualizadas, checklist da tarefa todo `[x]` (ou `n/a` com motivo). **Durante o plano só commit.** Push e merge só no fim e só com autorização do dono (exceção já autorizada: as KBs e o work).
 
 ## Como o goal corre (vale para o plano inteiro)
 
@@ -89,6 +89,9 @@ Aceite da fase: <condição verificável>.
   - Checklist por item: [ ] ponto 1 · [ ] ponto 2 (para tarefa que percorre a varredura)
   - Aceite: <critério observável>
   - Testes: <unitários e de integração>
+  - Dev: [ ]   <ao concluir: [x] <agente> <o que fez e o teste>; tarefa que não é código: n/a <motivo>>
+  - Revisor: [ ]   <[x] <agente diferente do Dev> <parecer>; n/a <motivo>>
+  - QA: [ ]   <[x] <agente> <comandos e contagens>; n/a <motivo>>
   - Evidencia: <comando, teste ou hash; preencha só ao marcar [x]>
   - Custo: <ao marcar [x], cole a linha de `node .ai/skills/sg-custo/scripts/custo.mjs <plano> tarefa <id> --curto`, ex.: US$ 0,42 · front-componentes US$ 0,30 · documentador US$ 0,12; sem uso marcado: `Custo: sem uso marcado`>
   - Pendencia: <só se não terminou. Motivo: ...; Quem resolve: ...; Desde: AAAA-MM-DD>
@@ -96,6 +99,9 @@ Aceite da fase: <condição verificável>.
 - [ ] **P000.F1.T2 <Título curto>** (`depende-de`: P000.F1.T1; `escreve`: docs/)
   - Modo: paralelo (onda 2)
   - Aceite: <critério observável>
+  - Dev: [ ]
+  - Revisor: [ ]
+  - QA: [ ]
   - Evidencia: <preencha só ao marcar [x]>
   - Custo: <preencha só ao marcar [x]>
 
@@ -106,6 +112,9 @@ Aceite da fase: <condição verificável>.
 - [ ] **P000.F2.T1 <Título curto>** (`depende-de`: P000.F1.T1, P000.F1.T2; `escreve`: src/outro/)
   - Modo: série (onda 3)
   - Aceite: <critério observável>
+  - Dev: [ ]
+  - Revisor: [ ]
+  - QA: [ ]
   - Evidencia: <preencha só ao marcar [x]>
   - Custo: <preencha só ao marcar [x]>
 
@@ -120,12 +129,18 @@ Aceite da fase: todos os checklists conferidos; só ficam abertos itens com `Pen
   - Item `[ ]` ou `[~]` **sem** `Pendencia:` foi pulado: **volta ao ciclo** (reabrir a tarefa, executar, conferir de novo). Repetir até não restar item pulado.
   - Item `[x]` sem `Evidencia:` ou sem "Quem conferiu" volta para `[ ]`.
   - Aceite: nenhuma tarefa nem linha da varredura em `[ ]`/`[~]` sem `Pendencia:`; as saídas dos comandos coladas na evidência.
+  - Dev: n/a (conferência do plano, sem código)
+  - Revisor: n/a (conferência do plano, sem código)
+  - QA: n/a (conferência do plano, sem código)
   - Evidencia: <preencha só ao marcar [x]>
   - Custo: <preencha só ao marcar [x]>
 
 - [ ] **P000.FIM.T2 Repassar as pendências ao dono** (`depende-de`: P000.FIM.T1; `escreve`: este plano)
   - Listar, em tabela (Item | Motivo da pendência | Quem resolve | O que destrava), tudo que ficou com `Pendencia:`, mais as perguntas `[?]` (`controle.mjs <plano> pendencias`). Entregar ao dono no chat.
   - Aceite: tabela entregue; cada pendência tem motivo e responsável; nada pendente sem constar.
+  - Dev: n/a (conferência do plano, sem código)
+  - Revisor: n/a (conferência do plano, sem código)
+  - QA: n/a (conferência do plano, sem código)
   - Evidencia: <preencha só ao marcar [x]>
   - Custo: <preencha só ao marcar [x]>
 
@@ -133,6 +148,9 @@ Aceite da fase: todos os checklists conferidos; só ficam abertos itens com `Pen
   - Com tudo resolvido: `status: concluido`, `fechado-por` preenchido, plano arquivado, índice regerado. Com pendências do dono: o plano fica `em-andamento` **só com os itens pendentes abertos** (todo o resto resolvido) ou, por decisão do dono, as pendências vão para plano novo (`[>]` com o destino).
   - Antes de fechar: rodar o custo do plano (`node .ai/skills/sg-custo/scripts/custo.mjs <plano> resumo --curto`), colar o bloco em `**Custo do plano:**` no fim desta fase e regerar a planilha `docs/ai/custos/resumo-custos.xlsx` (`seedgrid-ai custo consolidar`).
   - Aceite: `status` coerente com a situação; `INDEX.md` conferido; `**Custo do plano:**` preenchido.
+  - Dev: n/a (conferência do plano, sem código)
+  - Revisor: n/a (conferência do plano, sem código)
+  - QA: n/a (conferência do plano, sem código)
   - Evidencia: <preencha só ao marcar [x]>
   - Custo: <preencha só ao marcar [x]>
 

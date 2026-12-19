@@ -36,6 +36,11 @@
 // `fechamento`, (a) tarefa [x] com id T<n> sem linha "Custo:" e problema (decisao D<n> nunca e cobrada); (b) fase fechada (toda
 // tarefa [x] ou [>], com ao menos uma T<n> [x]) sem "**Custo da fase" e problema; (c) a Fase FIM fechada sem "**Custo do plano" e
 // problema. Plano com aidlc anterior nao e cobrado; plano sem aidlc tambem nao (com aviso).
+// Marcas de estado (D17; a partir do aidlc VERSAO_CUSTO OU em qualquer plano em que alguma tarefa ja traga uma das linhas): toda tarefa
+// [x] (decisao D<n> nunca e cobrada) precisa das 3 linhas "- Dev:", "- Revisor:" e "- QA:", cada uma "[x] <agente> <evidencia>" ou
+// "n/a <motivo>" ([ ] e [~] = ainda nao feita = problema no [x]); o agente do Revisor tem de ser diferente do agente do Dev (comparado
+// sem maiusculas). No `checklist` e no `fechamento`. `status` e `proximas` mostram em qual das 3 a tarefa aberta esta parada.
+// Plano antigo, sem aidlc >= VERSAO_CUSTO e sem nenhuma das linhas, continua passando. Migracao dos planos abertos: migrar-marcas.mjs.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -63,6 +68,94 @@ export function compararVersao(a, b) {
 export function cobraCusto(aidlc) {
   const c = aidlc ? compararVersao(aidlc, VERSAO_CUSTO) : null;
   return c !== null && c >= 0;
+}
+
+export const ROTULOS_MARCA = ['Dev', 'Revisor', 'QA'];
+
+/** Valor de uma marca: { tipo: 'aberta'|'andamento'|'feita'|'na'|'invalida', agente, texto } ou null (linha ausente ou placeholder <...>). */
+export function lerMarca(valor) {
+  const v = String(valor ?? '').trim();
+  if (!v || v.startsWith('<')) return null;
+  const x = /^\[([ ~xX])\]\s*(.*)$/.exec(v);
+  if (x) {
+    if (x[1] === ' ') return { tipo: 'aberta', agente: null, texto: x[2] };
+    if (x[1] === '~') return { tipo: 'andamento', agente: null, texto: x[2] };
+    // aceita "[x] toolkit evidencia" e a forma corrente dos planos "[x] agente `toolkit` (...)": a palavra "agente" e as crases saem
+    const partes = x[2].trim().replace(/^agente\s+/i, '').split(/\s+/).filter(Boolean);
+    const agente = (partes[0] ?? '').replace(/^[`"'*]+|[`"'*:,;.]+$/g, '');
+    const texto = partes.slice(1).join(' ');
+    return agente && texto ? { tipo: 'feita', agente, texto } : { tipo: 'invalida', agente: agente || null, texto, motivo: 'precisa de "[x] <agente> <evidencia>"' };
+  }
+  const n = /^n\/a\b[\s:(—–-]*(.*?)\)?\s*$/i.exec(v);
+  if (n) return n[1].trim() ? { tipo: 'na', agente: null, texto: n[1].trim() } : { tipo: 'invalida', agente: null, texto: '', motivo: '"n/a" precisa de motivo' };
+  return { tipo: 'invalida', agente: null, texto: v, motivo: 'use [ ], [~], "[x] <agente> <evidencia>" ou "n/a <motivo>"' };
+}
+
+/** Indentacao do nivel da tarefa: a da primeira linha de lista indentada do corpo (a de "Aceite:", "Evidencia:"...); null se nao ha. */
+export function indentDoCorpo(corpo) {
+  for (const l of corpo) { const m = /^([ \t]+)[-*]\s/.exec(l); if (m) return m[1]; }
+  return null;
+}
+
+/**
+ * Valor da marca `rot` (Dev, Revisor ou QA, exatos, com maiusculas) no corpo da tarefa: so a linha no nivel da tarefa (mesma
+ * indentacao de "Evidencia:"); subitem livre mais fundo ("    - revisor: aprovado") nao e marca. A primeira linha que segue o formato
+ * (lerMarca valido) vale; linha fora do formato ou placeholder conta como ausente (null).
+ */
+export function acharMarca(corpo, rot, indent = indentDoCorpo(corpo)) {
+  if (indent === null) return null;
+  const re = new RegExp(`^${indent}[-*]\\s+${rot}[ \\t]*:[ \\t]*(.*)$`);
+  for (const l of corpo) {
+    const m = re.exec(l);
+    const v = m ? lerMarca(m[1]) : null;
+    if (v && v.tipo !== 'invalida') return v;
+  }
+  return null;
+}
+
+/** As 3 marcas do corpo da tarefa: { Dev, Revisor, QA }, cada uma lerMarca ou null (linha ausente ou fora do formato). */
+export function lerMarcas(corpo) {
+  const indent = indentDoCorpo(corpo);
+  const r = {};
+  for (const rot of ROTULOS_MARCA) r[rot] = acharMarca(corpo, rot, indent);
+  return r;
+}
+const temAlgumaMarca = (t) => ROTULOS_MARCA.some((r) => t.marcas[r]);
+const fechada = (m) => m && (m.tipo === 'feita' || m.tipo === 'na');
+/** Em qual das 3 a tarefa esta parada: 'Dev' | 'Revisor' | 'QA' | 'completa' (as 3 fechadas); null se a tarefa nao tem nenhuma das linhas. */
+export function etapaDe(t) {
+  if (!temAlgumaMarca(t)) return null;
+  for (const r of ROTULOS_MARCA) if (!fechada(t.marcas[r])) return r;
+  return 'completa';
+}
+/** O plano e cobrado pelas marcas? aidlc >= VERSAO_CUSTO ou alguma tarefa ja traz uma das linhas. */
+const cobraMarcas = (todas, aidlc) => cobraCusto(aidlc) || todas.some(temAlgumaMarca);
+const norm = (a) => String(a ?? '').toLowerCase();
+
+/** Problemas das marcas de uma fase: tarefa [x] (nao decisao) sem as 3 marcas fechadas, ou com o revisor igual ao dev. Vazio se o plano nao e cobrado. */
+export function problemasDeMarcas(plano, fase) {
+  if (!plano.cobraMarcas) return [];
+  const erros = [];
+  for (const t of fase.tarefas) {
+    if (t.estado !== 'x' || ehDecisao(t)) continue;
+    for (const r of ROTULOS_MARCA) {
+      const m = t.marcas[r];
+      if (!m) erros.push(`${t.id}: tarefa [x] sem a linha "- ${r}:" (use "[x] <agente> <evidencia>" ou "n/a <motivo>")`);
+      else if (m.tipo === 'aberta' || m.tipo === 'andamento') erros.push(`${t.id}: tarefa [x] com "${r}:" ainda ${m.tipo === 'aberta' ? '[ ]' : '[~]'} (a marca ${r} nao foi feita)`);
+      else if (m.tipo === 'invalida') erros.push(`${t.id}: "${r}:" invalida (${m.motivo ?? 'formato'})`);
+    }
+    const d = t.marcas.Dev; const v = t.marcas.Revisor;
+    if (d && v && d.tipo === 'feita' && v.tipo === 'feita' && norm(d.agente) === norm(v.agente)) erros.push(`${t.id}: Revisor igual ao Dev (${v.agente}); o revisor tem de ser outro agente`);
+  }
+  return erros;
+}
+
+/** Tarefas abertas com marcas que ja saíram do Dev ou estao em andamento: { id, etapa } (para status e proximas). */
+export function etapasParadas(plano) {
+  return plano.todas
+    .filter((t) => (t.estado === ' ' || t.estado === '~') && !ehDecisao(t))
+    .map((t) => ({ id: t.id, etapa: etapaDe(t) }))
+    .filter((e) => e.etapa && (e.etapa !== 'Dev' || plano.todas.find((t) => t.id === e.id).estado === '~'));
 }
 
 const ehTarefaT = (t) => /\.T\d+$/.test(t.id);
@@ -163,10 +256,11 @@ export function lerPlano(texto) {
     const esc = /`?escreve`?\s*:\s*([^)]*)\)/i.exec(cab);
     t.escreve = esc ? esc[1].split(',').map((s) => s.replace(/[`]/g, '').trim()).filter(Boolean) : [];
     t.pendencia = lerPendencia(t.corpo);
+    t.marcas = lerMarcas(t.corpo);
     t.temEvidencia = /Evid[eê]ncia\s*(\([^)]*\))?\s*:\s*\S/i.test(t.corpo.join('\n')) || /Evid[eê]ncia\s*(\([^)]*\))?\s*:\s*\S/i.test(cab);
   }
   const aidlc = aidlcDe(texto);
-  return { fases, todas, aidlc, cobraCusto: cobraCusto(aidlc) };
+  return { fases, todas, aidlc, cobraCusto: cobraCusto(aidlc), cobraMarcas: cobraMarcas(todas, aidlc) };
 }
 
 const mesmoCaminho = (a, b) => {
@@ -197,6 +291,7 @@ export function proximas(plano, max = MAX_PADRAO) {
     espera,
     bloqueadas: bloqueadas.map((t) => ({ id: t.id, falta: t.dependeDe.filter((d) => !feitas.has(d)) })),
     emAndamento: emAndamento.map((t) => t.id),
+    etapas: etapasParadas(plano),
   };
 }
 
@@ -284,7 +379,7 @@ export function fechamento(plano, texto) {
       for (const x of b.abertos) pulados.push(`${b.nome}/${x}: item da varredura aberto sem "Pendencia" (foi pulado; volta ao ciclo)`);
     }
   }
-  for (const f of plano.fases) erros.push(...problemasDeCusto(plano, f));
+  for (const f of plano.fases) erros.push(...problemasDeCusto(plano, f), ...problemasDeMarcas(plano, f));
   return { pulados, pendentes, erros, avisos: avisosDeCusto(plano) };
 }
 
@@ -299,7 +394,7 @@ export function checklist(plano, chave, completa, exetoDecisoes = false) {
     if (aberta && t.pendencia && !t.pendencia.quem) erros.push(`${t.id}: "Pendencia:" sem "Quem resolve:"`);
     if (completa && aberta && !paradas.has(t.id) && !(t.pendencia && t.pendencia.quem)) erros.push(`${t.id}: tarefa ainda aberta (sem "Pendencia:" com "Quem resolve:", foi esquecida)`);
   }
-  erros.push(...problemasDeCusto(plano, fase));
+  erros.push(...problemasDeCusto(plano, fase), ...problemasDeMarcas(plano, fase));
   return { erros, fase, avisos: avisosDeCusto(plano) };
 }
 
@@ -380,6 +475,7 @@ function main(argv) {
     if (pt.abertas.length) console.error(`[aviso] PORTAO DE DECISOES ABERTO: ${pt.abertas.length} decisao(oes) do dono sem resposta (${pt.abertas.slice(0, 12).join(', ')}). A execucao nao pode comecar: pergunte tudo ao dono agora.`);
     if (pt.surgidas.length) console.error(`[aviso] duvida nova fora da Fase 0 (${pt.surgidas.join(', ')}): siga com o que nao depende dela e pergunte no fim.`);
     if (pt.paradaTotal.length) console.error(`[aviso] PARADA TOTAL: nada mais avanca sem resposta (${pt.paradaTotal.join(', ')}). Pergunte ao dono agora.`);
+    for (const e of etapasParadas(plano)) console.log(`  ${e.id}: parada em ${e.etapa === 'completa' ? 'nenhuma etapa (as 3 marcas fechadas; falta marcar [x])' : e.etapa}`);
     for (const f of plano.fases) {
       const c = (e) => f.tarefas.filter((t) => t.estado === e).length;
       console.log(`Fase ${f.chave}: ${c('x')}/${f.tarefas.length} feitas, ${c('~')} em andamento, ${c(' ')} abertas, ${c('?')} decisao do dono, ${c('>')} adiadas`);
@@ -453,6 +549,7 @@ function main(argv) {
     for (const e of r.espera) console.log(`  espera ${e.id}: ${e.motivo}`);
     for (const b of r.bloqueadas) console.log(`  bloqueada ${b.id}: falta ${b.falta.join(', ')}`);
     if (r.emAndamento.length) console.log(`Em andamento: ${r.emAndamento.join(', ')}`);
+    for (const e of r.etapas) console.log(`  etapa ${e.id}: parada em ${e.etapa === 'completa' ? 'nenhuma (as 3 marcas fechadas; falta marcar [x])' : e.etapa}`);
     return 0;
   }
   console.error(`comando desconhecido: ${cmd}`);

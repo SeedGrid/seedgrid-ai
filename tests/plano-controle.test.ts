@@ -121,6 +121,12 @@ test('o template do plano é lido pelo controle sem erro de formato', () => {
   assert.deepEqual(r.paralelo, ['P000.F1.T1']);
 });
 
+test('o template traz as 3 marcas (Dev, Revisor, QA) em toda tarefa e, com aidlc 0.10.0, nao e cobrado enquanto aberto', () => {
+  const modelo = readFileSync(resolve(process.cwd(), 'seedgridKB/SeedGrid/Toolkit/skills/sg-plan-goal/assets/plano-de-tarefas.md'), 'utf8');
+  for (const rot of ['Dev', 'Revisor', 'QA']) assert.equal((modelo.match(new RegExp('^  - ' + rot + ':', 'gm')) ?? []).length, 6, rot);
+  assert.match(modelo, /migrar-marcas|3 marcas/);
+});
+
 const PLANO_DECISAO = `# Tarefas: com decisao
 
 ## Fase 1 — A
@@ -409,6 +415,9 @@ ${aidlc === null ? '' : `aidlc: ${aidlc}\n`}status: em-andamento
 
 - [x] **P9.F1.T1 Código** (\`depende-de\`: P9.F0.D1; \`escreve\`: src/a.ts)
   - Evidencia: commit abc1234
+  - Dev: n/a (fixture do custo, sem código)
+  - Revisor: n/a (fixture do custo, sem código)
+  - QA: n/a (fixture do custo, sem código)
 ${custo ? '  - Custo: US$ 0,42 · extension-java US$ 0,30 · documentador US$ 0,12\n' : ''}  - Custo-de: seedgrid-quarkus-ext-audit
 - [x] **P9.F1.D2 Dúvida que surgiu** (\`depende-de\`: nada; \`escreve\`: este plano)
   - Evidencia: resposta do dono
@@ -420,6 +429,9 @@ ${resumo ? `
 
 - [x] **P9.F2.T1 Feita** (\`depende-de\`: P9.F1.T1; \`escreve\`: src/b.ts)
   - Evidencia: commit def5678
+  - Dev: n/a (fixture do custo, sem código)
+  - Revisor: n/a (fixture do custo, sem código)
+  - QA: n/a (fixture do custo, sem código)
   - Custo: sem uso marcado
 - [ ] **P9.F2.T2 Aberta** (\`depende-de\`: P9.F2.T1; \`escreve\`: src/c.ts)
 
@@ -427,6 +439,9 @@ ${resumo ? `
 
 - [${fimFechada ? 'x' : ' '}] **P9.FIM.T1 Custo do plano** (\`depende-de\`: P9.F2.T2; \`escreve\`: este plano)
   - Evidencia: custo.mjs 9 resumo
+  - Dev: n/a (fixture do custo, sem código)
+  - Revisor: n/a (fixture do custo, sem código)
+  - QA: n/a (fixture do custo, sem código)
 ${custo ? '  - Custo: US$ 0,05\n' : ''}${resumo ? `
 **Custo do plano:** US$ 0,47 (tarefas US$ 0,35 · coordenação US$ 0,12)
 ` : `
@@ -511,18 +526,27 @@ status: em-andamento
 
 - [x] **P9.F1.T1 Código** (\`depende-de\`: nada; \`escreve\`: src/a.ts)
   - Evidencia: commit abc1234
+  - Dev: n/a (fixture do custo, sem código)
+  - Revisor: n/a (fixture do custo, sem código)
+  - QA: n/a (fixture do custo, sem código)
   - Custo: US$ 0,42
 ${resumos['1']}
 ## Fase 2 — Segunda
 
 - [x] **P9.F2.T1 Feita** (\`depende-de\`: P9.F1.T1; \`escreve\`: src/b.ts)
   - Evidencia: commit def5678
+  - Dev: n/a (fixture do custo, sem código)
+  - Revisor: n/a (fixture do custo, sem código)
+  - QA: n/a (fixture do custo, sem código)
   - Custo: US$ 0,10
 ${resumos['2']}
 ## Fase 3b — Subfase
 
 - [x] **P9.F3b.T1 Feita** (\`depende-de\`: P9.F2.T1; \`escreve\`: src/c.ts)
   - Evidencia: commit 0123abc
+  - Dev: n/a (fixture do custo, sem código)
+  - Revisor: n/a (fixture do custo, sem código)
+  - QA: n/a (fixture do custo, sem código)
   - Custo: US$ 0,05
 ${resumos['3b']}
 ## Notas

@@ -233,6 +233,7 @@
         "assets/plano-de-tarefas.md",
         "assets/plano-varredura.md",
         "scripts/controle.mjs",
+        "scripts/migrar-marcas.mjs",
         "scripts/varredura-componentes.mjs"
       ]
     },
