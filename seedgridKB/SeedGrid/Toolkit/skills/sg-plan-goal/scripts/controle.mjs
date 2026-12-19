@@ -62,11 +62,12 @@
 //                                                          A mesma marca de novo e idempotente. Trava de arquivo (<plano>.lock): marcacoes
 //                                                          simultaneas nao se perdem (token na trava; gravacao atomica por arquivo temporario e rename). Preserva CRLF/LF e BOM.
 //                                                          Evidencia do QA (trava anti-esquecimento, NAO prova que rodou): TODO par "`comando` -> saida" precisa de comando
-//                                                          com mais de uma palavra que exista (package.json, linha Evidencia: de outra tarefa ou escreve da tarefa).
+//                                                          com mais de uma palavra que exista (package.json, linha Evidencia: de outra tarefa, escreve da tarefa, `node dist/cli.js <sub>` (sub NAO conferido)
+//                                                          ou `node --test <arquivo relativo em tests/ ou build-test/ que exista>`).
 //                                                          --substituir nao troca marca n/a nem marca com outra posterior ja fechada.
 import { randomBytes } from 'node:crypto';
-import { closeSync, linkSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { closeSync, existsSync, linkSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const MAX_PADRAO = 4;
@@ -574,11 +575,41 @@ const semExt = (p) => p.replace(/\.[A-Za-z0-9]+$/, '');
  * O comando existe? Trava anti-esquecimento, NAO prova de que rodou. Vale se (a) aparece, como palavra inteira, em `textoPlano` (o que o
  * chamador passa: as linhas "Evidencia:" das OUTRAS tarefas do plano, nunca o texto livre); (b) `npm run X`, `npm test`, `pnpm X`, `yarn X`:
  * X e script do package.json; (c) algum caminho do comando e (ou esta em) um caminho do `escreve` da tarefa (a extensao e ignorada, para
- * `build-test/.../x.test.js` casar com `tests/x.test.ts`).
+ * `build-test/.../x.test.js` casar com `tests/x.test.ts`); (d) `node dist/cli.js <subcomando>`; (e) `node --test <arquivos>` que existem em `raiz`;
+ * (f) caminho compilado `build-test/X.js` / `dist/X.js` cujo fonte `X.ts` / `src/X.ts` esta no `escreve`.
  */
-export function comandoExiste(comando, { textoPlano = '', scripts = {}, escreve = [] } = {}) {
+export function comandoExiste(comando, { textoPlano = '', scripts = {}, escreve = [], raiz = process.cwd() } = {}) {
   const c = String(comando).trim().replace(/\s+/g, ' ');
   if (!c) return false;
+  // (d) `node dist/cli.js <subcomando>` (a CLI compilada do repo; o subcomando e obrigatorio, mas NAO e conferido: trava anti-esquecimento)
+  if (/^node (?:\.\/)?dist\/cli\.js [a-z][a-z-]*(?: |$)/.test(c)) return true;
+  const norm = (a) => a.replace(/\\/g, '/').replace(/^['"]|['"]$/g, '');
+  const nd = /^node (?:--(?!test )[\w-]+(?:=\S+)? )*(--test )?(.+)$/.exec(c);
+  const alvos = nd ? nd[2].split(' ').filter((a) => !a.startsWith('-')).map(norm) : [];
+  // (e) `node --test <arquivo ...>`: cada argumento nao-opcao e arquivo de teste RELATIVO, sem "..", dentro de `raiz`, dentro de tests/ ou build-test/
+  //     (ou casando com o escreve da tarefa), e que EXISTE; ha ao menos um
+  if (nd && nd[1]) {
+    const dentro = (a) => {
+      if (!/\.(?:test\.)?[cm]?[jt]s$/.test(a) || a.includes('*') || /^(?:[A-Za-z]:|\/)/.test(a) || a.split('/').includes('..')) return false;
+      const rel = a.replace(/^\.\//, '');
+      const abs = resolve(raiz, rel);
+      if (relative(resolve(raiz), abs).startsWith('..')) return false;
+      if (!(/^(?:tests|build-test)\//.test(rel) || escreve.some((p) => mesmoCaminho(rel, p.replace(/[`*]/g, '')))) ) return false;
+      return existsSync(abs);
+    };
+    if (alvos.length && alvos.every(dentro)) return true;
+  }
+  // (f) caminho compilado que e o PROPRIO alvo do node (o script, ou um arquivo de `--test`; argumento extra nao vale), com o fonte no escreve:
+  //     build-test/X.js <-> X.ts, dist/X.js <-> src/X.ts
+  for (const alvo of nd ? (nd[1] ? alvos : alvos.slice(0, 1)) : []) {
+    const m = /^(build-test|dist)\/(.+)\.[cm]?js$/.exec(alvo.replace(/^\.\//, ''));
+    if (!m) continue;
+    const base = m[1] === 'dist' ? `src/${m[2]}` : m[2];
+    for (const p of escreve) {
+      const e = p.replace(/[`*]/g, '').replace(/\\/g, '/').replace(/\.[cm]?[jt]s$/, '');
+      if (e === base) return true;
+    }
+  }
   if (new RegExp(`(^|[^\\w-])${escReg(c)}($|[^\\w-])`).test(String(textoPlano).replace(/[ \t]+/g, ' '))) return true;
   const s = /^(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?([\w:.-]+)/.exec(c);
   if (s && Object.hasOwn(scripts, s[1]) && (/^(?:pnpm|yarn|bun)\s/.test(c) || /^npm\s+run\s/.test(c) || ['test', 'start', 'stop', 'restart'].includes(s[1]))) return true;
@@ -638,7 +669,7 @@ export function escreveSoDocumentacao(escreve) {
   return itens.every(docOk);
 }
 
-export function marcarTexto(texto, { tarefa, papel, agente, evidencia, substituir = false, scripts = {}, na } = {}) {
+export function marcarTexto(texto, { tarefa, papel, agente, evidencia, substituir = false, scripts = {}, na, raiz } = {}) {
   const recusa = (erro) => ({ ok: false, erro });
   const p = String(papel ?? '').toLowerCase();
   if (!PAPEIS.includes(p)) return recusa(`papel "${papel}" invalido (use dev, revisor ou qa)`);
@@ -720,7 +751,7 @@ export function marcarTexto(texto, { tarefa, papel, agente, evidencia, substitui
   // evidencia conferivel do QA: so valem as linhas "Evidencia:" das outras tarefas (nao o texto livre do plano), o package.json e o escreve
   if (p === 'qa' && !ehNa) {
     const textoPlano = plano.todas.filter((x) => x.id !== tarefa).flatMap((x) => x.corpo.filter((l) => /^\s*[-*]\s+Evid[eê]ncia\b/i.test(l))).join('\n');
-    const erros = problemasDaEvidenciaQA(ev, { textoPlano, scripts, escreve: t.escreve });
+    const erros = problemasDaEvidenciaQA(ev, { textoPlano, scripts, escreve: t.escreve, ...(raiz ? { raiz } : {}) });
     if (erros.length) return recusa(`${tarefa}: ${erros[0]}`);
   }
 
@@ -843,7 +874,7 @@ function comandoMarcar(arquivo, resto) {
       const texto = readFileSync(arquivo, 'utf8');
       const atraso = Number(process.env.SG_CONTROLE_ATRASO_MS) || 0; // gancho de teste: alarga a janela da corrida
       if (atraso) dormir(atraso);
-      const res = marcarTexto(texto, { tarefa, papel, agente, evidencia, substituir: o['--substituir'] === true, scripts, na: o['--na'] });
+      const res = marcarTexto(texto, { tarefa, papel, agente, evidencia, substituir: o['--substituir'] === true, scripts, na: o['--na'], raiz: resolve(o['--package'] ?? 'package.json', '..') });
       if (res.ok && !res.ja) { if (!minha()) throw new Error('a trava do plano foi perdida; nada foi gravado, tente de novo'); gravarAtomico(arquivo, res.texto); }
       return res;
     });

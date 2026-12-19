@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -22,7 +22,7 @@ const ctl = (await import(pathToFileURL(CONTROLE).href)) as {
   gravarAtomico: (arq: string, texto: string) => void;
   lerRelatorio: (t: string) => { tarefa: string | null; papel: string | null; agente: string | null; veredito: string | null; comandos: { comando: string; saida: string }[]; erros: string[] };
   comandosDaEvidencia: (e: string) => { comando: string; saida: string }[];
-  comandoExiste: (c: string, ctx: { textoPlano?: string; scripts?: Record<string, string>; escreve?: string[] }) => boolean;
+  comandoExiste: (c: string, ctx: { textoPlano?: string; scripts?: Record<string, string>; escreve?: string[]; raiz?: string }) => boolean;
 };
 
 const dirs: string[] = [];
@@ -175,6 +175,54 @@ test('comandoExiste e comandosDaEvidencia: limites de palavra e separadores', ()
   assert.equal(ctl.comandoExiste('', { textoPlano: 'x' }), false);
   assert.equal(ctl.comandoExiste('pnpm lint', { scripts: { lint: 'x' } }), true);
   assert.deepEqual(ctl.comandosDaEvidencia('`a b` => 1/1; `c` : ok; `d` = 2 e texto'), [{ comando: 'a b', saida: '1/1;' }, { comando: 'c', saida: 'ok;' }, { comando: 'd', saida: '2 e texto' }]);
+});
+
+test('comandoExiste: caminho compilado do escreve, node dist/cli.js <sub> e node --test de arquivo existente; o resto continua recusado', () => {
+  const raiz = tmp();
+  mkdirSync(join(raiz, 'tests')); mkdirSync(join(raiz, 'lib')); writeFileSync(join(raiz, 'tests/a.test.ts'), ''); writeFileSync(join(raiz, 'lib/b.test.ts'), ''); writeFileSync(join(raiz, 'fora.test.ts'), '');
+  const esc = ['tests/plano-marcar.test.ts', 'src/cli.ts'];
+  // aceitos
+  assert.equal(ctl.comandoExiste('node --test build-test/tests/plano-marcar.test.js', { escreve: esc, raiz }), true);
+  assert.equal(ctl.comandoExiste('node --test ./build-test/tests/plano-marcar.test.js', { escreve: esc, raiz }), true);
+  assert.equal(ctl.comandoExiste('node dist/cli.js validate', { raiz }), true);
+  assert.equal(ctl.comandoExiste('node dist/cli.js validate --base x', { raiz }), true);
+  assert.equal(ctl.comandoExiste('node dist/src/cli.js x', { escreve: ['src/src/cli.ts'], raiz }), true);
+  assert.equal(ctl.comandoExiste('node --experimental-strip-types --test tests/a.test.ts', { raiz }), true);
+  // recusados
+  assert.equal(ctl.comandoExiste('node dist/cli.js', { raiz }), false);
+  assert.equal(ctl.comandoExiste('node dist/outro.js validate', { raiz }), false);
+  for (const sub of ['--help', '123', '-x', 'validate;rm', 'Validate', 'a1']) assert.equal(ctl.comandoExiste('node dist/cli.js ' + sub, { raiz }), false, sub);
+  assert.equal(ctl.comandoExiste('node dist/cli.js check-pack', { raiz }), true);
+  assert.equal(ctl.comandoExiste('node --test nao-existe.test.ts', { raiz }), false);
+  assert.equal(ctl.comandoExiste('node --test tests/a.test.ts tests/nao-existe.test.ts', { raiz }), false);
+  assert.equal(ctl.comandoExiste('node --test', { raiz }), false);
+  assert.equal(ctl.comandoExiste('node --test *.test.ts', { raiz }), false);
+  assert.equal(ctl.comandoExiste('node --test build-test/tests/outro.test.js', { escreve: esc, raiz }), false);
+  assert.equal(ctl.comandoExiste('node dist/cli.js validate'.replace('node', 'rm'), { raiz }), false);
+  assert.equal(ctl.comandoExiste('fantasma x', { escreve: esc, raiz }), false);
+  assert.equal(ctl.comandoExiste('node --test ../fora.test.ts', { raiz }), false);
+  assert.equal(ctl.comandoExiste('node --test tests/../fora.test.ts', { raiz }), false);
+  assert.equal(ctl.comandoExiste('node --test ' + join(raiz, 'tests/a.test.ts').replace(/\\/g, '/'), { raiz }), false);
+  assert.equal(ctl.comandoExiste('node --test /etc/passwd.test.js', { raiz }), false);
+  assert.equal(ctl.comandoExiste('node --test lib/b.test.ts', { raiz }), false);
+  assert.equal(ctl.comandoExiste('node --test lib/b.test.ts', { escreve: ['lib/b.test.ts'], raiz }), true);
+  assert.equal(ctl.comandoExiste('node --test fora.test.ts', { raiz }), false);
+  assert.equal(ctl.comandoExiste('node outro.js build-test/tests/plano-marcar.test.js', { escreve: ['x/y.ts'], raiz }), false);
+  assert.equal(ctl.comandoExiste('node x.js build-test/tests/plano-marcar.test.js', { escreve: ['tests/plano-marcar.test.ts'], raiz }), true); // limite conhecido: regra (c) casa o basename do escreve
+  // limite conhecido: citar o proprio arquivo do escreve basta (nao prova que rodou)
+  assert.equal(ctl.comandoExiste('cat tests/plano-marcar.test.ts', { escreve: esc, raiz }), true);
+});
+
+test('marcar qa: evidencia com node --test build-test e node dist/cli.js validate e aceita; arquivo de teste inexistente, nao', () => {
+  const esc = 'tests/x.test.ts';
+  const prep = () => {
+    const c = ok(ctl.marcarTexto(cab + tarefa('P9.F1.T1', ' ', 'nada', ABERTAS, esc) + '\nFim.\n', DEV)).texto!;
+    return ok(ctl.marcarTexto(c, { ...DEV, papel: 'revisor', agente: 'revisor', evidencia: 'aprovado' })).texto!;
+  };
+  const QAx = { ...DEV, papel: 'qa', agente: 'qa' };
+  ok(ctl.marcarTexto(prep(), { ...QAx, evidencia: '`node --test build-test/tests/x.test.js` -> 29/29; `node dist/cli.js validate` -> rc=0' }));
+  recusa(ctl.marcarTexto(prep(), { ...QAx, evidencia: '`node --test build-test/tests/y.test.js` -> 1/1' }), /nao existem.*y\.test/);
+  recusa(ctl.marcarTexto(prep(), { ...QAx, evidencia: '`node dist/cli.js` -> ok' }), /nao existem/);
 });
 
 // ---- relatorio padrao ----
