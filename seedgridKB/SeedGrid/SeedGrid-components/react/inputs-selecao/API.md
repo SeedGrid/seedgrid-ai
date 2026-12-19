@@ -489,11 +489,13 @@ Fonte: `src/inputs/SgOrderList.tsx`. Lista reordenável por botões, por teclado
 
 **Ref (`SgOrderListRef`)**: `getItems()`, `setItems(items)`, `getSelection()`, `setSelection(values)`, `moveTop()`, `moveUp()`, `moveDown()`, `moveBottom()`, `clearSelection()`.
 
-- **Teclado no item:**
+- **Teclado no item** (a partir da versão que trouxer estas mudanças, ainda não publicada; **roving tabindex**, padrão listbox do APG):
+  - Um só Tab stop na lista (o item ativo: o último focado, senão o primeiro selecionado, senão o primeiro habilitado). Tab entra e sai da lista; as setas ↑/↓ percorrem os itens, Home/End vão ao primeiro e ao último (sem circular). Item desabilitado fica fora das setas e do Tab.
+  - Com `selectionMode="single"` a seleção acompanha o foco: `onSelectionChange` (e `onChange`/valor do formulário, se ligados à seleção) dispara a cada seta, não só a cada clique ou Espaço. Com `multiple` as setas só movem o foco; Shift+↑/↓ estende a seleção (só no `SgOrderList`).
   - Espaço/Enter selecionam.
-  - Ctrl/⌘+↑/↓ sobem ou descem.
-  - Ctrl/⌘+Home/End levam ao topo ou à base.
-- **Acessibilidade:** `role="listbox"`, `aria-multiselectable`, itens `<button role="option" aria-selected>`, botões com `aria-label` i18n `components.orderlist.move*`. A partir da próxima versão publicada após a 2026.12.2, o `<li>` dentro do `listbox` tem `role="none"` e o `listbox` ganha `aria-label` com o título.
+  - Ctrl/⌘+↑/↓ sobem ou descem; Ctrl/⌘+Home/End levam ao topo ou à base (o foco acompanha o item movido).
+  - Antes dessa versão, cada item era um Tab stop próprio.
+- **Acessibilidade:** `role="listbox"`, `aria-multiselectable`, botões com `aria-label` i18n `components.orderlist.move*`. **A partir da versão que trouxer estas mudanças (ainda não publicada)** o `listbox` ganha `aria-label` com o título e os itens são `<li role="option" aria-selected>` direto no `ul role="listbox"` (antes, `<li role="none"><button role="option">`); item desabilitado usa `aria-disabled="true"`, não o atributo `disabled`. **Teste e2e:** troque `button[role=option]`, `getByRole('button')` para itens e `[disabled]` por `[role=option]`, `getByRole('option')` e `[aria-disabled=true]`.
 - **RHF:** só `control`+`name`. O campo guarda o **array de itens**, não os valores.
 
 **Confirmado**.
@@ -543,7 +545,8 @@ Fonte: `src/inputs/SgPickList.tsx`. Duas listas, origem e destino, com transfer�
 
 - **Ref (`SgPickListRef`):** `getValue()`, `setValue(value)` (emite `onChange` com `type: "dragdrop"`), `moveToTarget()`, `moveAllToTarget()`, `moveToSource()`, `moveAllToSource()`, `clearSelection()`.
 - **Evento:** `onChange({ source, target, type })`. No RHF, `field.onChange({ source, target })`, sem o `type`.
-- **Acessibilidade:** cada lista tem `role="listbox"`; itens `<button role="option" aria-selected>`. Os botões têm `aria-label` traduzido (`components.picklist.*`, `components.orderlist.*`). Não há atalhos de teclado além do clique nativo nos botões. A partir da próxima versão publicada após a 2026.12.2, as **duas listas têm nome acessível** (`aria-label`): o `sourceHeader`/`targetHeader` do consumidor, quando informados, ou as chaves i18n novas `components.picklist.sourceListLabel` e `components.picklist.targetListLabel` (5 idiomas); o `<li>` dentro do `listbox` tem `role="none"`.
+- **Teclado nas listas** (a partir da versão que trouxer estas mudanças, ainda não publicada; **roving tabindex**): um só Tab stop por lista (o item ativo); Tab entra e sai, as setas ↑/↓ percorrem os itens, Home/End vão ao primeiro e ao último (sem circular); Espaço/Enter alternam a seleção; item desabilitado fica fora das setas e do Tab. Com `selectionMode="single"` a seleção acompanha o foco (o evento de seleção sai a cada seta). Não há Shift+seta no `SgPickList` (só no `SgOrderList`). Antes dessa versão cada item era um Tab stop e não havia setas.
+- **Acessibilidade:** cada lista tem `role="listbox"`; **a partir da versão que trouxer estas mudanças (ainda não publicada)** os itens são `<li role="option" aria-selected>` direto no `ul role="listbox"` (antes, `<li role="none"><button role="option">`), com `aria-disabled="true"` nos desabilitados; testes e2e trocam `button[role=option]` por `[role=option]`. Os botões têm `aria-label` traduzido (`components.picklist.*`, `components.orderlist.*`). Os botões de mover/transferir seguem como antes. Na mesma versão, as **duas listas têm nome acessível** (`aria-label`): o `sourceHeader`/`targetHeader` do consumidor, quando informados, ou as chaves i18n novas `components.picklist.sourceListLabel` e `components.picklist.targetListLabel` (5 idiomas).
 
 **Confirmado**.
 

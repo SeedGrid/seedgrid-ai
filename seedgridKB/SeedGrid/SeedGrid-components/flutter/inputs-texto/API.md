@@ -76,6 +76,7 @@ Campo textual de uso geral com suporte a react-hook-form, validacao, contador de
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`), com os afixos (`prefixText`/`suffixText`), como o `onChange` os entrega. Nulo = nao controlado (Dart nao distingue null de indefinido). Controlado: o campo sempre mostra `value`; se o pai nao atualizar `value` apos o `onChange`, o texto volta ao valor anterior. Trocar `value` por fora atualiza o texto. Com `name` + formulario (ou `control`), o valor do formulario manda e `value` e ignorado (igual ao React, onde o Controller sobrescreve `inputProps.value`). |
 | `inputFormatters` | `List<TextInputFormatter>?` | — | não | Flutter | Lista fechada que substitui `inputProps` do React (ADR 50): formatadores de entrada (mascaras). |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
+| `skipFormValidationWhenReadOnly` | `bool` | `false` | não | Flutter | Interno dos seis campos validados (CPF, CNPJ, CPF/CNPJ, telefone, CEP, e-mail); a partir da versão que trouxer estas mudanças (ainda não publicada). Com `true`, `readOnly` não bloqueia o envio do `SgForm`. O `SgInputText` puro não muda (padrão `false`); em uso normal não precisa ser informado. |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | `autoComplete` do <input>. |
 | `textInputAction` | `TextInputAction?` | — | não | Flutter | `enterKeyHint` do <input>. |
 | `onSubmitted` | `ValueChanged<String>?` | — | não | Flutter | Tecla Enter / acao do teclado (o `onKeyDown` com Enter no React); recebe o valor completo. |
@@ -513,6 +514,16 @@ Vale para `SgInputCPF`, `SgInputCNPJ`, `SgInputCPFCNPJ`, `SgInputPhone` e `SgInp
 6. **Para guardar só os dígitos**, tire a máscara na hora de salvar: `value.replaceAll(RegExp(r'\D'), '')`. O componente nunca entrega o valor cru ao formulário.
 
 Particularidade: no `SgInputCPFCNPJ`, mais de 11 dígitos são lidos como CNPJ e cortados em 14 (`'529982247251234'` vira `52.998.224/7251-23`). Exemplos: "Formulário com control" e "Formulário com register" em [[SeedGrid/SeedGrid-components/flutter/inputs-texto/Exemplos|Exemplos (Flutter)]].
+
+## Campos validados: erro no blur e bloqueio do envio
+
+Vale para `SgInputCPF`, `SgInputCNPJ`, `SgInputCPFCNPJ`, `SgInputPhone`, `SgInputPostalCode` e `SgInputEmail`. **A partir da versão que trouxer estas mudanças (ainda não publicada).** Onde um bullet mais abaixo disser que o erro aparece a cada digitação, vale este bloco.
+
+1. **Erro novo só no blur.** Com `validateOnBlur` padrão (`true`), o erro NOVO só aparece ao perder o foco (como no React); durante a digitação o campo continua calculando a validade e `onValidation` continua saindo a cada tecla, mas o texto de erro só aparece no blur. Depois de visível, o erro é recalculado a cada digitação e some quando o valor fica válido. `validateOnBlur: false` mostra o erro ao digitar. `onEnter` e `onExit` não mudam. Os cinco campos com máscara não repassam mais `onValidation` ao `SgInputText` interno: ele sai uma vez por validação. O `SgInputEmail`, sem máscara, é tratado à parte: também não repassa `onValidation` ao interno e o emite ele mesmo, uma vez por validação (com `null` ao limpar o campo ou no `reset`). **Teste em aparelho:** fechar o teclado do Android sem tirar o foco (botão voltar) não dispara o blur; o erro aparece no envio do formulário.
+2. **Bloqueio do envio é do `SgForm`.** Dentro de um `SgForm`, o valor inválido bloqueia o envio por `handleSubmit`/`trigger` (o bloqueio usa o validador, não o erro visível) e o envio exibe o erro. Fora de um `SgForm` o campo mostra o erro no blur mas **não impede** o envio: o consumidor decide.
+3. **`readOnly` e desabilitado não bloqueiam (mudança de comportamento).** `readOnly: true` nesses seis campos deixa de bloquear o envio no `SgForm`, como `enabled: false` já não bloqueava (paridade com o React). Campo ativo continua validado; `SgInputText` e os demais campos não mudam.
+
+Exemplo no showcase: "Erro no blur e o caminho de volta" (ver [[SeedGrid/SeedGrid-components/flutter/inputs-texto/Exemplos|Exemplos]]).
 
 ## SgInputPhone
 

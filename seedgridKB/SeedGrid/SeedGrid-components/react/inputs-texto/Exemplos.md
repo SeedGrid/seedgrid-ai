@@ -920,7 +920,7 @@ export default function App() {
 
 ## SgInputEmail
 
-Página: `sg-input-email/page.tsx` (13 exemplo(s) com código na página; abaixo 13).
+Página: `sg-input-email/page.tsx` (14 exemplo(s) com código na página; abaixo 14).
 
 ### 1) 
 
@@ -1177,6 +1177,36 @@ export default function App() {
 }
 ```
 
+### 14) Erro no blur e o caminho de volta
+
+Por padrão (validateOnBlur=true) o erro só aparece ao sair do campo (blur): digite um valor incompleto e tecle Tab. Com validateOnBlur={false} o erro aparece enquanto você digita. Dentro de um <form> com react-hook-form, o campo mascarado inválido bloqueia o envio (inclusive com noValidate); fora de um formulário só mostra o erro no blur. Campo desabilitado, somente leitura ou em <fieldset disabled> não bloqueia.
+
+Fonte: `front/seedgrid-fe-components/apps/showcase/src/app/components/sg-input-email/samples/validar-no-blur.tsx.sample`
+
+```tsx
+import * as React from "react";
+import { SgInputEmail } from "@seedgrid/fe-components";
+
+// validateOnBlur (padrão true): o erro só aparece ao sair do campo (blur).
+// validateOnBlur={false}: o caminho de volta, o erro aparece enquanto o usuário digita.
+export default function App() {
+  return (
+    <div className="space-y-4 p-2">
+      <SgInputEmail
+        id="padrao"
+        label="Padrão (erro no blur)"
+      />
+      <SgInputEmail
+        id="ao-digitar"
+        label="validateOnBlur={false} (erro ao digitar)"
+        validateOnBlur={false}
+      />
+    </div>
+  );
+}
+```
+
+
 ## SgInputPassword
 
 Página: `sg-input-password/page.tsx` (8 exemplo(s) com código na página; abaixo 8).
@@ -1399,7 +1429,7 @@ export default function App() {
 
 ## SgInputPhone
 
-Página: `sg-input-phone/page.tsx` (12 exemplo(s) com código na página; abaixo 12).
+Página: `sg-input-phone/page.tsx` (13 exemplo(s) com código na página; abaixo 13).
 
 ### 1) 
 
@@ -1655,9 +1685,39 @@ export default function App() {
 }
 ```
 
+### 13) Erro no blur e o caminho de volta
+
+Por padrão (validateOnBlur=true) o erro só aparece ao sair do campo (blur): digite um valor incompleto e tecle Tab. Com validateOnBlur={false} o erro aparece enquanto você digita. Dentro de um <form> com react-hook-form, o campo mascarado inválido bloqueia o envio (inclusive com noValidate); fora de um formulário só mostra o erro no blur. Campo desabilitado, somente leitura ou em <fieldset disabled> não bloqueia.
+
+Fonte: `front/seedgrid-fe-components/apps/showcase/src/app/components/sg-input-phone/samples/validar-no-blur.tsx.sample`
+
+```tsx
+import * as React from "react";
+import { SgInputPhone } from "@seedgrid/fe-components";
+
+// validateOnBlur (padrão true): o erro só aparece ao sair do campo (blur).
+// validateOnBlur={false}: o caminho de volta, o erro aparece enquanto o usuário digita.
+export default function App() {
+  return (
+    <div className="space-y-4 p-2">
+      <SgInputPhone
+        id="padrao"
+        label="Padrão (erro no blur)"
+      />
+      <SgInputPhone
+        id="ao-digitar"
+        label="validateOnBlur={false} (erro ao digitar)"
+        validateOnBlur={false}
+      />
+    </div>
+  );
+}
+```
+
+
 ## SgInputCPF
 
-Página: `sg-input-cpf/page.tsx` (13 exemplo(s) com código na página; abaixo 13).
+Página: `sg-input-cpf/page.tsx` (14 exemplo(s) com código na página; abaixo 14).
 
 ### 1) 
 
@@ -1955,9 +2015,41 @@ export default function App() {
 }
 ```
 
+### 14) Erro no blur e o caminho de volta
+
+Por padrão (validateOnBlur=true) o erro só aparece ao sair do campo (blur): digite um valor incompleto e tecle Tab. Com validateOnBlur={false} o erro aparece enquanto você digita. Dentro de um <form> com react-hook-form, o campo mascarado inválido bloqueia o envio (inclusive com noValidate); fora de um formulário só mostra o erro no blur. Campo desabilitado, somente leitura ou em <fieldset disabled> não bloqueia.
+
+Fonte: `front/seedgrid-fe-components/apps/showcase/src/app/components/sg-input-cpf/samples/validar-no-blur.tsx.sample`
+
+```tsx
+import * as React from "react";
+import { SgInputCPF } from "@seedgrid/fe-components";
+
+// validateOnBlur (padrão true): o erro só aparece ao sair do campo (blur).
+// validateOnBlur={false}: o caminho de volta, o erro aparece enquanto o usuário digita.
+export default function App() {
+  return (
+    <div className="space-y-4 p-2">
+      <SgInputCPF
+        id="padrao"
+        label="Padrão (erro no blur)"
+        inputProps={{}}
+      />
+      <SgInputCPF
+        id="ao-digitar"
+        label="validateOnBlur={false} (erro ao digitar)"
+        validateOnBlur={false}
+        inputProps={{}}
+      />
+    </div>
+  );
+}
+```
+
+
 ## SgInputCNPJ
 
-Página: `sg-input-cnpj/page.tsx` (16 exemplo(s) com código na página; abaixo 16).
+Página: `sg-input-cnpj/page.tsx` (17 exemplo(s) com código na página; abaixo 17).
 
 ### 1) 
 
@@ -2319,9 +2411,41 @@ export default function App() {
 }
 ```
 
+### 17) Erro no blur e o caminho de volta
+
+Por padrão (validateOnBlur=true) o erro só aparece ao sair do campo (blur): digite um valor incompleto e tecle Tab. Com validateOnBlur={false} o erro aparece enquanto você digita. Dentro de um <form> com react-hook-form, o campo mascarado inválido bloqueia o envio (inclusive com noValidate); fora de um formulário só mostra o erro no blur. Campo desabilitado, somente leitura ou em <fieldset disabled> não bloqueia.
+
+Fonte: `front/seedgrid-fe-components/apps/showcase/src/app/components/sg-input-cnpj/samples/validar-no-blur.tsx.sample`
+
+```tsx
+import * as React from "react";
+import { SgInputCNPJ } from "@seedgrid/fe-components";
+
+// validateOnBlur (padrão true): o erro só aparece ao sair do campo (blur).
+// validateOnBlur={false}: o caminho de volta, o erro aparece enquanto o usuário digita.
+export default function App() {
+  return (
+    <div className="space-y-4 p-2">
+      <SgInputCNPJ
+        id="padrao"
+        label="Padrão (erro no blur)"
+        inputProps={{}}
+      />
+      <SgInputCNPJ
+        id="ao-digitar"
+        label="validateOnBlur={false} (erro ao digitar)"
+        validateOnBlur={false}
+        inputProps={{}}
+      />
+    </div>
+  );
+}
+```
+
+
 ## SgInputCPFCNPJ
 
-Página: `sg-input-cpf-cnpj/page.tsx` (15 exemplo(s) com código na página; abaixo 15).
+Página: `sg-input-cpf-cnpj/page.tsx` (16 exemplo(s) com código na página; abaixo 16).
 
 ### 1) 
 
@@ -2664,9 +2788,41 @@ export default function App() {
 }
 ```
 
+### 16) Erro no blur e o caminho de volta
+
+Por padrão (validateOnBlur=true) o erro só aparece ao sair do campo (blur): digite um valor incompleto e tecle Tab. Com validateOnBlur={false} o erro aparece enquanto você digita. Dentro de um <form> com react-hook-form, o campo mascarado inválido bloqueia o envio (inclusive com noValidate); fora de um formulário só mostra o erro no blur. Campo desabilitado, somente leitura ou em <fieldset disabled> não bloqueia.
+
+Fonte: `front/seedgrid-fe-components/apps/showcase/src/app/components/sg-input-cpf-cnpj/samples/validar-no-blur.tsx.sample`
+
+```tsx
+import * as React from "react";
+import { SgInputCPFCNPJ } from "@seedgrid/fe-components";
+
+// validateOnBlur (padrão true): o erro só aparece ao sair do campo (blur).
+// validateOnBlur={false}: o caminho de volta, o erro aparece enquanto o usuário digita.
+export default function App() {
+  return (
+    <div className="space-y-4 p-2">
+      <SgInputCPFCNPJ
+        id="padrao"
+        label="Padrão (erro no blur)"
+        inputProps={{}}
+      />
+      <SgInputCPFCNPJ
+        id="ao-digitar"
+        label="validateOnBlur={false} (erro ao digitar)"
+        validateOnBlur={false}
+        inputProps={{}}
+      />
+    </div>
+  );
+}
+```
+
+
 ## SgInputPostalCode
 
-Página: `sg-input-postal-code/page.tsx` (16 exemplo(s) com código na página; abaixo 16).
+Página: `sg-input-postal-code/page.tsx` (17 exemplo(s) com código na página; abaixo 17).
 
 ### 1) 
 
@@ -3050,6 +3206,36 @@ export default function App() {
   return <SgInputPostalCode id="demo-noclear" label="Sem limpar" hintText="00000-000" clearButton={false} name="noclear" register={register} />;
 }
 ```
+
+### 17) Erro no blur e o caminho de volta
+
+Por padrão (validateOnBlur=true) o erro só aparece ao sair do campo (blur): digite um valor incompleto e tecle Tab. Com validateOnBlur={false} o erro aparece enquanto você digita. Dentro de um <form> com react-hook-form, o campo mascarado inválido bloqueia o envio (inclusive com noValidate); fora de um formulário só mostra o erro no blur. Campo desabilitado, somente leitura ou em <fieldset disabled> não bloqueia.
+
+Fonte: `front/seedgrid-fe-components/apps/showcase/src/app/components/sg-input-postal-code/samples/validar-no-blur.tsx.sample`
+
+```tsx
+import * as React from "react";
+import { SgInputPostalCode } from "@seedgrid/fe-components";
+
+// validateOnBlur (padrão true): o erro só aparece ao sair do campo (blur).
+// validateOnBlur={false}: o caminho de volta, o erro aparece enquanto o usuário digita.
+export default function App() {
+  return (
+    <div className="space-y-4 p-2">
+      <SgInputPostalCode
+        id="padrao"
+        label="Padrão (erro no blur)"
+      />
+      <SgInputPostalCode
+        id="ao-digitar"
+        label="validateOnBlur={false} (erro ao digitar)"
+        validateOnBlur={false}
+      />
+    </div>
+  );
+}
+```
+
 
 ## SgInputDate
 

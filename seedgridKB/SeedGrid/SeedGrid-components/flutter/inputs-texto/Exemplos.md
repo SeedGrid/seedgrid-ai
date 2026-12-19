@@ -1372,7 +1372,7 @@ SgInputTextSearch(
 
 ## SgInputEmail
 
-Página: `apps/seedgrid_showcase/lib/pages/sg_input_email_page.dart` (13 exemplo(s) na página; abaixo 13).
+Página: `apps/seedgrid_showcase/lib/pages/sg_input_email_page.dart` (14 exemplo(s) na página; abaixo 14).
 
 ### Básico
 
@@ -1750,6 +1750,38 @@ Wrap(
 )
 ```
 
+### Erro no blur e o caminho de volta
+
+Por padrão (validateOnBlur=true) o erro só aparece ao sair do campo (blur): digite um valor incompleto e tecle Tab. Com validateOnBlur={false} o erro aparece enquanto você digita. O bloqueio do envio com valor inválido é do SgForm (handleSubmit); fora de um SgForm o campo mostra o erro no blur, mas não impede o envio. Campo desabilitado ou somente leitura não bloqueia.
+
+Região `sgInputEmailErroNoBlur` em `sg_input_email_page.snippets.g.dart`.
+
+```dart
+SizedBox(
+  width: 320,
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SgInputEmail(
+        id: 'demo-validate-on-blur-default',
+        labelText: context.tx('Padrão (erro no blur)'),
+        hintText: context.tx('exemplo@dominio.com'),
+      ),
+      const SizedBox(height: 12),
+      SgInputEmail(
+        id: 'demo-validate-on-blur-off',
+        labelText: context.tx(
+          'validateOnBlur={false} (erro ao digitar)',
+        ),
+        hintText: context.tx('exemplo@dominio.com'),
+        validateOnBlur: false,
+      ),
+    ],
+  ),
+)
+```
+
+
 ## SgInputPassword
 
 Página: `apps/seedgrid_showcase/lib/pages/sg_input_password_page.dart` (8 exemplo(s) na página; abaixo 8).
@@ -1999,7 +2031,7 @@ const SgInputPassword(
 
 ## SgInputPhone
 
-Página: `apps/seedgrid_showcase/lib/pages/sg_input_phone_page.dart` (12 exemplo(s) na página; abaixo 12).
+Página: `apps/seedgrid_showcase/lib/pages/sg_input_phone_page.dart` (13 exemplo(s) na página; abaixo 13).
 
 ### Básico
 
@@ -2393,9 +2425,41 @@ SgForm(
 )
 ```
 
+### Erro no blur e o caminho de volta
+
+Por padrão (validateOnBlur=true) o erro só aparece ao sair do campo (blur): digite um valor incompleto e tecle Tab. Com validateOnBlur={false} o erro aparece enquanto você digita. O bloqueio do envio com valor inválido é do SgForm (handleSubmit); fora de um SgForm o campo mostra o erro no blur, mas não impede o envio. Campo desabilitado ou somente leitura não bloqueia.
+
+Região `sgInputPhoneErroNoBlur` em `sg_input_phone_page.snippets.g.dart`.
+
+```dart
+SizedBox(
+  width: 320,
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SgInputPhone(
+        id: 'demo-validate-on-blur-default',
+        labelText: context.tx('Padrão (erro no blur)'),
+        hintText: context.tx('(00) 00000-0000'),
+      ),
+      const SizedBox(height: 12),
+      SgInputPhone(
+        id: 'demo-validate-on-blur-off',
+        labelText: context.tx(
+          'validateOnBlur={false} (erro ao digitar)',
+        ),
+        hintText: context.tx('(00) 00000-0000'),
+        validateOnBlur: false,
+      ),
+    ],
+  ),
+)
+```
+
+
 ## SgInputCPF
 
-Página: `apps/seedgrid_showcase/lib/pages/sg_input_cpf_page.dart` (13 exemplo(s) na página; abaixo 13).
+Página: `apps/seedgrid_showcase/lib/pages/sg_input_cpf_page.dart` (14 exemplo(s) na página; abaixo 14).
 
 ### Básico
 
@@ -2806,9 +2870,41 @@ SgForm(
 )
 ```
 
+### Erro no blur e o caminho de volta
+
+Por padrão (validateOnBlur=true) o erro só aparece ao sair do campo (blur): digite um valor incompleto e tecle Tab. Com validateOnBlur={false} o erro aparece enquanto você digita. O bloqueio do envio com valor inválido é do SgForm (handleSubmit); fora de um SgForm o campo mostra o erro no blur, mas não impede o envio. Campo desabilitado ou somente leitura não bloqueia.
+
+Região `sgInputCpfErroNoBlur` em `sg_input_cpf_page.snippets.g.dart`.
+
+```dart
+SizedBox(
+  width: 320,
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SgInputCPF(
+        id: 'demo-validate-on-blur-default',
+        labelText: context.tx('Padrão (erro no blur)'),
+        hintText: context.tx('000.000.000-00'),
+      ),
+      const SizedBox(height: 12),
+      SgInputCPF(
+        id: 'demo-validate-on-blur-off',
+        labelText: context.tx(
+          'validateOnBlur={false} (erro ao digitar)',
+        ),
+        hintText: context.tx('000.000.000-00'),
+        validateOnBlur: false,
+      ),
+    ],
+  ),
+)
+```
+
+
 ## SgInputCNPJ
 
-Página: `apps/seedgrid_showcase/lib/pages/sg_input_cnpj_page.dart` (16 exemplo(s) na página; abaixo 16).
+Página: `apps/seedgrid_showcase/lib/pages/sg_input_cnpj_page.dart` (17 exemplo(s) na página; abaixo 17).
 
 ### Básico
 
@@ -3327,9 +3423,41 @@ SgForm(
 )
 ```
 
+### Erro no blur e o caminho de volta
+
+Por padrão (validateOnBlur=true) o erro só aparece ao sair do campo (blur): digite um valor incompleto e tecle Tab. Com validateOnBlur={false} o erro aparece enquanto você digita. O bloqueio do envio com valor inválido é do SgForm (handleSubmit); fora de um SgForm o campo mostra o erro no blur, mas não impede o envio. Campo desabilitado ou somente leitura não bloqueia.
+
+Região `sgInputCnpjErroNoBlur` em `sg_input_cnpj_page.snippets.g.dart`.
+
+```dart
+SizedBox(
+  width: 320,
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SgInputCNPJ(
+        id: 'demo-validate-on-blur-default',
+        labelText: context.tx('Padrão (erro no blur)'),
+        hintText: context.tx('00.000.000/0000-00'),
+      ),
+      const SizedBox(height: 12),
+      SgInputCNPJ(
+        id: 'demo-validate-on-blur-off',
+        labelText: context.tx(
+          'validateOnBlur={false} (erro ao digitar)',
+        ),
+        hintText: context.tx('00.000.000/0000-00'),
+        validateOnBlur: false,
+      ),
+    ],
+  ),
+)
+```
+
+
 ## SgInputCPFCNPJ
 
-Página: `apps/seedgrid_showcase/lib/pages/sg_input_cpfcnpj_page.dart` (15 exemplo(s) na página; abaixo 15).
+Página: `apps/seedgrid_showcase/lib/pages/sg_input_cpfcnpj_page.dart` (16 exemplo(s) na página; abaixo 16).
 
 ### Básico
 
@@ -3825,9 +3953,41 @@ SgForm(
 )
 ```
 
+### Erro no blur e o caminho de volta
+
+Por padrão (validateOnBlur=true) o erro só aparece ao sair do campo (blur): digite um valor incompleto e tecle Tab. Com validateOnBlur={false} o erro aparece enquanto você digita. O bloqueio do envio com valor inválido é do SgForm (handleSubmit); fora de um SgForm o campo mostra o erro no blur, mas não impede o envio. Campo desabilitado ou somente leitura não bloqueia.
+
+Região `sgInputCpfCnpjErroNoBlur` em `sg_input_cpfcnpj_page.snippets.g.dart`.
+
+```dart
+SizedBox(
+  width: 320,
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SgInputCPFCNPJ(
+        id: 'demo-validate-on-blur-default',
+        labelText: context.tx('Padrão (erro no blur)'),
+        hintText: context.tx('CPF ou CNPJ'),
+      ),
+      const SizedBox(height: 12),
+      SgInputCPFCNPJ(
+        id: 'demo-validate-on-blur-off',
+        labelText: context.tx(
+          'validateOnBlur={false} (erro ao digitar)',
+        ),
+        hintText: context.tx('CPF ou CNPJ'),
+        validateOnBlur: false,
+      ),
+    ],
+  ),
+)
+```
+
+
 ## SgInputPostalCode
 
-Página: `apps/seedgrid_showcase/lib/pages/sg_input_postal_code_page.dart` (16 exemplo(s) na página; abaixo 16).
+Página: `apps/seedgrid_showcase/lib/pages/sg_input_postal_code_page.dart` (17 exemplo(s) na página; abaixo 17).
 
 ### Básico
 
@@ -4461,6 +4621,38 @@ SizedBox(
   ),
 )
 ```
+
+### Erro no blur e o caminho de volta
+
+Por padrão (validateOnBlur=true) o erro só aparece ao sair do campo (blur): digite um valor incompleto e tecle Tab. Com validateOnBlur={false} o erro aparece enquanto você digita. O bloqueio do envio com valor inválido é do SgForm (handleSubmit); fora de um SgForm o campo mostra o erro no blur, mas não impede o envio. Campo desabilitado ou somente leitura não bloqueia.
+
+Região `sgInputPostalCodeErroNoBlur` em `sg_input_postal_code_page.snippets.g.dart`.
+
+```dart
+SizedBox(
+  width: 320,
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SgInputPostalCode(
+        id: 'demo-validate-on-blur-default',
+        labelText: context.tx('Padrão (erro no blur)'),
+        hintText: '00000-000',
+      ),
+      const SizedBox(height: 12),
+      SgInputPostalCode(
+        id: 'demo-validate-on-blur-off',
+        labelText: context.tx(
+          'validateOnBlur={false} (erro ao digitar)',
+        ),
+        hintText: '00000-000',
+        validateOnBlur: false,
+      ),
+    ],
+  ),
+)
+```
+
 
 ## SgInputDate
 
