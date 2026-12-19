@@ -20,7 +20,8 @@
 //                           Codex sem marca no titulo, linhas genericas) entre dois instantes ISO (repetivel). Filtra so por
 //                           horario: numa pasta com varias sessoes use junto com --sessao
 //   --gravar                aceito por compatibilidade; gravar em docs/ai/custos/ (com INDEX.md) e' o padrao desde o P231
-//   --sem-gravar            so imprime, nao grava nada em docs/ai/custos/
+//   --destino <pasta>       grava o relatorio e o INDEX.md nessa pasta (relativa a pasta atual); sem a opcao, docs/ai/custos/
+//   --sem-gravar            so imprime, nao grava nada (vence --gravar e --destino)
 //   --json                  saida em JSON
 //
 // Ligacao uso -> tarefa: Claude Code: o `description` do Agent comeca com P<plano>.F<fase>.T<tarefa>
@@ -227,7 +228,7 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--json' || a === '--gravar' || a === '--sem-gravar') opt[a.slice(2)] = true;
-    else if (['--transcritos', '--precos', '--sessao', '--codex'].includes(a)) opt[a.slice(2)] = argv[++i];
+    else if (['--transcritos', '--precos', '--sessao', '--codex', '--destino'].includes(a)) opt[a.slice(2)] = argv[++i];
     else if (['--janela', '--fonte', '--projeto'].includes(a)) opt[a.slice(2)].push(argv[++i]);
     else pos.push(a);
   }
@@ -235,7 +236,7 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
   const modo = pos[1];
   const fase = modo === 'fase' && pos[2] ? valorFase(pos[2]) : null;
   if (plano === null || !['resumo', 'fase'].includes(modo) || (modo === 'fase' && fase === null)) {
-    erro('uso: custo.mjs <plano> resumo | <plano> fase <fase: 1, F1, 3b, FIM> [--fonte claude-code|codex|json:arq|csv:arq] [--transcritos pasta] [--codex pasta] [--projeto pasta] [--precos arquivo] [--sessao id] [--janela P1.F1.T1=ini,fim (ou P1.FIM.T1, P1.F0.D2)] [--sem-gravar] [--json]\n');
+    erro('uso: custo.mjs <plano> resumo | <plano> fase <fase: 1, F1, 3b, FIM> [--fonte claude-code|codex|json:arq|csv:arq] [--transcritos pasta] [--codex pasta] [--projeto pasta] [--precos arquivo] [--sessao id] [--janela P1.F1.T1=ini,fim (ou P1.FIM.T1, P1.F0.D2)] [--destino pasta] [--sem-gravar] [--json]\n');
     return 2;
   }
   let regs; let avisosLeitura;
@@ -253,7 +254,7 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
   if (opt.json) saida(JSON.stringify({ plano, fase, ...ag }, null, 2) + '\n');
   else saida(texto);
   if (!opt['sem-gravar']) {
-    const dir = join(cwd, 'docs', 'ai', 'custos');
+    const dir = opt.destino ? resolve(cwd, opt.destino) : join(cwd, 'docs', 'ai', 'custos');
     mkdirSync(dir, { recursive: true });
     const arq = join(dir, `P${plano}${fase === null ? '' : `-${rotuloFase(fase)}`}-custo-${data}.md`);
     writeFileSync(arq, texto, 'utf8');
