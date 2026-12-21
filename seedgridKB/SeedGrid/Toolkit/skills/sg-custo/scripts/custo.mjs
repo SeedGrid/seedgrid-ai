@@ -5,6 +5,11 @@
 //   node custo.mjs <plano> resumo                 o plano inteiro, uma linha por tarefa, subtotal por fase e total
 //   node custo.mjs <plano> fase <fase>            so uma fase (1 ou F1; subfase 3b ou F3b; FIM)
 //   node custo.mjs <plano> tarefa <id> [--curto]  so uma tarefa (P<plano>.F<fase>.T<n>): imprime so a linha "- Custo: ..."
+//   node custo.mjs consolidar [opcoes]            planilha resumo-custos.xlsx a partir dos JSON gravados: repassa para o CLI
+//                                                 (`seedgrid-ai custo consolidar`, que gera o .xlsx sem biblioteca); sem o CLI no PATH imprime o
+//                                                 comando exato e sai com 2. So roda com o `seedgrid-ai` instalado no PATH, FORA da pasta
+//                                                 atual (o executavel e achado pelo PATH, nunca no cwd; entrada `.`/vazia do PATH e ignorada). Opcoes: --custos <pasta> (repetivel), --planos <pasta>
+//                                                 (repetivel), --perfil host|plataforma, --produto <nome>, --saida <arquivo>
 //   <plano>: o numero (163) ou o caminho do arquivo do plano (P163-....md)
 //
 // Fontes (--fonte, repetivel; sem --fonte detecta claude-code e codex pelo que existe na maquina):
@@ -26,6 +31,8 @@
 //   --gravar                aceito por compatibilidade; gravar em docs/ai/custos/ (com INDEX.md) e' o padrao desde o P231
 //   --destino <pasta>       grava o relatorio e o INDEX.md nessa pasta (relativa a pasta atual); sem a opcao, docs/ai/custos/
 //   --sem-gravar            so imprime, nao grava nada (vence --gravar e --destino)
+//                           Cada gravacao do relatorio grava tambem P<plano>[-F<fase>]-custo-AAAA-MM-DD.json ao lado do .md
+//                           (os mesmos dados do --json; e o que o consolidar le, sem reler transcritos). `tarefa` nao grava
 //   --curto                 imprime so a(s) linha(s) para colar no plano: "- Custo: ..." (tarefa) ou o bloco "**Custo da fase F2:**" /
 //                           "**Custo do plano:**" (fase, resumo; com Por papel, Coordenacao e Detalhe/planilha). O relatorio completo
 //                           segue sendo gravado (salvo --sem-gravar); a planilha so e citada se resumo-custos.xlsx existe no destino.
@@ -36,8 +43,9 @@
 // Ligacao uso -> tarefa: Claude Code: o `description` do Agent comeca com P<plano>.F<fase>.T<tarefa>
 // (ou .D<n> para decisao do dono; fase 0, 1, 2b, ..., FIM); Codex: a marca esta no
 // titulo da sessao; generico: coluna `tarefa`. Uso deduplicado (Claude: message.id; Codex: diferenca entre totais acumulados).
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { accessSync, constants, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { delimiter, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TIPOS, zero, coletarClaude, coletarCodex, coletarGenerico, pastaDeTranscritos, pastaDoCodex, tokensDoUso, lerRequisicoes, usoDoRollout, lerCsv, chaveFase, valorFase, rotuloFase, compararFase } from './leitores.mjs';
 
@@ -309,6 +317,61 @@ export function blocoCusto(ag, { fase, janelas = [], plano, detalhe = null, plan
   return L.join('\n') + '\n';
 }
 
+const ARG_SEGURO = /^[\p{L}\p{N}_@:./\\ =,-]+$/u;
+/**
+ * Acha o executavel `nome` so pelo PATH, sem usar a pasta atual: ignora entrada vazia, `.` e a que resolve para o cwd (sem diferenciar
+ * maiusculas no Windows), e no Windows tenta .exe/.cmd/.bat (via PATHEXT). Devolve o caminho ABSOLUTO do primeiro achado ou null.
+ */
+export function acharCli(nome = 'seedgrid-ai', { env = process.env, cwd = process.cwd(), plataforma = process.platform } = {}) {
+  const win = plataforma === 'win32';
+  const chaveDoPath = Object.keys(env).find((k) => (win ? k.toLowerCase() === 'path' : k === 'PATH'));
+  const bruto = chaveDoPath ? String(env[chaveDoPath] || '') : '';
+  const norm = (p) => (win ? resolve(cwd, p).toLowerCase() : resolve(cwd, p));
+  const aqui = norm('.');
+  const exts = win ? String(env.PATHEXT || env.Pathext || '.EXE;.CMD;.BAT').split(';').map((e) => e.trim().toLowerCase()).filter((e) => ['.exe', '.cmd', '.bat'].includes(e)) : [''];
+  for (const entrada of bruto.split(win ? ';' : delimiter)) {
+    const dir = entrada.trim().replace(/^"(.*)"$/, '$1');
+    if (dir === '' || dir === '.' || norm(dir) === aqui) continue;
+    for (const ext of exts) {
+      const cand = resolve(cwd, dir, nome + ext);
+      try {
+        if (!existsSync(cand)) continue;
+        if (!win) accessSync(cand, constants.X_OK);
+        return cand;
+      } catch { /* sem permissao de execucao: proximo */ }
+    }
+  }
+  return null;
+}
+
+/** Roda o seedgrid-ai pelo caminho absoluto `cli` (de acharCli). `herdar`: a saida vai direto para o terminal. Shell so para .cmd/.bat. */
+export function executarCli(args, { herdar = false, cli, cwd = process.cwd(), env = process.env } = {}) {
+  const shell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(extname(cli));
+  const quote = (a) => (/\s/.test(a) ? `"${a}"` : a);
+  const r = spawnSync(shell ? `"${cli}"` : cli, shell ? args.map(quote) : args, { shell, cwd, env, encoding: 'utf8', timeout: herdar ? undefined : 60000, stdio: herdar ? 'inherit' : ['ignore', 'pipe', 'pipe'] });
+  return { status: r.status, stdout: r.stdout || '' };
+}
+
+/**
+ * `custo.mjs consolidar ...`: a planilha e gerada pelo CLI do toolkit (o escritor de .xlsx fica no pacote dele, nao na pasta do
+ * produto). Repassa os argumentos; sem o CLI no PATH (ou numa versao sem o comando `custo`) imprime o comando exato e sai com 2.
+ */
+export function repassarConsolidar(args, { executar = executarCli, localizar = acharCli, cwd = process.cwd(), env = process.env, erro = (s) => process.stderr.write(s) } = {}) {
+  const linha = ['seedgrid-ai', 'custo', 'consolidar', ...args].map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(' ');
+  const cli = localizar('seedgrid-ai', { env, cwd });
+  const opcoes = { cli, cwd, env };
+  const ajuda = cli ? executar(['--help'], opcoes) : { status: 1, stdout: '' };
+  if (!cli || ajuda.status !== 0 || !/\bcusto\b/.test(ajuda.stdout)) {
+    erro(`o comando seedgrid-ai com "custo consolidar" nao foi achado no PATH fora da pasta atual (ou e uma versao antiga). Rode: ${linha}\n`);
+    return 2;
+  }
+  if (!args.every((a) => ARG_SEGURO.test(a))) {
+    erro(`argumento com caractere que nao pode ser repassado com seguranca. Rode voce mesmo: ${linha}\n`);
+    return 2;
+  }
+  return executar(['custo', 'consolidar', ...args], { ...opcoes, herdar: true }).status ?? 1;
+}
+
 function planoNumero(arg) {
   const m = /^\d+$/.test(arg) ? [null, arg] : /(?:^|[\\/])P(\d+)-/.exec(arg);
   return m ? Number(m[1]) : null;
@@ -334,7 +397,8 @@ export function coletarFontes(opt, cwd, home = undefined) {
   return { regs, avisos };
 }
 
-export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) => process.stdout.write(s), erro = (s) => process.stderr.write(s) } = {}) {
+export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) => process.stdout.write(s), erro = (s) => process.stderr.write(s), executar = executarCli, localizar = acharCli } = {}) {
+  if (argv[0] === 'consolidar') return repassarConsolidar(argv.slice(1), { executar, localizar, cwd, erro });
   const pos = []; const opt = { transcritos: [], janela: [], fonte: [], projeto: [], coordenacao: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -383,8 +447,11 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
     mkdirSync(dir, { recursive: true });
     const arq = join(dir, nome);
     writeFileSync(arq, texto, 'utf8');
+    const arqJson = arq.replace(/\.md$/, '.json');
+    writeFileSync(arqJson, JSON.stringify({ plano, fase, ...ag }, null, 2) + '\n', 'utf8'); // o consolidar le este arquivo
     regenerarIndiceCustos(dir);
     erro(`gravado: ${arq}\n`);
+    erro(`dados: ${arqJson}\n`);
     erro(`índice: ${join(dir, 'INDEX.md')}\n`);
   }
   return 0;

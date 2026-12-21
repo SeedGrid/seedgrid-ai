@@ -1,0 +1,207 @@
+// Consolidador de custos do sg-custo (P236.F8.T1). Node sem dependencia: monta o MODELO da planilha
+// resumo-custos.xlsx (aba Resumo em arvore com subtotais, aba Dados com uma linha por tarefa x agente e a matriz agente x modulo)
+// a partir dos JSON que o custo.mjs grava ao lado do .md (P<plano>[-F<fase>]-custo-AAAA-MM-DD.json).
+// NAO le transcritos, nao le conteudo de conversa, nao grava nada. Quem grava o .xlsx e o comando do CLI
+// (`seedgrid-ai custo consolidar`), que escreve o OOXML sem biblioteca (src/core/xlsx.ts); este arquivo so devolve os dados e e deterministico:
+// a mesma entrada gera o mesmo modelo (sem hora, sem aleatorio).
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { chaveFase, compararFase, rotuloFase } from './leitores.mjs';
+
+export const PERFIS = ['host', 'plataforma'];
+/** Niveis da aba Resumo por perfil (cada um com subtotal; o ultimo e a folha). */
+export const NIVEIS = {
+  host: ['Produto', 'Plano', 'Fase', 'Tarefa', 'Agente'],
+  plataforma: ['Linguagem', 'Módulo', 'Plano', 'Fase', 'Tarefa', 'Agente'],
+};
+export const COLUNAS_DADOS = ['Módulo ou produto', 'Linguagem', 'Plano', 'Fase', 'Tarefa', 'Agente', 'Modelo', 'Ferramenta', 'Entrada', 'Saída', 'Cache lido', 'Cache criado', 'Valor', 'Moeda', 'Data'];
+export const TRANSVERSAL = 'Transversal';
+export const COORDENACAO = 'Coordenação';
+const SEM_PLANO = '(plano)';
+
+const ARQUIVO = /^P(\d+)(?:-(FIM|F\d+[a-zA-Z]?))?-custo-(\d{4}-\d{2}-\d{2})\.json$/;
+const r8 = (n) => Math.round(n * 1e8) / 1e8;
+const cmp = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true });
+
+/**
+ * Le os JSON de custo das pastas. Devolve { entradas, avisos }. Uma entrada por arquivo valido:
+ * { plano, fase (chave ou null), data, arquivo, json }. Arquivo ilegivel ou sem a forma esperada vira aviso, nunca erro.
+ */
+export function lerCustos(pastas) {
+  const entradas = []; const avisos = [];
+  for (const pasta of pastas) {
+    if (!existsSync(pasta) || !statSync(pasta).isDirectory()) { avisos.push(`pasta de custos nao existe: ${pasta}`); continue; }
+    for (const nome of readdirSync(pasta).sort()) {
+      const m = ARQUIVO.exec(nome);
+      if (!m) continue;
+      const arquivo = join(pasta, nome);
+      let json;
+      try { json = JSON.parse(readFileSync(arquivo, 'utf8')); } catch { avisos.push(`JSON de custo ilegivel, ignorado: ${arquivo}`); continue; }
+      if (!json || !Array.isArray(json.linhas) || !json.total) { avisos.push(`JSON de custo sem linhas/total, ignorado: ${arquivo}`); continue; }
+      entradas.push({ plano: Number(m[1]), fase: m[2] ? chaveFase(m[2]) : null, data: m[3], arquivo, json });
+    }
+  }
+  return { entradas, avisos };
+}
+
+/** O mais recente de cada (plano, fase); empate de data: o ultimo pelo caminho (ordem estavel). */
+function maisRecentes(entradas) {
+  const mapa = new Map();
+  const ord = [...entradas].sort((a, b) => cmp(a.data, b.data) || cmp(a.arquivo, b.arquivo));
+  for (const e of ord) mapa.set(`${e.plano}|${e.fase ?? ''}`, e);
+  return [...mapa.values()];
+}
+
+/**
+ * Por plano, escolhe de onde sai cada fase sem contar em dobro: o JSON do plano todo cobre todas as fases e o JSON de uma
+ * fase cobre so a dela; vence o de data mais nova (empate: o da fase, que e mais especifico). A coordenacao do plano todo
+ * (sem fase) so existe no JSON do plano. Devolve { fontes: [{plano, fase, data, arquivo, json}] } em que cada item e uma fase de um plano.
+ */
+export function escolherFontes(entradas) {
+  const recentes = maisRecentes(entradas);
+  const planos = [...new Set(recentes.map((e) => e.plano))].sort((a, b) => a - b);
+  const fontes = [];
+  for (const plano of planos) {
+    const doPlano = recentes.find((e) => e.plano === plano && e.fase === null) || null;
+    const porFase = new Map(recentes.filter((e) => e.plano === plano && e.fase !== null).map((e) => [e.fase, e]));
+    const fases = new Set(porFase.keys());
+    for (const e of [doPlano, ...porFase.values()].filter(Boolean)) {
+      for (const l of e.json.linhas) { const k = chaveFase(l.fase); if (k !== null) fases.add(k); }
+      for (const c of e.json.coordenacao?.fases || []) { const k = chaveFase(c.fase); if (k !== null) fases.add(k); }
+    }
+    for (const f of [...fases].sort(compararFase)) {
+      const a = porFase.get(f) || null;
+      const e = a && (!doPlano || a.data >= doPlano.data) ? a : doPlano;
+      if (e) fontes.push({ plano, fase: f, data: e.data, arquivo: e.arquivo, json: e.json });
+    }
+    if (doPlano && (doPlano.json.coordenacao?.fases || []).some((c) => chaveFase(c.fase) === null)) fontes.push({ plano, fase: null, data: doPlano.data, arquivo: doPlano.arquivo, json: doPlano.json });
+  }
+  return fontes;
+}
+
+const tokensDe = (t = {}) => ({ entrada: t.entrada || 0, saida: t.saida || 0, cache_lido: t.cache_lido || 0, cache_criado: (t.cache_criado_5m || 0) + (t.cache_criado_1h || 0) });
+
+/** Resolvedor padrao de modulo e linguagem (F8.T1): ainda nao infere nada. A F8.T2 o troca pela inferencia pelo mapa. */
+export function resolverPadrao() {
+  return { linguagem: '(sem linguagem)', modulo: '(sem módulo)', aviso: 'módulo e linguagem não inferidos (sem mapa-custo.json): ficam em "(sem módulo)"' };
+}
+
+/** Uma linha de Dados por tarefa x agente x modelo x ferramenta (e por moeda, se houver mais de uma). */
+function linhasDeDados(fonte, { perfil, produto, resolver, avisos }) {
+  const out = [];
+  const plano = fonte.plano;
+  const empilha = (base, grupo) => {
+    const t = tokensDe(grupo.tokens);
+    const moedas = Object.keys(grupo.valores || {}).sort();
+    const v = moedas.length ? moedas : [null];
+    v.forEach((m, i) => out.push({
+      ...base,
+      entrada: i === 0 ? t.entrada : 0, saida: i === 0 ? t.saida : 0, cache_lido: i === 0 ? t.cache_lido : 0, cache_criado: i === 0 ? t.cache_criado : 0,
+      valor: m === null ? null : r8(grupo.valores[m]), moeda: m === null ? '' : m,
+      parcial: Boolean(grupo.parcial), data: fonte.data,
+    }));
+  };
+  const local = (linha, ehCoord) => {
+    if (perfil === 'host') return { modulo: produto, linguagem: '' };
+    if (ehCoord || chaveFase(linha.fase) === '0') return { modulo: `(P${plano})`, linguagem: TRANSVERSAL };
+    const r = resolver({ plano, fase: linha.fase, tarefa: linha.tarefa, papel: linha.papel });
+    if (r.aviso && !avisos.includes(r.aviso)) avisos.push(r.aviso);
+    return { modulo: r.modulo, linguagem: r.linguagem };
+  };
+  if (fonte.fase !== null) {
+    for (const l of fonte.json.linhas) {
+      if (chaveFase(l.fase) !== fonte.fase) continue;
+      empilha({ ...local(l, false), plano, fase: rotuloFase(l.fase), tarefa: l.tarefa, agente: l.papel, modelo: l.modelo, ferramenta: l.ferramenta }, l);
+    }
+  }
+  for (const c of fonte.json.coordenacao?.fases || []) {
+    if (chaveFase(c.fase) !== fonte.fase) continue;
+    if (!c.requisicoes) continue;
+    empilha({ ...local({ fase: c.fase }, true), plano, fase: c.fase === null ? SEM_PLANO : rotuloFase(c.fase), tarefa: '(coordenação)', agente: COORDENACAO, modelo: '', ferramenta: '' }, c);
+  }
+  return out;
+}
+
+const somaGrupo = (rows) => {
+  const g = { tokens: { entrada: 0, saida: 0, cache_lido: 0, cache_criado: 0 }, valores: {}, parcial: false };
+  for (const r of rows) {
+    g.tokens.entrada += r.entrada; g.tokens.saida += r.saida; g.tokens.cache_lido += r.cache_lido; g.tokens.cache_criado += r.cache_criado;
+    if (r.moeda && r.valor !== null) g.valores[r.moeda] = r8((g.valores[r.moeda] || 0) + r.valor);
+    if (r.parcial || r.valor === null) g.parcial = true;
+  }
+  return g;
+};
+
+const ordFase = (a, b) => (a === SEM_PLANO ? (b === SEM_PLANO ? 0 : -1) : b === SEM_PLANO ? 1 : compararFase(a, b));
+const ordPlano = (a, b) => Number(String(a).replace(/\D/g, '')) - Number(String(b).replace(/\D/g, ''));
+const COMPARADORES = { Produto: cmp, Linguagem: (a, b) => (a === TRANSVERSAL) - (b === TRANSVERSAL) || cmp(a, b), Módulo: cmp, Plano: ordPlano, Fase: ordFase, Tarefa: cmp, Agente: cmp };
+
+function valorDoNivel(r, nivel) {
+  switch (nivel) {
+    case 'Produto': case 'Módulo': return r.modulo;
+    case 'Linguagem': return r.linguagem;
+    case 'Plano': return `P${r.plano}`;
+    case 'Fase': return r.fase;
+    case 'Tarefa': return r.tarefa;
+    default: return r.agente;
+  }
+}
+
+/** Arvore da aba Resumo, achatada em pre-ordem: { nivel (0 = topo), tipo, rotulo, folha, tokens, valores, parcial }. */
+function montarResumo(dados, niveis) {
+  const linhas = [];
+  const desce = (rows, prof) => {
+    const tipo = niveis[prof];
+    const grupos = new Map();
+    for (const r of rows) { const k = valorDoNivel(r, tipo); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(r); }
+    const cmpTipo = COMPARADORES[tipo];
+    for (const k of [...grupos.keys()].sort(cmpTipo)) {
+      const g = grupos.get(k);
+      const folha = prof === niveis.length - 1;
+      linhas.push({ nivel: prof, tipo, rotulo: k, folha, ...somaGrupo(g) });
+      if (!folha) desce(g, prof + 1);
+    }
+  };
+  desce(dados, 0);
+  return linhas;
+}
+
+function montarMatriz(dados, moedas) {
+  const colunaDe = (r) => (r.linguagem === TRANSVERSAL ? TRANSVERSAL : r.modulo);
+  const agentes = [...new Set(dados.map((r) => r.agente))].sort(cmp);
+  const colunas = [...new Set(dados.map(colunaDe))].sort((a, b) => (a === TRANSVERSAL) - (b === TRANSVERSAL) || cmp(a, b));
+  const valor = {}; const saida = Object.fromEntries(agentes.map((a) => [a, Object.fromEntries(colunas.map((c) => [c, 0]))]));
+  for (const m of moedas) valor[m] = Object.fromEntries(agentes.map((a) => [a, Object.fromEntries(colunas.map((c) => [c, 0]))]));
+  for (const r of dados) {
+    saida[r.agente][colunaDe(r)] += r.saida;
+    if (r.moeda && r.valor !== null) valor[r.moeda][r.agente][colunaDe(r)] = r8(valor[r.moeda][r.agente][colunaDe(r)] + r.valor);
+  }
+  return { agentes, colunas, valor, saida };
+}
+
+/**
+ * Monta o modelo da planilha. `entradas`: saida de lerCustos. `perfil`: host | plataforma. `produto`: nome do produto (perfil host).
+ * `resolver({plano, fase, tarefa, papel}) -> {linguagem, modulo, aviso?}` (perfil plataforma; padrao: resolverPadrao).
+ * Total = tarefas + coordenacao (como o `resumo` do custo.mjs); uso sem tarefa e coordenacao geral ficam de fora.
+ */
+export function consolidar(entradas, { perfil = 'host', produto = 'produto', resolver = resolverPadrao } = {}) {
+  if (!PERFIS.includes(perfil)) throw new Error(`perfil invalido: ${perfil} (host ou plataforma)`);
+  const fontes = escolherFontes(entradas);
+  const avisos = [];
+  const dados = fontes.flatMap((f) => linhasDeDados(f, { perfil, produto, resolver, avisos }));
+  const niveis = NIVEIS[perfil];
+  const ord = (a, b) => {
+    for (const n of niveis) { const c = COMPARADORES[n](valorDoNivel(a, n), valorDoNivel(b, n)); if (c) return c; }
+    return cmp(a.ferramenta, b.ferramenta) || cmp(a.modelo, b.modelo) || cmp(a.moeda, b.moeda);
+  };
+  dados.sort(ord);
+  for (const f of fontes) for (const a of f.json.avisos || []) if (!avisos.includes(a)) avisos.push(a);
+  const moedas = [...new Set(dados.map((r) => r.moeda).filter(Boolean))].sort();
+  const total = somaGrupo(dados);
+  return {
+    perfil, produto, niveis, moedas, colunasDados: COLUNAS_DADOS,
+    dados, resumo: montarResumo(dados, niveis), total, matriz: montarMatriz(dados, moedas),
+    fontes: fontes.map((f) => ({ plano: f.plano, fase: f.fase === null ? null : rotuloFase(f.fase), data: f.data, arquivo: basename(f.arquivo) })),
+    avisos: avisos.sort(cmp),
+  };
+}

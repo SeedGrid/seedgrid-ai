@@ -1,0 +1,174 @@
+{
+  "plano": 10,
+  "fase": null,
+  "linhas": [
+    {
+      "tarefa": "P10.F1.T1",
+      "fase": 1,
+      "ferramenta": "claude-code",
+      "papel": "extension-java",
+      "modelo": "claude-sonnet-5-5",
+      "tokens": {
+        "entrada": 1000,
+        "saida": 500,
+        "cache_lido": 2000,
+        "cache_criado_5m": 300,
+        "cache_criado_1h": 100
+      },
+      "valores": {
+        "USD": 1.5
+      },
+      "parcial": false,
+      "requisicoes": 1
+    },
+    {
+      "tarefa": "P10.F1.T1",
+      "fase": 1,
+      "ferramenta": "claude-code",
+      "papel": "documentador",
+      "modelo": "claude-sonnet-5-5",
+      "tokens": {
+        "entrada": 100,
+        "saida": 50,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {
+        "USD": 0.25
+      },
+      "parcial": false,
+      "requisicoes": 1
+    },
+    {
+      "tarefa": "P10.F1.T2",
+      "fase": 1,
+      "ferramenta": "claude-code",
+      "papel": "qa",
+      "modelo": "claude-sonnet-5-5",
+      "tokens": {
+        "entrada": 200,
+        "saida": 100,
+        "cache_lido": 500,
+        "cache_criado_5m": 50,
+        "cache_criado_1h": 0
+      },
+      "valores": {
+        "USD": 0.5
+      },
+      "parcial": false,
+      "requisicoes": 1
+    },
+    {
+      "tarefa": "P10.F2.T1",
+      "fase": 2,
+      "ferramenta": "claude-code",
+      "papel": "extension-java",
+      "modelo": "claude-sonnet-5-5",
+      "tokens": {
+        "entrada": 3000,
+        "saida": 1500,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {
+        "USD": 2
+      },
+      "parcial": false,
+      "requisicoes": 1
+    }
+  ],
+  "fases": [],
+  "porFerramenta": [],
+  "total": {
+    "tokens": {
+      "entrada": 5000,
+      "saida": 2500,
+      "cache_lido": 2500,
+      "cache_criado_5m": 350,
+      "cache_criado_1h": 100
+    },
+    "valores": {
+      "USD": 4.95
+    },
+    "parcial": false,
+    "requisicoes": 8
+  },
+  "semTarefa": {
+    "principal": {
+      "tokens": {
+        "entrada": 0,
+        "saida": 0,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {},
+      "parcial": false,
+      "requisicoes": 0
+    },
+    "subagentes": {
+      "tokens": {
+        "entrada": 0,
+        "saida": 0,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {},
+      "parcial": false,
+      "requisicoes": 0
+    }
+  },
+  "avisos": [],
+  "coordenacao": {
+    "total": {
+      "tokens": {
+        "entrada": 700,
+        "saida": 350,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {
+        "USD": 0.7
+      },
+      "parcial": false,
+      "requisicoes": 4
+    },
+    "fases": [
+      {
+        "fase": null,
+        "tokens": {
+          "entrada": 400,
+          "saida": 200,
+          "cache_lido": 0,
+          "cache_criado_5m": 0,
+          "cache_criado_1h": 0
+        },
+        "valores": {
+          "USD": 0.4
+        },
+        "parcial": false,
+        "requisicoes": 2
+      },
+      {
+        "fase": 1,
+        "tokens": {
+          "entrada": 300,
+          "saida": 150,
+          "cache_lido": 0,
+          "cache_criado_5m": 0,
+          "cache_criado_1h": 0
+        },
+        "valores": {
+          "USD": 0.3
+        },
+        "parcial": false,
+        "requisicoes": 2
+      }
+    ],
+    "geral": null
+  }
+}

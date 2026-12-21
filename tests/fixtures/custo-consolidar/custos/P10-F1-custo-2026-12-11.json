@@ -1,0 +1,102 @@
+{
+  "plano": 10,
+  "fase": 1,
+  "linhas": [
+    {
+      "tarefa": "P10.F1.T1",
+      "fase": 1,
+      "ferramenta": "claude-code",
+      "papel": "extension-java",
+      "modelo": "claude-sonnet-5-5",
+      "tokens": {
+        "entrada": 1100,
+        "saida": 550,
+        "cache_lido": 2000,
+        "cache_criado_5m": 300,
+        "cache_criado_1h": 100
+      },
+      "valores": {
+        "USD": 1.65
+      },
+      "parcial": false,
+      "requisicoes": 1
+    }
+  ],
+  "fases": [],
+  "porFerramenta": [],
+  "total": {
+    "tokens": {
+      "entrada": 1400,
+      "saida": 700,
+      "cache_lido": 2000,
+      "cache_criado_5m": 300,
+      "cache_criado_1h": 100
+    },
+    "valores": {
+      "USD": 1.95
+    },
+    "parcial": false,
+    "requisicoes": 3
+  },
+  "semTarefa": {
+    "principal": {
+      "tokens": {
+        "entrada": 0,
+        "saida": 0,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {},
+      "parcial": false,
+      "requisicoes": 0
+    },
+    "subagentes": {
+      "tokens": {
+        "entrada": 0,
+        "saida": 0,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {},
+      "parcial": false,
+      "requisicoes": 0
+    }
+  },
+  "avisos": [],
+  "coordenacao": {
+    "total": {
+      "tokens": {
+        "entrada": 300,
+        "saida": 150,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {
+        "USD": 0.3
+      },
+      "parcial": false,
+      "requisicoes": 2
+    },
+    "fases": [
+      {
+        "fase": 1,
+        "tokens": {
+          "entrada": 300,
+          "saida": 150,
+          "cache_lido": 0,
+          "cache_criado_5m": 0,
+          "cache_criado_1h": 0
+        },
+        "valores": {
+          "USD": 0.3
+        },
+        "parcial": false,
+        "requisicoes": 2
+      }
+    ],
+    "geral": null
+  }
+}

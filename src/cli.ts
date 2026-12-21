@@ -3,6 +3,7 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { EXIT_ERROR, type CommandOptions, type CommandResult } from './commands/common.js';
+import { custoCommand, type CustoOptions } from './commands/custo.js';
 import { doctorCommand } from './commands/doctor.js';
 import { initCommand } from './commands/init.js';
 import { removeCommand } from './commands/remove.js';
@@ -36,6 +37,7 @@ Comandos:
   remove    Remove só o que o toolkit instalou e continua intacto
   validate  Valida uma fonte de conteúdo (manifesto, papéis, skills, KB) sem tocar em projetos
   review    Confere o código contra os padrões SeedGrid, chamando a skill sg-review no Claude Code ou no Codex
+  custo     Consolida os custos dos planos (JSON do custo.mjs) na planilha resumo-custos.xlsx: custo consolidar
   help      Mostra esta ajuda
 
 Uso:
@@ -47,6 +49,7 @@ Uso:
   seedgrid-ai remove   [--dry-run]
   seedgrid-ai validate [--source <pasta>]
   seedgrid-ai review   [front|back] [--tool claude|codex] [--full]
+  seedgrid-ai custo    consolidar [--custos <pasta>]... [--planos <pasta>]... [--perfil host|plataforma] [--produto <nome>] [--saida <arquivo>]
 
 Opções comuns:
   --project <caminho>  Projeto alvo (padrão: pasta atual)
@@ -60,6 +63,8 @@ Opções comuns:
   --tool, --full       (review) Ferramenta que executa a revisão (padrão: Claude Code, depois Codex) e revisão do projeto inteiro
                        (padrão: só os arquivos alterados). Chama o modelo da ferramenta com o seu login e consome tokens;
                        roda em modo somente leitura. Código de saída 3 quando há violações.
+  --custos, --planos   (custo consolidar) Pastas com os JSON de custo (padrão docs/ai/custos) e com os planos (padrão docs/ai/plans); repetíveis
+  --perfil, --produto, --saida   (custo consolidar) Hierarquia da aba Resumo (host: produto → plano...; plataforma: linguagem → módulo → plano...), nome do produto (padrão: name do package.json ou a pasta) e arquivo (padrão docs/ai/custos/resumo-custos.xlsx)
   --no-update-check    Não consulta o npm por versões mais novas (também: SEEDGRID_AI_NO_UPDATE_CHECK=1)
   --version, -v        Versão do CLI e do AIDLC nesta máquina; numa pasta com o toolkit, também a versão instalada nela
   --help
@@ -69,7 +74,7 @@ Padrões do init: --target both --mode shared (ou as opções do lock existente)
 Em terminal interativo, init/update/status perguntam se devem usar uma versão mais nova publicada no npm.
 Conflitos abortam a operação inteira (código de saída 2); nada é sobrescrito.`;
 
-type Handler = (opts: CommandOptions) => Promise<CommandResult>;
+type Handler = (opts: CustoOptions) => Promise<CommandResult>;
 
 const COMMANDS: Record<string, { handler: Handler; allowed: string[] }> = {
   install: { handler: selfInstallCommand, allowed: ['dry-run'] },
@@ -80,6 +85,7 @@ const COMMANDS: Record<string, { handler: Handler; allowed: string[] }> = {
   remove: { handler: removeCommand, allowed: ['dry-run'] },
   validate: { handler: validateCommand, allowed: ['source'] },
   review: { handler: reviewCommand, allowed: ['tool', 'full'] },
+  custo: { handler: custoCommand, allowed: ['custos', 'planos', 'perfil', 'produto', 'saida'] },
 };
 
 /** --version: o que há na máquina e, se a pasta já tem o toolkit, o que está instalado nela. */
@@ -119,6 +125,11 @@ export async function main(argv: string[]): Promise<number> {
         probe: { type: 'boolean' },
         tool: { type: 'string' },
         full: { type: 'boolean' },
+        custos: { type: 'string', multiple: true },
+        planos: { type: 'string', multiple: true },
+        perfil: { type: 'string' },
+        produto: { type: 'string' },
+        saida: { type: 'string' },
         'no-develop': { type: 'boolean' },
         'sem-varredura': { type: 'boolean' },
         'sem-pins': { type: 'boolean' },
@@ -141,18 +152,18 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   const command = COMMANDS[name];
-  const maxPositionals = name === 'review' ? 2 : 1;
+  const maxPositionals = name === 'review' || name === 'custo' ? 2 : 1;
   if (!command || positionals.length > maxPositionals) {
     console.error(`Comando desconhecido: ${positionals.join(' ')}\n\n${HELP}`);
     return EXIT_ERROR;
   }
-  for (const opt of ['target', 'mode', 'source', 'dry-run', 'probe', 'tool', 'full', 'no-develop', 'sem-varredura', 'sem-pins'] as const) {
+  for (const opt of ['target', 'mode', 'source', 'dry-run', 'probe', 'tool', 'full', 'no-develop', 'sem-varredura', 'sem-pins', 'custos', 'planos', 'perfil', 'produto', 'saida'] as const) {
     if (values[opt] !== undefined && !command.allowed.includes(opt)) {
       console.error(`A opção --${opt} não se aplica ao comando ${name}.`);
       return EXIT_ERROR;
     }
   }
-  const opts: CommandOptions = {
+  const opts: CustoOptions = {
     project: values.project,
     source: values.source,
     target: values.target,
@@ -160,7 +171,12 @@ export async function main(argv: string[]): Promise<number> {
     dryRun: values['dry-run'] ?? false,
     json: values.json ?? false,
     probe: values.probe ?? false,
-    scope: name === 'review' ? positionals[1] : undefined,
+    scope: name === 'review' || name === 'custo' ? positionals[1] : undefined,
+    custos: values.custos,
+    planos: values.planos,
+    perfil: values.perfil,
+    produto: values.produto,
+    saida: values.saida,
     tool: values.tool,
     full: values.full ?? false,
     noDevelop: values['no-develop'] ?? false,
