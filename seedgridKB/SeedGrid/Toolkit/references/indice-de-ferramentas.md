@@ -37,7 +37,7 @@ Papéis novos não trazem script: a especificação de tela do `ux-design` usa o
 | `sg-branch-status/scripts/branch-status.mjs` | Classifica branches e worktrees e limpa o que já foi mergeado |
 | `sg-check-secrets/scripts/check-secrets.mjs` | Trava contra credenciais no repositório (pre-commit, release e CI); `--linhas-longas` confere também log em fluxo JSON; o commit já cobre `docs/ai/` |
 | `sg-check-secrets/scripts/ativar-hook.mjs` | No início da sessão, liga o hook de pre-commit no clone se o `core.hooksPath` estiver vazio; se apontar para outra pasta, só avisa (guardrails, [rules/guardrails.md](../rules/guardrails.md)) |
-| `sg-custo/scripts/custo.mjs` | Custo do plano por tarefa, fase e total (tokens e valor), somando Claude Code, Codex e outras LLMs (JSON ou CSV), cada modelo com o seu preço |
+| `sg-custo/scripts/custo.mjs` | Custo do plano por tarefa, papel, fase e total (tokens e valor), somando Claude Code, Codex e outras LLMs (JSON ou CSV), cada modelo com o seu preço; `--curto` e `tarefa <id>` geram a linha `Custo:` e o resumo da fase e do plano que o `controle.mjs` cobra; `--coordenacao` mede a sessão principal; `--transcritos` repetível; `--destino` escolhe a pasta do relatório |
 | `sg-custo/scripts/leitores.mjs` | Leitores de uso por ferramenta do `sg-custo` (`claude-code`, `codex` e genérico), todos com a mesma saída |
 
 ## Host `seedgrid-ia` e KB (B)

@@ -1,21 +1,24 @@
 ---
-description: "Como ler o relatório de custo por tarefa, fase e plano (skill sg-custo): colunas, a linha opcional Custo: do plano, a pasta docs/ai/custos/, projeto com mais de uma LLM e os limites do número."
+description: "Como ler o relatório de custo por tarefa, papel, fase e plano (skill sg-custo): a marca de quem trabalhou, a linha Custo: e o resumo que o controle.mjs cobra, a coordenação, o destino, o preço de cache e os limites."
 ---
 # Custo por fase
 
-O custo de um plano é medido **depois** do trabalho, pela skill `sg-custo`, a partir do uso que as ferramentas de IA gravam (tokens por resposta). Quem mede é o coordenador, ao fechar cada fase; a execução das tarefas não muda por causa disso.
+O custo de um plano é medido **depois** do trabalho, pela skill `sg-custo`, a partir do uso que as ferramentas de IA gravam (tokens por resposta). Quem mede é o coordenador, ao fechar cada tarefa e cada fase (o `documentador` cola o resultado no plano); a execução das tarefas não muda por causa disso, exceto por uma coisa: **a marca no nome de quem trabalha** (veja abaixo).
 
 ## Quando usar
-- Ao fechar uma fase e na consolidação do plano: o coordenador roda o `sg-custo`, anexa o resumo à entrega e grava o relatório.
+- Ao fechar uma tarefa, uma fase e o plano: o coordenador roda o `sg-custo`, o `documentador` cola a linha ou o bloco no plano e o relatório é gravado.
 - Quando o dono perguntar quanto um plano ou uma fase custou.
 - Para achar tarefa fora do esperado (muito cache criado, muitas consultas ao fonte) antes de repetir o padrão no próximo plano.
 
 ## Como pedir
 ```
 node .ai/skills/sg-custo/scripts/custo.mjs <plano> resumo
-node .ai/skills/sg-custo/scripts/custo.mjs <plano> fase <fase> --gravar
+node .ai/skills/sg-custo/scripts/custo.mjs <plano> fase <fase>
+node .ai/skills/sg-custo/scripts/custo.mjs <plano> tarefa <P<plano>.F<fase>.T<n>>
 ```
-`--gravar` salva o relatório em `docs/ai/custos/P<plano>[-F<fase>]-custo-AAAA-MM-DD.md`. As opções (`--fonte`, `--sessao`, `--janela`, `--precos`, `--json`) estão na skill `sg-custo`.
+O relatório é gravado em `docs/ai/custos/P<plano>[-F<fase>]-custo-AAAA-MM-DD.md` (`--gravar` não é mais necessário). `--destino <pasta>` grava o relatório e o `INDEX.md` em outra pasta; `--sem-gravar` só imprime e vence o `--destino`. As demais opções (`--fonte`, `--transcritos`, `--sessao`, `--janela`, `--coordenacao`, `--curto`, `--precos`, `--json`) estão na skill `sg-custo`.
+
+Ao fechar a tarefa e a fase, use `--curto`: ele imprime só o texto que vai no plano (formatos na seção "O que vai no plano").
 
 ## Para o custo aparecer na tarefa certa
 O script liga o uso à tarefa pela marca `P<plano>.F<fase>.T<tarefa>` no **nome** de quem trabalhou:
@@ -25,9 +28,12 @@ O script liga o uso à tarefa pela marca `P<plano>.F<fase>.T<tarefa>` no **nome*
 | Claude Code, subagente | No começo do `description` do Agent (exemplo: `P163.F1.T4 ux-design: especificação da tela de pedidos`). |
 | Codex | No título da sessão, em qualquer posição. |
 | Outra LLM ou API | Coluna `tarefa` do arquivo JSON ou CSV. |
-| Claude Code, sessão principal | Não há campo: use `--janela` com `--sessao`. |
+| Claude Code, sessão principal | Não há campo: use `--janela` (tarefa) ou `--coordenacao` (coordenação), com `--sessao`. |
 
-Regra: **uma tarefa, uma sessão ou subagente, com a marca no nome**. Sem marca, o uso aparece nas linhas "sem tarefa atribuída", **fora das somas**; o aviso de "subagentes sem marca" quer dizer que alguém esqueceu de nomear.
+- A fase da marca pode ser número (`F1`), subfase (`F2b`), `F0` (reconhecimento e decisões) ou `FIM`; o final é `T<n>` (tarefa, `T0` inclusive) ou `D<n>` (decisão do dono).
+- **A marca vale para todo papel, o `documentador` inclusive.** Subagente do documentador sem marca fica em "Subagentes sem marca" e **sai da soma**: o custo da tarefa e da fase fica menor que o real.
+- Regra: **uma tarefa, uma sessão ou subagente, com a marca no nome**; a tarefa pode ter vários papéis (dev, revisor, qa, documentador), cada um com a mesma marca. Sem marca, o uso aparece nas linhas "sem tarefa atribuída", **fora das somas**; o aviso de "subagentes sem marca" quer dizer que alguém esqueceu de nomear.
+- Transcritos em mais de uma pasta (sessão retomada ou copiada): `--transcritos` pode ser repetido; a mesma resposta em duas pastas conta uma vez. Com um ou mais `--transcritos`, a pasta padrão do Claude Code não é lida.
 
 ## Como ler o relatório
 | Coluna | O que é |
@@ -41,19 +47,38 @@ Regra: **uma tarefa, uma sessão ou subagente, com a marca no nome**. Sem marca,
 | Valor | Tokens vezes o preço do modelo. Sem preço, fica `— (sem preço)` e o total é marcado **parcial**. |
 | Consultas ao fonte (por fase) | Quantas demandas `docs/ai/demands/P<plano>.F<fase>.DEM*` a fase abriu (HO-08). Muitas indicam lacuna da KB. |
 
-## A linha opcional `Custo:` no plano
-Ao fechar uma tarefa, o coordenador pode resumir o custo numa linha **abaixo de `Evidencia:`**:
+A seção **Por papel** está sempre no relatório: o custo de cada papel por fase e no total, mais a linha **Coordenação**. A coordenação é a sessão principal (o uso sem marca e fora de subagente) e só é medida quando você informa a janela com `--coordenacao P<plano>[.F<fase>]=<início>,<fim>` (repetível). O total do plano é **tarefas + coordenação**; sem janela, a linha diz `Coordenação: não medida` e o total é só o das tarefas.
+
+## O que vai no plano
+A partir do `aidlc` 0.10.0 no cabeçalho do plano, o `controle.mjs` **cobra** as linhas abaixo (plano com `aidlc` menor, ou sem `aidlc`, não é cobrado). Elas saem prontas do `custo.mjs ... --curto`; não escreva à mão.
+
+Os exemplos usam a fixture descrita em "Saída curta" na skill `sg-custo` (plano 9, uma pasta `transcritos/`, preço de entrada 10, saída 50 e cache lido 1 por milhão); os comandos completos estão lá.
+
+**Na tarefa**, abaixo de `Evidencia:` (`tarefa P9.F1.T1 <fixture>`):
 ```
-  - Custo: 632 entrada · 73.651 saída · 1,2 M cache lido · 57 mil cache criado · USD 1,84 (docs/ai/custos/P163-F1-custo-2026-11-13.md)
+  - Custo: US$ 4,00 · backend-java US$ 3,00 · qa US$ 1,00
 ```
-A linha é **opcional**: plano sem ela continua válido e o `controle.mjs` não reprova a ausência. Planos antigos não mudam. O relatório completo fica em `docs/ai/custos/`; a linha só aponta para ele.
+Tarefa sem uso marcado leva `  - Custo: sem uso marcado`, que também vale. Decisão (`D<n>`) nunca é cobrada.
+
+**Na fase**, depois da última tarefa (`fase 1 --curto <fixture> --coordenacao P9.F1=...`); papéis 3,00 + 1,00 + 1,00 = tarefas 5,00, mais coordenação 2,00 = 7,00:
+```
+**Custo da fase F1:** US$ 7,00 (tarefas US$ 5,00 · coordenação US$ 2,00)
+- Por papel: backend-java US$ 3,00 · documentador US$ 1,00 · qa US$ 1,00
+- Coordenação: US$ 2,00 (sessão principal; janela 2026-12-10T10:00/12:00)
+- Detalhe: [P9-F1-custo-AAAA-MM-DD.md](docs/ai/custos/P9-F1-custo-AAAA-MM-DD.md)
+```
+(`AAAA-MM-DD` é a data da execução.) **No plano**, no fim da Fase FIM (`resumo --curto`), o mesmo bloco com o rótulo `**Custo do plano:**`; na fixture, tarefas US$ 7,00 + coordenação US$ 2,00 = US$ 9,00. A fase FIM recusa `--curto` (o custo do plano sai do `resumo`).
+
+O `controle.mjs` reprova tarefa `[x]` com id `T<n>` sem `Custo:`, fase fechada sem `**Custo da fase F<n>:**` e a FIM fechada sem `**Custo do plano:**`. O relatório completo fica na pasta de custos; a linha só aponta para ele.
 
 ## Tabela de preços
 Desde o P231 (2026-12-09), o preço dos modelos Claude **vem do toolkit**: o `seedgrid-ai init`/`update` busca a tabela oficial (sempre em dólar) e grava `.ai/cache/precos-sugeridos.json` — sem precisar que ninguém copie nada à mão. O `sg-custo` busca por modelo em `.ai/local/precos-de-modelo.json` primeiro (se existir linha pra esse modelo, ela vence — é o lugar pra preço negociado, outra moeda, ou outra LLM que o toolkit não busca) e, sem ela, cai automaticamente para `.ai/cache/precos-sugeridos.json`. Moedas diferentes não se somam: o relatório mostra uma parcela por moeda. A fonte do preço (a página oficial do fornecedor) fica registrada no campo `fonte` de cada arquivo.
 
+**Preço de cache:** o arquivo gerado traz também `cache_lido`, `cache_criado_5m` e `cache_criado_1h` em `por_milhao`, quando a página oficial tem a coluna. Coluna ausente (ou célula ilegível) deixa o campo **de fora**, nunca `0`. No `custo.mjs`, porém, **preço de cache ausente vale 0**, sem aviso de total parcial: o relatório mostra os tokens de cache, mas eles não somam valor. Se o `Custo:` parecer baixo demais, confira se a linha do modelo tem os três campos.
+
 ## O que o número não é
 - É **estimativa** pela tabela local, não a fatura do fornecedor.
-- Uma sessão que toca vários planos ou várias tarefas precisa de `--janela` por tarefa; sem isso, o uso fica sem tarefa.
+- Uma sessão que toca vários planos ou várias tarefas precisa de `--janela` por tarefa; sem isso, o uso fica sem tarefa. A coordenação só entra no total com `--coordenacao`.
 - Subagentes do Codex, se existirem, não são ligados à tarefa (a confirmar). A escrita de cache do Codex foi sempre zero na amostra.
 - O relatório lê só os **campos de uso** (modelo, data e tokens); nunca lê nem grava conteúdo de conversa.
 
