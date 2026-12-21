@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { parse as parseToml } from 'smol-toml';
 import { promisify } from 'node:util';
 import type { Target } from './types.js';
 
@@ -106,7 +107,7 @@ function ehDoToolkit(command: unknown, base: string): boolean {
 
 function comandoComWork(base: string, work?: string): string {
   if (!work) return base;
-  const limpo = work.replace(/\\/g, '/').replace(/["$`%\r\n]/g, '');
+  const limpo = work.replace(/\\/g, '/').replace(/["'$`%\r\n]/g, '');
   return limpo ? `SEEDGRID_WORK="${limpo}" ${base}` : base;
 }
 
@@ -141,6 +142,129 @@ function garantirHookDePlano(hooks: any, evento: string, script: string, command
 
 function comScript(e: HookEntry, script: string): boolean {
   return Array.isArray(e?.hooks) && e.hooks.some((h) => typeof h?.command === 'string' && h.command.includes(script));
+}
+
+export const CODEX_FILE = '.codex/config.toml';
+export const CODEX_BEGIN = '# seedgrid-ai:p236-hooks begin';
+export const CODEX_END = '# seedgrid-ai:p236-hooks end';
+export const CODEX_TRAVA_MATCHER = 'Bash|apply_patch|Agent';
+export const CODEX_TRAVA_COMMAND = `${TRAVA_COMMAND} --codex`;
+
+/** Bloco textual (TOML) dos hooks do Codex entre marcadores de comentário; `eol` é o do arquivo do dono. Strings literais (aspas simples): sem escapes. */
+export function codexBloco(eol: string, work?: string): string {
+  return [
+    CODEX_BEGIN,
+    '# Hooks do SeedGrid AI (trava de sessão por plano e fila). Gerenciado pelo seedgrid-ai: não edite entre os marcadores.',
+    '[[hooks.PreToolUse]]',
+    `matcher = '${CODEX_TRAVA_MATCHER}'`,
+    '',
+    '[[hooks.PreToolUse.hooks]]',
+    'type = "command"',
+    `command = '${comandoComWork(CODEX_TRAVA_COMMAND, work)}'`,
+    'timeout = 30',
+    '',
+    '[[hooks.SubagentStop]]',
+    '',
+    '[[hooks.SubagentStop.hooks]]',
+    'type = "command"',
+    `command = '${comandoComWork(FILA_COMMAND, work)}'`,
+    'timeout = 30',
+    CODEX_END,
+  ].join(eol);
+}
+
+/** Posição do bloco do toolkit: início (começo da linha do marcador) e fim (logo após o marcador final). `null` = não há; `'quebrado'` = marcador sem par. */
+function acharBloco(raw: string): { ini: number; fim: number } | null | 'quebrado' {
+  const i = raw.search(/^# seedgrid-ai:p236-hooks begin[ \t]*\r?$/m);
+  if (i < 0) return raw.includes(CODEX_END) ? 'quebrado' : null;
+  const e = raw.indexOf(CODEX_END, i);
+  if (e < 0) return 'quebrado';
+  return { ini: i, fim: e + CODEX_END.length };
+}
+
+async function lerOuNull(full: string): Promise<string | null> {
+  try {
+    return await readFile(full, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `.codex/config.toml` (Codex): acrescenta ao FIM um bloco entre marcadores com `[[hooks.PreToolUse]]` e `[[hooks.SubagentStop]]` (listas: convivem
+ * com hooks do dono), sem biblioteca TOML e sem reescrever o resto. Repetida = arquivo igual; o `update` troca só o bloco dos marcadores.
+ */
+async function codexConfig(projectRoot: string, opts: GuardrailsOptions = {}): Promise<GuardrailsSetup> {
+  const full = path.join(projectRoot, CODEX_FILE);
+  if ((await lerOuNull(path.join(projectRoot, '.codex', 'hooks.json'))) !== null) {
+    return { file: CODEX_FILE, status: 'skipped', reason: '.codex/hooks.json existe; hooks no TOML e no JSON ao mesmo tempo geram aviso no Codex; não gravado' };
+  }
+  const raw = await lerOuNull(full);
+  if (raw !== null && raw.trim() !== '') {
+    try {
+      parseToml(raw);
+    } catch (err) {
+      return { file: CODEX_FILE, status: 'skipped', reason: `${CODEX_FILE} já está inválido (${(err as Error).message.split('\n')[0]}); não alterado` };
+    }
+  }
+  const eol = raw?.includes('\r\n') ? '\r\n' : '\n';
+  const bloco = codexBloco(eol, opts.work);
+  const aviso = 'os hooks do Codex ficam INATIVOS até você rodar /hooks no Codex e confiar neles (e o projeto precisa ser confiável)';
+  const achado = raw === null ? null : acharBloco(raw);
+  if (achado === 'quebrado') return { file: CODEX_FILE, status: 'skipped', reason: 'marcadores seedgrid-ai:p236-hooks sem par; não alterado' };
+  let novo: string;
+  let motivo: string;
+  if (achado && raw !== null) {
+    if (raw.slice(achado.ini, achado.fim) === bloco) return { file: CODEX_FILE, status: 'present', reason: 'hooks do Codex já em dia' };
+    novo = raw.slice(0, achado.ini) + bloco + raw.slice(achado.fim);
+    motivo = `bloco de hooks atualizado; ${aviso}`;
+  } else {
+    let t = raw === null || raw.trim() === '' ? '' : raw;
+    if (t !== '') {
+      if (!/\n$/.test(t)) t += eol;
+      if (!/(\r?\n){2}$/.test(t)) t += eol;
+    }
+    novo = t + bloco + eol;
+    motivo = `hooks de plano (trava e fila) acrescentados; ${aviso}`;
+  }
+  try {
+    parseToml(novo);
+  } catch (err) {
+    return {
+      file: CODEX_FILE,
+      status: 'skipped',
+      reason: `${CODEX_FILE} do projeto define hooks de um jeito incompatível com [[hooks.PreToolUse]]/[[hooks.SubagentStop]] (${(err as Error).message.split('\n')[0]}); não alterado. Acrescente o bloco dos hooks à mão, ajustando o seu`,
+    };
+  }
+  await mkdir(path.dirname(full), { recursive: true });
+  await writeFile(full, novo, 'utf8');
+  return { file: CODEX_FILE, status: 'added', reason: motivo };
+}
+
+/** Tira só o bloco dos marcadores (e a linha em branco que o separava do conteúdo do dono). Arquivo que ficar vazio é apagado. */
+async function removerCodex(projectRoot: string): Promise<GuardrailsSetup | null> {
+  const full = path.join(projectRoot, CODEX_FILE);
+  const raw = await lerOuNull(full);
+  if (raw === null) return null;
+  const achado = acharBloco(raw);
+  if (achado === null) return null;
+  if (achado === 'quebrado') return { file: CODEX_FILE, status: 'skipped', reason: 'marcadores seedgrid-ai:p236-hooks sem par; não alterado' };
+  let antes = raw.slice(0, achado.ini);
+  const depois = raw.slice(achado.fim).replace(/^\r?\n/, '');
+  if (/(\r?\n){2}$/.test(antes)) antes = antes.replace(/\r?\n$/, '');
+  const novo = antes + depois;
+  if (novo.trim() === '') {
+    const { rm, rmdir } = await import('node:fs/promises');
+    await rm(full, { force: true });
+    try {
+      await rmdir(path.dirname(full));
+    } catch {
+      // pasta com outros arquivos (ex.: agents/): fica
+    }
+    return { file: CODEX_FILE, status: 'added', reason: 'hooks do toolkit removidos; arquivo apagado por ficar vazio' };
+  }
+  await writeFile(full, novo, 'utf8');
+  return { file: CODEX_FILE, status: 'added', reason: 'hooks do toolkit removidos; o resto do arquivo foi mantido' };
 }
 
 export interface GuardrailsSetup {
@@ -216,7 +340,21 @@ async function claudeSettings(projectRoot: string, opts: GuardrailsOptions = {})
 /**
  * Impõe a lista de comandos perigosos onde a ferramenta oferece permissão por código. Hoje: Claude Code.
  * Codex e as demais ficam com a regra escrita (.ai/rules/guardrails.md, referenciada no AGENTS.md) até haver adaptador.
- * Limite (P236.F9.T4): os hooks de plano (trava e fila) só são instalados no Claude; o formato da config de hooks do Codex não foi provado na F9.T0.
+ * Hooks de plano (P236.F9.T4): trava de sessão (PreToolUse) e fila (SubagentStop) no Claude (`.claude/settings.json`) e no Codex (`.codex/config.toml`).
+ * Limites do Codex (doc oficial https://learn.chatgpt.com/docs/hooks.md, lida por resumo; nada disso foi provado numa sessão real):
+ * - o hook novo fica INATIVO até o dono rodar `/hooks` e confiar nele (hash); hook de projeto exige projeto confiável;
+ * - `ask` não existe no Codex; a trava NEGA nos dois (D21) e `--codex` só troca a mensagem ("peça a liberação ao dono");
+ * - o nome da ferramenta de subagente no Codex NÃO está provado: o matcher usa `Agent`, mas o nome real pode ser `spawn_agent`; só um hook
+ *   real mostra `tool_name` e `tool_input` (não ajustado);
+ * - o `tool_input` do `apply_patch` não traz o caminho do arquivo: a trava no Codex só cobre `Agent` (spawn_agent) com marca de outro plano e
+ *   `gerar-indice.mjs --proximo`; escrita no plano por `apply_patch` NÃO é coberta;
+ * - o formato de saída do SubagentStop (`additionalContext`) no Codex NÃO foi provado (falha segura: sem saída);
+ * - o shell que executa o comando no Windows não foi provado; `command_windows` não é usado (formato não provado), e a sintaxe
+ *   `SEEDGRID_WORK="..." node ...` é de shell POSIX;
+ * - com `.codex/hooks.json` no projeto o TOML NÃO é gravado (a doc avisa duplicidade ao declarar nos dois formatos);
+ * - antes de gravar, o TOML novo completo é validado com `smol-toml`; arquivo já inválido, ou tornado inválido pelo bloco (ex.: `[hooks.PreToolUse]`
+ *   como tabela simples do dono), não é alterado (`skipped`).
+ * - o modo `--apos`/PostToolUse foi cortado (D21) e não é instalado.
  */
 export async function setupGuardrails(projectRoot: string, targets: readonly Target[], opts: GuardrailsOptions = {}): Promise<GuardrailsSetup[]> {
   if (process.env.SEEDGRID_AI_SKIP_GUARDRAILS === '1') return [];
@@ -226,6 +364,13 @@ export async function setupGuardrails(projectRoot: string, targets: readonly Tar
       out.push(await claudeSettings(projectRoot, opts));
     } catch (err) {
       out.push({ file: '.claude/settings.json', status: 'skipped', reason: `erro: ${(err as Error).message.split('\n')[0]}` });
+    }
+  }
+  if (targets.includes('codex')) {
+    try {
+      out.push(await codexConfig(projectRoot, opts));
+    } catch (err) {
+      out.push({ file: CODEX_FILE, status: 'skipped', reason: `erro: ${(err as Error).message.split('\n')[0]}` });
     }
   }
   return out;
@@ -282,6 +427,17 @@ export function linhasHookGit(e: HookGitEstado & { corrigido?: boolean }): strin
  * script removido) e apaga o arquivo se sobrar vazio. O que o dono acrescentou fica. Arquivo inválido não é tocado.
  */
 export async function removerGuardrails(projectRoot: string): Promise<GuardrailsSetup | null> {
+  const partes = [await removerClaude(projectRoot), await removerCodex(projectRoot)].filter((r): r is GuardrailsSetup => r !== null);
+  if (partes.length === 0) return null;
+  if (partes.length === 1) return partes[0]!;
+  return {
+    file: partes.map((r) => r.file).join(' e '),
+    status: partes.some((r) => r.status === 'added') ? 'added' : partes.some((r) => r.status === 'skipped') ? 'skipped' : 'present',
+    reason: partes.map((r) => `${r.file}: ${r.reason}`).join('; '),
+  };
+}
+
+async function removerClaude(projectRoot: string): Promise<GuardrailsSetup | null> {
   const file = '.claude/settings.json';
   const full = path.join(projectRoot, file);
   let raw: string;

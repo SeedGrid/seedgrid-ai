@@ -379,7 +379,14 @@ describe('instalação', () => {
     const back = await initCommand({ project, mode: 'shared' });
     assert.equal(back.exitCode, EXIT_OK);
     const files = await snapshot(project);
-    assert.ok(!Object.keys(files).some((f) => f.startsWith('.claude/agents/') || f.startsWith('.codex/')));
+    assert.ok(!Object.keys(files).some((f) => f.startsWith('.claude/agents/')), 'agentes do Claude removidos');
+    // P236.F9.T4: os hooks de plano são guardrail e não dependem do modo; sobram, sem nenhum agente do native
+    assert.deepEqual(Object.keys(files).filter((f) => f.startsWith('.codex/')), ['.codex/config.toml'], 'em .codex/ só o config.toml com os hooks');
+    const toml = files['.codex/config.toml'] ?? '';
+    assert.ok(toml.includes('# seedgrid-ai:p236-hooks begin'), 'bloco de hooks do Codex sobra no shared');
+    assert.deepEqual(Object.keys(parseToml(toml)), ['hooks'], 'config.toml só com hooks (sem agents nem developer_instructions)');
+    const settings = JSON.parse(files['.claude/settings.json'] ?? '{}');
+    assert.ok(settings.hooks?.PreToolUse && settings.hooks?.SubagentStop, 'hooks do Claude sobram no shared');
   });
 
   test('target claude não instala skills do Codex', async () => {
