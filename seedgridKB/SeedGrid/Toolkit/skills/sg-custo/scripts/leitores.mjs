@@ -91,32 +91,39 @@ export function pastaDeTranscritos(cwd, home = homedir()) {
   return join(home, '.claude', 'projects', resolve(cwd).replace(/[^A-Za-z0-9]/g, '-'));
 }
 
-/** Percorre sessoes e subagentes do Claude Code e devolve os registros (sem preco). */
-export function coletarClaude(pasta) {
+/**
+ * Percorre sessoes e subagentes do Claude Code e devolve os registros (sem preco).
+ * Aceita uma pasta ou uma lista; o Set de ids e compartilhado entre elas (a mesma resposta em duas pastas conta uma vez).
+ */
+export function coletarClaude(pastas, globais = new Set()) {
   const regs = [];
-  if (!existsSync(pasta)) return regs;
-  const globais = new Set();
-  const nomes = readdirSync(pasta);
-  // Subagentes primeiro: se a mesma resposta aparece no pai e no subagente, fica com a tarefa.
-  for (const nome of nomes) {
-    const sub = join(pasta, nome, 'subagents');
-    if (nome.endsWith('.jsonl') || !existsSync(sub)) continue;
-    for (const f of readdirSync(sub)) {
-      if (!f.endsWith('.jsonl')) continue;
-      const agente = basename(f, '.jsonl');
-      let meta = {};
-      try { meta = JSON.parse(readFileSync(join(sub, `${agente}.meta.json`), 'utf8')); } catch { /* subagente sem meta: fica sem tarefa */ }
-      const marca = marcaDe(MARCA.exec(String(meta.description || '')));
-      for (const r of lerRequisicoes(join(sub, f), globais)) {
-        regs.push({ ferramenta: 'claude-code', ...r, ...marca, papel: String(meta.agentType || 'subagente'), subagente: true, origem: agente, sessao: nome });
+  // Ordem estavel: caminho resolvido, sem repeticao; a ordem na linha de comando nao muda total nem a copia que ganha.
+  const existentes = [...new Set((Array.isArray(pastas) ? pastas : [pastas]).map((p) => resolve(p)))].sort().filter((p) => existsSync(p));
+  const nomesDe = new Map(existentes.map((p) => [p, readdirSync(p)]));
+  // Subagentes primeiro (em todas as pastas): se a mesma resposta aparece no pai e no subagente, fica com a tarefa.
+  for (const pasta of existentes) {
+    for (const nome of nomesDe.get(pasta)) {
+      const sub = join(pasta, nome, 'subagents');
+      if (nome.endsWith('.jsonl') || !existsSync(sub)) continue;
+      for (const f of readdirSync(sub)) {
+        if (!f.endsWith('.jsonl')) continue;
+        const agente = basename(f, '.jsonl');
+        let meta = {};
+        try { meta = JSON.parse(readFileSync(join(sub, `${agente}.meta.json`), 'utf8')); } catch { /* subagente sem meta: fica sem tarefa */ }
+        const marca = marcaDe(MARCA.exec(String(meta.description || '')));
+        for (const r of lerRequisicoes(join(sub, f), globais)) {
+          regs.push({ ferramenta: 'claude-code', ...r, ...marca, papel: String(meta.agentType || 'subagente'), subagente: true, origem: agente, sessao: nome });
+        }
       }
     }
   }
-  for (const nome of nomes) {
-    if (!nome.endsWith('.jsonl')) continue;
-    const sessao = basename(nome, '.jsonl');
-    for (const r of lerRequisicoes(join(pasta, nome), globais)) {
-      regs.push({ ferramenta: 'claude-code', ...r, ...semMarca(), papel: 'sessao-principal', subagente: false, origem: sessao, sessao });
+  for (const pasta of existentes) {
+    for (const nome of nomesDe.get(pasta)) {
+      if (!nome.endsWith('.jsonl')) continue;
+      const sessao = basename(nome, '.jsonl');
+      for (const r of lerRequisicoes(join(pasta, nome), globais)) {
+        regs.push({ ferramenta: 'claude-code', ...r, ...semMarca(), papel: 'sessao-principal', subagente: false, origem: sessao, sessao });
+      }
     }
   }
   return regs;

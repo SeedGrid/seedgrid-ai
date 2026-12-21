@@ -170,3 +170,118 @@ test('--janela atribui à tarefa o uso sem marca do Codex; --fonte inválida dá
     assert.match(err, /--fonte invalida/);
   } finally { rmSync(raiz, { recursive: true, force: true }); }
 });
+
+// ── P236.F1.T5: --transcritos repetível, dedup por id entre pastas ──
+type Coletar = (p: string | string[]) => Reg[];
+const coletarClaude = (mod as unknown as { coletarClaude: Coletar }).coletarClaude;
+const saidaDe = (r: Reg[]) => r.reduce((s, x) => s + x.tokens.saida, 0);
+
+function duasPastas(raiz: string): { a: string; b: string } {
+  const a = join(raiz, 'a');
+  const b = join(raiz, 'b');
+  mkdirSync(a, { recursive: true });
+  mkdirSync(b, { recursive: true });
+  // a: m1 (10) e m2 (20); b: m1 repetido (10), m3 (40)
+  writeFileSync(join(a, 's1.jsonl'), [claudeLinha('m1', '2026-11-13T10:00:00Z', { output_tokens: 10 }), claudeLinha('m2', '2026-11-13T10:01:00Z', { output_tokens: 20 })].join('\n') + '\n');
+  writeFileSync(join(b, 's1.jsonl'), [claudeLinha('m1', '2026-11-13T10:00:00Z', { output_tokens: 10 }), claudeLinha('m3', '2026-11-13T10:02:00Z', { output_tokens: 40 })].join('\n') + '\n');
+  return { a, b };
+}
+
+test('coletarClaude com duas pastas: o mesmo message.id conta uma vez', () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'sg-custo-mp-'));
+  try {
+    const { a, b } = duasPastas(raiz);
+    const regs = coletarClaude([a, b]);
+    assert.equal(regs.length, 3);
+    assert.equal(saidaDe(regs), 70, 'm1 uma vez (10) + m2 (20) + m3 (40)');
+  } finally { rmSync(raiz, { recursive: true, force: true }); }
+});
+
+test('coletarClaude com duas pastas: mensagens diferentes somam; subagente de qualquer pasta vence a sessão principal', () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'sg-custo-mp2-'));
+  try {
+    const a = join(raiz, 'a');
+    const b = join(raiz, 'b');
+    mkdirSync(a, { recursive: true });
+    mkdirSync(join(b, 's2', 'subagents'), { recursive: true });
+    writeFileSync(join(a, 's1.jsonl'), claudeLinha('m1', '2026-11-13T10:00:00Z', { output_tokens: 10 }) + '\n');
+    writeFileSync(join(b, 's2', 'subagents', 'agent-x.jsonl'), claudeLinha('m1', '2026-11-13T10:00:00Z', { output_tokens: 10 }) + '\n' + claudeLinha('m9', '2026-11-13T10:05:00Z', { output_tokens: 5 }) + '\n');
+    writeFileSync(join(b, 's2', 'subagents', 'agent-x.meta.json'), JSON.stringify({ agentType: 'qa', description: 'P7.F1.T1 teste' }));
+    const regs = coletarClaude([a, b]);
+    assert.equal(saidaDe(regs), 15, 'm1 (10) + m9 (5)');
+    const m1 = regs.find((r) => r.tokens.saida === 10)!;
+    assert.equal(m1.tarefa, 'P7.F1.T1', 'ficou com o subagente da pasta b, não com a sessão da pasta a');
+  } finally { rmSync(raiz, { recursive: true, force: true }); }
+});
+
+test('main: a pasta padrão fica de fora com --transcritos e entra sem', () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'sg-custo-mp3-'));
+  try {
+    const proj = join(raiz, 'prod');
+    mkdirSync(proj, { recursive: true });
+    const padrao = join(raiz, '.claude', 'projects', resolve(proj).replace(/[^A-Za-z0-9]/g, '-'));
+    mkdirSync(padrao, { recursive: true });
+    writeFileSync(join(padrao, 'p.jsonl'), claudeLinha('p1', '2026-11-13T10:00:00Z', { output_tokens: 1000 }) + '\n');
+    const { a, b } = duasPastas(raiz);
+    const total = (args: string[]) => {
+      let out = '';
+      assert.equal(mod.main(['7', 'resumo', '--json', '--fonte', 'claude-code', '--janela', 'P7.F1.T1=2026-11-13T00:00:00Z,2026-11-14T00:00:00Z', ...args], { cwd: proj, home: raiz, saida: (s) => (out += s), erro: () => {} }), 0);
+      return (JSON.parse(out) as Ag).total.tokens.saida;
+    };
+    assert.equal(total(['--transcritos', a, '--transcritos', b]), 70, 'só a e b; o padrão (1000) fora');
+    assert.equal(total([]), 1000, 'sem --transcritos, só o padrão');
+  } finally { rmSync(raiz, { recursive: true, force: true }); }
+});
+
+test('coletarClaude: uma pasta (string ou lista de uma) segue igual ao comportamento anterior', () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'sg-custo-mp4-'));
+  try {
+    const { a } = duasPastas(raiz);
+    writeFileSync(join(a, 's1.jsonl'), [claudeLinha('m1', '2026-11-13T10:00:00Z', { output_tokens: 10 }), claudeLinha('m1', '2026-11-13T10:00:00Z', { output_tokens: 10 }), claudeLinha('m2', '2026-11-13T10:01:00Z', { output_tokens: 20 })].join('\n') + '\n');
+    assert.equal(saidaDe(coletarClaude(a)), 30);
+    assert.deepEqual(coletarClaude([a]), coletarClaude(a));
+    assert.deepEqual(coletarClaude(join(raiz, 'inexistente')), []);
+  } finally { rmSync(raiz, { recursive: true, force: true }); }
+});
+
+test('--transcritos: a ordem na linha de comando não muda os registros (mesma resposta em arquivos de nomes diferentes)', () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'sg-custo-mp5-'));
+  try {
+    const a = join(raiz, 'a');
+    const b = join(raiz, 'b');
+    mkdirSync(join(a, 'sa', 'subagents'), { recursive: true });
+    mkdirSync(b, { recursive: true });
+    writeFileSync(join(a, 'sessao-a.jsonl'), claudeLinha('m1', '2026-11-13T10:00:00Z', { output_tokens: 10 }) + '\n');
+    writeFileSync(join(b, 'sessao-b.jsonl'), [claudeLinha('m1', '2026-11-13T10:00:00Z', { output_tokens: 10 }), claudeLinha('m2', '2026-11-13T10:01:00Z', { output_tokens: 20 })].join('\n') + '\n');
+    const r1 = coletarClaude([a, b]);
+    const r2 = coletarClaude([b, a, b]);
+    assert.deepEqual(r2, r1, 'registros inteiros iguais (sessao/origem/tarefa da cópia que ganha)');
+    assert.equal(saidaDe(r1), 30);
+    assert.equal(r1.find((r) => r.tokens.saida === 10)!.sessao, 'sessao-a', 'ganha a pasta de caminho menor');
+    const total = (args: string[]) => {
+      let out = '';
+      mod.main(['7', 'resumo', '--json', '--fonte', 'claude-code', '--janela', 'P7.F1.T1=2026-11-13T00:00:00Z,2026-11-14T00:00:00Z', ...args], { cwd: raiz, home: raiz, saida: (s) => (out += s), erro: () => {} });
+      return JSON.stringify(JSON.parse(out));
+    };
+    assert.equal(total(['--transcritos', a, '--transcritos', b]), total(['--transcritos', b, '--transcritos', a]));
+  } finally { rmSync(raiz, { recursive: true, force: true }); }
+});
+
+test('--transcritos com pasta inexistente: soma as boas e avisa com o caminho; sem --transcritos não avisa', () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'sg-custo-mp6-'));
+  try {
+    const { a, b } = duasPastas(raiz);
+    const ruim = join(raiz, 'digitada-errada');
+    const roda = (args: string[], cwd: string) => {
+      let out = '';
+      assert.equal(mod.main(['7', 'resumo', '--json', '--fonte', 'claude-code', '--janela', 'P7.F1.T1=2026-11-13T00:00:00Z,2026-11-14T00:00:00Z', ...args], { cwd, home: raiz, saida: (s) => (out += s), erro: () => {} }), 0);
+      return JSON.parse(out) as Ag;
+    };
+    const ag = roda(['--transcritos', a, '--transcritos', ruim, '--transcritos', b], raiz);
+    assert.equal(ag.total.tokens.saida, 70);
+    assert.ok(ag.avisos.some((x) => x.includes('--transcritos') && x.includes(ruim)), 'aviso com o caminho');
+    const semFlag = roda([], join(raiz, 'prod'));
+    assert.equal(semFlag.avisos.filter((x) => x.includes('--transcritos')).length, 0, 'sem --transcritos e sem pasta padrão: nada de aviso');
+    assert.equal(roda(['--transcritos', a, '--transcritos', b], raiz).avisos.filter((x) => x.includes('--transcritos')).length, 0);
+  } finally { rmSync(raiz, { recursive: true, force: true }); }
+});

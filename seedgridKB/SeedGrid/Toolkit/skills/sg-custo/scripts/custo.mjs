@@ -8,7 +8,7 @@
 //   <plano>: o numero (163) ou o caminho do arquivo do plano (P163-....md)
 //
 // Fontes (--fonte, repetivel; sem --fonte detecta claude-code e codex pelo que existe na maquina):
-//   claude-code             transcritos do Claude Code (--transcritos <pasta>; padrao ~/.claude/projects/<pasta atual>)
+//   claude-code             transcritos do Claude Code (--transcritos <pasta>, repetivel; padrao ~/.claude/projects/<pasta atual>)
 //   codex                   sessoes do Codex em ~/.codex/sessions (--codex <pasta>); so as sessoes cujo cwd e o do projeto
 //                           (--projeto <pasta>, repetivel; padrao: a pasta atual)
 //   json:<arquivo>          registros de outra LLM ou API (JSON); csv:<arquivo> o mesmo em CSV (colunas em leitores.mjs)
@@ -321,11 +321,12 @@ export function coletarFontes(opt, cwd, home = undefined) {
   let fontes = opt.fonte;
   if (fontes.length === 0) {
     fontes = [];
-    if (opt.transcritos || existsSync(pastaDeTranscritos(cwd, home))) fontes.push('claude-code');
+    if (opt.transcritos.length || existsSync(pastaDeTranscritos(cwd, home))) fontes.push('claude-code');
     if (opt.codex || existsSync(pastaDoCodex(home))) fontes.push('codex');
   }
   for (const f of fontes) {
-    if (f === 'claude-code') regs.push(...coletarClaude(opt.transcritos || pastaDeTranscritos(cwd, home)));
+    if (f === 'claude-code') for (const p of opt.transcritos) if (!existsSync(p)) avisos.push(`pasta de --transcritos nao existe: ${p}`);
+    if (f === 'claude-code') regs.push(...coletarClaude(opt.transcritos.length ? opt.transcritos : [pastaDeTranscritos(cwd, home)]));
     else if (f === 'codex') regs.push(...coletarCodex(opt.codex || pastaDoCodex(home), opt.projeto.length ? opt.projeto : [cwd], avisos));
     else if (/^(json|csv):/.test(f)) regs.push(...coletarGenerico(resolve(cwd, f.slice(f.indexOf(':') + 1)), f.slice(0, f.indexOf(':'))));
     else throw new Error(`--fonte invalida: ${f} (claude-code, codex, json:<arquivo> ou csv:<arquivo>)`);
@@ -334,12 +335,12 @@ export function coletarFontes(opt, cwd, home = undefined) {
 }
 
 export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) => process.stdout.write(s), erro = (s) => process.stderr.write(s) } = {}) {
-  const pos = []; const opt = { janela: [], fonte: [], projeto: [], coordenacao: [] };
+  const pos = []; const opt = { transcritos: [], janela: [], fonte: [], projeto: [], coordenacao: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--json' || a === '--gravar' || a === '--sem-gravar' || a === '--curto') opt[a.slice(2)] = true;
-    else if (['--transcritos', '--precos', '--sessao', '--codex', '--destino'].includes(a)) opt[a.slice(2)] = argv[++i];
-    else if (['--janela', '--fonte', '--projeto', '--coordenacao'].includes(a)) opt[a.slice(2)].push(argv[++i]);
+    else if (['--precos', '--sessao', '--codex', '--destino'].includes(a)) opt[a.slice(2)] = argv[++i];
+    else if (['--transcritos', '--janela', '--fonte', '--projeto', '--coordenacao'].includes(a)) opt[a.slice(2)].push(argv[++i]);
     else pos.push(a);
   }
   const plano = pos[0] ? planoNumero(pos[0]) : null;
@@ -348,7 +349,7 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
   const mt = modo === 'tarefa' && pos[2] ? /^P(\d+)\.(FIM|F\d+[a-zA-Z]?)\.([TD])(\d+)$/.exec(pos[2]) : null;
   const tarefaId = mt && Number(mt[1]) === plano ? `P${mt[1]}.${rotuloFase(mt[2])}.${mt[3]}${mt[4]}` : null;
   if (plano === null || !['resumo', 'fase', 'tarefa'].includes(modo) || (modo === 'fase' && fase === null) || (modo === 'tarefa' && tarefaId === null)) {
-    erro('uso: custo.mjs <plano> resumo | <plano> fase <fase: 1, F1, 3b, FIM> | <plano> tarefa <P1.F1.T1> [--curto] [--fonte claude-code|codex|json:arq|csv:arq] [--transcritos pasta] [--codex pasta] [--projeto pasta] [--precos arquivo] [--sessao id] [--janela P1.F1.T1=ini,fim (ou P1.FIM.T1, P1.F0.D2)] [--coordenacao P1[.F1]=ini,fim] [--destino pasta] [--sem-gravar] [--curto] [--json]\n');
+    erro('uso: custo.mjs <plano> resumo | <plano> fase <fase: 1, F1, 3b, FIM> | <plano> tarefa <P1.F1.T1> [--curto] [--fonte claude-code|codex|json:arq|csv:arq] [--transcritos pasta (repetivel)] [--codex pasta] [--projeto pasta] [--precos arquivo] [--sessao id] [--janela P1.F1.T1=ini,fim (ou P1.FIM.T1, P1.F0.D2)] [--coordenacao P1[.F1]=ini,fim] [--destino pasta] [--sem-gravar] [--curto] [--json]\n');
     return 2;
   }
   if (opt.curto && modo === 'fase' && chaveFase(fase) === 'FIM') {
