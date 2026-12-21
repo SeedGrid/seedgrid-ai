@@ -1,0 +1,103 @@
+{
+  "plano": 20,
+  "fase": null,
+  "linhas": [
+    {
+      "tarefa": "P20.F3.T1",
+      "fase": 3,
+      "ferramenta": "claude-code",
+      "papel": "front-componentes",
+      "modelo": "claude-sonnet-5-5",
+      "tokens": {
+        "entrada": 5000,
+        "saida": 2500,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {
+        "USD": 3
+      },
+      "parcial": false,
+      "requisicoes": 1
+    },
+    {
+      "tarefa": "P20.F3.T1",
+      "fase": 3,
+      "ferramenta": "claude-code",
+      "papel": "revisor",
+      "modelo": "claude-sonnet-5-5",
+      "tokens": {
+        "entrada": 500,
+        "saida": 250,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {
+        "USD": 0.75
+      },
+      "parcial": false,
+      "requisicoes": 1
+    }
+  ],
+  "fases": [],
+  "porFerramenta": [],
+  "total": {
+    "tokens": {
+      "entrada": 5500,
+      "saida": 2750,
+      "cache_lido": 0,
+      "cache_criado_5m": 0,
+      "cache_criado_1h": 0
+    },
+    "valores": {
+      "USD": 3.75
+    },
+    "parcial": false,
+    "requisicoes": 2
+  },
+  "semTarefa": {
+    "principal": {
+      "tokens": {
+        "entrada": 0,
+        "saida": 0,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {},
+      "parcial": false,
+      "requisicoes": 0
+    },
+    "subagentes": {
+      "tokens": {
+        "entrada": 0,
+        "saida": 0,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {},
+      "parcial": false,
+      "requisicoes": 0
+    }
+  },
+  "avisos": [],
+  "coordenacao": {
+    "total": {
+      "tokens": {
+        "entrada": 0,
+        "saida": 0,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {},
+      "parcial": false,
+      "requisicoes": 0
+    },
+    "fases": [],
+    "geral": null
+  }
+}

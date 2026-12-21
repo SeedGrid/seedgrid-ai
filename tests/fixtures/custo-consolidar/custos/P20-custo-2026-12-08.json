@@ -1,0 +1,84 @@
+{
+  "plano": 20,
+  "fase": null,
+  "linhas": [
+    {
+      "tarefa": "P20.F3.T1",
+      "fase": 3,
+      "ferramenta": "claude-code",
+      "papel": "front-componentes",
+      "modelo": "claude-sonnet-5-5",
+      "tokens": {
+        "entrada": 9999,
+        "saida": 9999,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {
+        "USD": 99
+      },
+      "parcial": false,
+      "requisicoes": 1
+    }
+  ],
+  "fases": [],
+  "porFerramenta": [],
+  "total": {
+    "tokens": {
+      "entrada": 9999,
+      "saida": 9999,
+      "cache_lido": 0,
+      "cache_criado_5m": 0,
+      "cache_criado_1h": 0
+    },
+    "valores": {
+      "USD": 99
+    },
+    "parcial": false,
+    "requisicoes": 1
+  },
+  "semTarefa": {
+    "principal": {
+      "tokens": {
+        "entrada": 0,
+        "saida": 0,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {},
+      "parcial": false,
+      "requisicoes": 0
+    },
+    "subagentes": {
+      "tokens": {
+        "entrada": 0,
+        "saida": 0,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {},
+      "parcial": false,
+      "requisicoes": 0
+    }
+  },
+  "avisos": [],
+  "coordenacao": {
+    "total": {
+      "tokens": {
+        "entrada": 0,
+        "saida": 0,
+        "cache_lido": 0,
+        "cache_criado_5m": 0,
+        "cache_criado_1h": 0
+      },
+      "valores": {},
+      "parcial": false,
+      "requisicoes": 0
+    },
+    "fases": [],
+    "geral": null
+  }
+}

@@ -247,6 +247,7 @@
       "name": "sg-custo",
       "files": [
         "SKILL.md",
+        "scripts/consolidar.mjs",
         "scripts/custo.mjs",
         "scripts/leitores.mjs"
       ]
