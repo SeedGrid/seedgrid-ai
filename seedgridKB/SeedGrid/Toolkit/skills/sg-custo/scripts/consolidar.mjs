@@ -86,6 +86,179 @@ export function resolverPadrao() {
   return { linguagem: '(sem linguagem)', modulo: '(sem módulo)', aviso: 'módulo e linguagem não inferidos (sem mapa-custo.json): ficam em "(sem módulo)"' };
 }
 
+// ───────────── Inferencia de modulo e linguagem (P236.F8.T2, D11 e D12) ─────────────
+// Tudo deterministico: sem LLM, sem relogio, leitura em ordem alfabetica. O mapa nao fica no codigo: vem de assets/mapa-custo.json
+// (padrao do toolkit) e de .ai/local/mapa-custo.json (override do projeto, chave a chave).
+// ATENCAO ao override: objetos (linguagemPorPapel, modulos) MESCLAM entrada a entrada; listas (naoCodigo, agrupadores,
+// prefixosDeNome) e textos (moduloNaoCodigo) SUBSTITUEM a lista inteira do padrao (repita no override o que quiser manter).
+// Caminho do escreve: relativo sem repositorio (src/, tests/) nao casa; absoluto (D:/x/..., D:\x\...) vale a partir do primeiro segmento seedgrid-*, senao nao casa;
+// agrupador (java/, rust/, front/, seedgrid-products/) so da modulo se o proximo segmento for seedgrid-*; o prefixo de nome sozinho nao e modulo.
+
+export const SEM_MODULO = '(sem módulo)';
+const CHAVES_LISTA = ['naoCodigo', 'agrupadores', 'prefixosDeNome'];
+const CHAVES_OBJETO = ['linguagemPorPapel', 'modulos'];
+const normCaminho = (p) => String(p).replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/\/+$/, '');
+
+function validarMapa(m, origem) {
+  const ruim = (c, esperado) => { throw new Error(`mapa-custo.json inválido (${origem}): a chave "${c}" deve ser ${esperado}`); };
+  if (!m || typeof m !== 'object' || Array.isArray(m)) throw new Error(`mapa-custo.json inválido (${origem}): a raiz deve ser um objeto`);
+  for (const c of CHAVES_LISTA) if (c in m && !(Array.isArray(m[c]) && m[c].every((x) => typeof x === 'string'))) ruim(c, 'uma lista de textos');
+  for (const c of CHAVES_OBJETO) if (c in m && !(m[c] && typeof m[c] === 'object' && !Array.isArray(m[c]) && Object.values(m[c]).every((x) => typeof x === 'string'))) ruim(c, 'um objeto de textos');
+  if ('moduloNaoCodigo' in m && typeof m.moduloNaoCodigo !== 'string') ruim('moduloNaoCodigo', 'um texto');
+  return m;
+}
+
+/**
+ * Le o mapa padrao e o override do projeto. Chave a chave: objeto (linguagemPorPapel, modulos) mescla entrada a entrada
+ * (a do override vence); lista (naoCodigo, agrupadores, prefixosDeNome) e texto substituem a do padrao. JSON ilegivel ou
+ * com forma errada e ERRO (um override quebrado nao pode ser ignorado em silencio). Override ausente e normal.
+ */
+export function lerMapa(arquivoPadrao, arquivoOverride = null) {
+  const ler = (arq, origem) => { try { return validarMapa(JSON.parse(readFileSync(arq, 'utf8')), origem); } catch (e) { if (e instanceof SyntaxError) throw new Error(`mapa-custo.json ilegível (${origem}): ${e.message}`); throw e; } };
+  if (!existsSync(arquivoPadrao)) throw new Error(`mapa-custo.json padrão não encontrado: ${arquivoPadrao}`);
+  const mapa = ler(arquivoPadrao, arquivoPadrao);
+  const base = { linguagemPorPapel: {}, naoCodigo: [], moduloNaoCodigo: 'KB/Toolkit', agrupadores: [], prefixosDeNome: [], modulos: {}, ...mapa };
+  if (arquivoOverride && existsSync(arquivoOverride)) {
+    const o = ler(arquivoOverride, arquivoOverride);
+    for (const [c, v] of Object.entries(o)) base[c] = CHAVES_OBJETO.includes(c) ? { ...base[c], ...v } : v;
+  }
+  return base;
+}
+
+const ID_TAREFA = /^P(\d+)\.(FIM|F\d+[a-zA-Z]?)\.([TD])(\d+)$/;
+const IGNORA_PASTA = new Set(['node_modules', '.git']);
+
+function arquivosMd(pasta, acc) {
+  for (const nome of readdirSync(pasta).sort()) {
+    if (IGNORA_PASTA.has(nome)) continue;
+    const arq = join(pasta, nome);
+    let st; try { st = statSync(arq); } catch { continue; }
+    if (st.isDirectory()) arquivosMd(arq, acc);
+    else if (/^P\d+[-.].*\.md$/i.test(nome)) acc.push(arq);
+  }
+}
+
+/** Itens do `escreve` de um cabecalho de tarefa, com o texto cru (os candidatos a caminho saem de caminhosDoEscreve). */
+function escreveCru(cabecalho) {
+  const m = /`?escreve`?\s*:\s*([^)]*)\)/i.exec(cabecalho);
+  return m ? m[1] : '';
+}
+
+/**
+ * Candidatos a caminho do `escreve` (os cinco formatos reais da P236.F0.T1): so conta o que parece caminho (sem espaco e com `/`,
+ * extensao ou prefixo `seedgrid-`); "este plano", "nada", "relatorio", texto livre e sufixos apos `;` ficam de fora.
+ */
+export function caminhosDoEscreve(texto) {
+  const out = [];
+  for (const parte of String(texto).split(',')) {
+    const spans = [...parte.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
+    const itens = spans.length ? spans : [parte.split(';')[0].trim()];
+    for (const it of itens) {
+      if (!it || /\s/.test(it)) continue;
+      const p = normCaminho(it);
+      if (p.includes('/') || /^[\w.-]+\.\w+$/.test(p) || p.startsWith('seedgrid-')) out.push(p);
+    }
+  }
+  return out;
+}
+
+/**
+ * Le os planos das pastas (recursivo, inclusive arquivo/): arquivos P<n>-*.md. Devolve { tarefas: Map<id, {escreve, custoDe, arquivo}>,
+ * planos: Set<numero>, avisos }. Linhas dentro de cerca de codigo (```) nao contam; "Custo-de:" so vale na linha "- Custo-de: <valor>" do corpo da tarefa.
+ */
+export function lerPlanos(pastas) {
+  const tarefas = new Map(); const planos = new Set(); const avisos = [];
+  for (const pasta of pastas) {
+    if (!existsSync(pasta) || !statSync(pasta).isDirectory()) { avisos.push(`pasta de planos não existe: ${pasta}`); continue; }
+    const arquivos = []; arquivosMd(pasta, arquivos);
+    for (const arq of arquivos.sort()) {
+      const nPlano = Number(/^P(\d+)/i.exec(basename(arq))[1]);
+      planos.add(nPlano);
+      let texto; try { texto = readFileSync(arq, 'utf8'); } catch { avisos.push(`plano ilegível, ignorado: ${arq}`); continue; }
+      let cerca = false; let atual = null;
+      for (const linha of texto.split(/\r?\n/)) {
+        if (/^\s*```/.test(linha)) { cerca = !cerca; continue; }
+        if (cerca) continue;
+        const t = /^\s*[-*]\s+\[[ x~>?]\]\s+\*\*(\S+?)[\s:—–-]/.exec(linha);
+        if (t) {
+          const id = t[1].replace(/[*:]+$/, '');
+          atual = null;
+          if (!ID_TAREFA.test(id)) continue;
+          if (tarefas.has(id)) { const a = `tarefa ${id} repetida em ${arq}; vale a de ${tarefas.get(id).arquivo}`; if (!avisos.includes(a)) avisos.push(a); continue; }
+          atual = { escreve: escreveCru(linha), custoDe: null, arquivo: arq };
+          tarefas.set(id, atual);
+          continue;
+        }
+        if (/^#{1,2}\s/.test(linha)) { atual = null; continue; }
+        if (atual) {
+          const c = /^\s*[-*]\s+Custo-de:\s*(.+?)\s*$/.exec(linha);
+          if (c && atual.custoDe === null) {
+            const v = c[1].replace(/`/g, '').trim().split(/\s+/)[0];
+            if (v && !/[<>]/.test(v)) atual.custoDe = v;
+          }
+        }
+      }
+    }
+  }
+  return { tarefas, planos, avisos };
+}
+
+/** Modulo de um caminho pelo mapa, ou null se nao casar. Ordem: `modulos` (prefixo mais longo) > naoCodigo > repositorio `seedgrid-*`/agrupador. */
+export function moduloDoCaminho(caminho, mapa) {
+  const p = normCaminho(caminho);
+  const seg = p.split('/').filter(Boolean);
+  if (!seg.length) return null;
+  // Caminho absoluto (D:/x/..., /x/...): vale a partir do PRIMEIRO segmento `seedgrid-*`; sem ele, nao casa (aviso). Deterministico, sem chute.
+  if (/^[A-Za-z]:\//.test(p) || p.startsWith('/')) {
+    const i = seg.findIndex((x) => x.startsWith('seedgrid-'));
+    return i < 0 ? null : moduloDoCaminho(seg.slice(i).join('/'), mapa);
+  }
+  const sobPrefixo = (pref) => { const q = normCaminho(pref); return p === q || p.startsWith(`${q}/`); };
+  const explicito = Object.keys(mapa.modulos).filter(sobPrefixo).sort((a, b) => b.length - a.length || (a < b ? -1 : 1))[0];
+  if (explicito) return mapa.modulos[explicito];
+  if (mapa.naoCodigo.some(sobPrefixo)) return mapa.moduloNaoCodigo;
+  // repositorio `seedgrid-*` seguido de agrupador (seedgrid-platform/java/seedgrid-quarkus-ext-audit/...): a regra do agrupador manda; sem agrupador depois, vale o repositorio inteiro
+  if (seg[0].startsWith('seedgrid-') && !mapa.agrupadores.includes(seg[0]) && seg.length > 1 && mapa.agrupadores.includes(seg[1])) return moduloDoCaminho(seg.slice(1).join('/'), mapa);
+  let nome = seg[0];
+  // agrupador (java/, rust/...) so da modulo quando o proximo segmento e um repositorio `seedgrid-*` (ou casa em `modulos`, acima): rust/src/x e rust/Cargo.toml nao casam
+  if (mapa.agrupadores.includes(seg[0])) { if (seg.length < 2 || !seg[1].startsWith('seedgrid-')) return null; nome = seg[1]; }
+  else if (!seg[0].startsWith('seedgrid-')) return null;
+  return nomeDoRepositorio(nome, mapa);
+}
+
+function nomeDoRepositorio(nome, mapa) {
+  // o prefixo sozinho (seedgrid-quarkus-ext-) nao e um modulo
+  if (mapa.prefixosDeNome.some((x) => nome === x || `${nome}-` === x)) return null;
+  const pref = mapa.prefixosDeNome.find((x) => nome.startsWith(x) && nome.length > x.length);
+  return pref ? nome.slice(pref.length) : nome;
+}
+
+/**
+ * Resolvedor de modulo e linguagem do perfil plataforma, para `consolidar(..., { resolver })`. Devolve { linguagem, modulo, avisos[] }.
+ * Linguagem: pelo papel (papel fora do mapa: Transversal + aviso). Modulo: `Custo-de:` da tarefa (vence); senao o do primeiro
+ * caminho do `escreve` que casa com o mapa; nada casou, plano ou tarefa nao achados: "(sem módulo)" + aviso (nunca chuta).
+ */
+export function criarResolvedor({ mapa, planos }) {
+  return ({ plano, tarefa, papel }) => {
+    const avisos = [];
+    let linguagem = mapa.linguagemPorPapel[papel];
+    if (linguagem === undefined) { linguagem = TRANSVERSAL; avisos.push(`papel "${papel}" sem linguagem no mapa-custo.json: contado em ${TRANSVERSAL}`); }
+    const t = planos.tarefas.get(tarefa);
+    let modulo = SEM_MODULO;
+    if (!t) {
+      avisos.push(planos.planos.has(plano) ? `${tarefa}: tarefa não encontrada no plano P${plano}: módulo "${SEM_MODULO}"` : `plano P${plano} não encontrado nas pastas de planos (--planos): módulo "${SEM_MODULO}"`);
+    } else if (t.custoDe) {
+      modulo = moduloDoCaminho(t.custoDe, mapa) ?? nomeDoRepositorio(normCaminho(t.custoDe), mapa) ?? SEM_MODULO;
+      if (modulo === SEM_MODULO) avisos.push(`${tarefa}: Custo-de "${t.custoDe}" não é um módulo válido: módulo "${SEM_MODULO}"`);
+    } else {
+      const caminhos = caminhosDoEscreve(t.escreve);
+      for (const c of caminhos) { const m = moduloDoCaminho(c, mapa); if (m) { modulo = m; break; } }
+      if (modulo === SEM_MODULO) avisos.push(`${tarefa}: ${caminhos.length ? 'nenhum caminho do escreve casa com o mapa-custo.json' : 'escreve sem caminho reconhecível'}: módulo "${SEM_MODULO}"`);
+    }
+    return { linguagem, modulo, avisos };
+  };
+}
+
 /** Uma linha de Dados por tarefa x agente x modelo x ferramenta (e por moeda, se houver mais de uma). */
 function linhasDeDados(fonte, { perfil, produto, resolver, avisos }) {
   const out = [];
@@ -105,7 +278,7 @@ function linhasDeDados(fonte, { perfil, produto, resolver, avisos }) {
     if (perfil === 'host') return { modulo: produto, linguagem: '' };
     if (ehCoord || chaveFase(linha.fase) === '0') return { modulo: `(P${plano})`, linguagem: TRANSVERSAL };
     const r = resolver({ plano, fase: linha.fase, tarefa: linha.tarefa, papel: linha.papel });
-    if (r.aviso && !avisos.includes(r.aviso)) avisos.push(r.aviso);
+    for (const a of [r.aviso, ...(r.avisos || [])]) if (a && !avisos.includes(a)) avisos.push(a);
     return { modulo: r.modulo, linguagem: r.linguagem };
   };
   if (fonte.fase !== null) {

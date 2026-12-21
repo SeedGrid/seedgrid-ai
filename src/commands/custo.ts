@@ -57,10 +57,18 @@ export interface ModeloCusto {
   fontes: { plano: number; fase: string | null; data: string; arquivo: string }[];
   avisos: string[];
 }
+interface PlanosLidos {
+  tarefas: Map<string, unknown>;
+  planos: Set<number>;
+  avisos: string[];
+}
 interface ModuloConsolidar {
   PERFIS: string[];
   lerCustos(pastas: string[]): { entradas: unknown[]; avisos: string[] };
-  consolidar(entradas: unknown[], opcoes: { perfil: string; produto: string }): ModeloCusto;
+  lerMapa(padrao: string, override?: string | null): unknown;
+  lerPlanos(pastas: string[]): PlanosLidos;
+  criarResolvedor(a: { mapa: unknown; planos: PlanosLidos }): unknown;
+  consolidar(entradas: unknown[], opcoes: { perfil: string; produto: string; resolver?: unknown }): ModeloCusto;
 }
 
 export const ABA_RESUMO = 'Resumo';
@@ -196,15 +204,29 @@ export async function custoCommand(opts: CustoOptions): Promise<CommandResult> {
   if (lidos.entradas.length === 0) {
     throw new ToolkitError('Nenhum JSON de custo encontrado (P<plano>[-F<fase>]-custo-AAAA-MM-DD.json); rode o custo.mjs antes.', lidos.avisos);
   }
-  const modelo = mod.consolidar(lidos.entradas, { perfil, produto });
+  // Módulo e linguagem (D12) só entram no perfil plataforma; o host agrupa por produto. Mapa quebrado é erro, não aviso.
+  let resolvedor: unknown;
+  let lidosPlanos: PlanosLidos | undefined;
+  if (perfil === 'plataforma') {
+    const padrao = path.join(bundledContentDir(), 'SeedGrid', 'Toolkit', 'skills', 'sg-custo', 'assets', 'mapa-custo.json');
+    let mapa: unknown;
+    try {
+      mapa = mod.lerMapa(padrao, path.join(project, '.ai', 'local', 'mapa-custo.json'));
+    } catch (e) {
+      throw new ToolkitError(e instanceof Error ? e.message : String(e));
+    }
+    lidosPlanos = mod.lerPlanos(planos);
+    resolvedor = mod.criarResolvedor({ mapa, planos: lidosPlanos });
+  }
+  const modelo = mod.consolidar(lidos.entradas, { perfil, produto, ...(resolvedor ? { resolver: resolvedor } : {}) });
   await escreverXlsx(modelo, saida);
-  const avisos = [...lidos.avisos, ...modelo.avisos];
+  const avisos = [...lidos.avisos, ...(lidosPlanos?.avisos ?? []), ...modelo.avisos];
   const moedas = modelo.moedas.map((m) => `${m} ${(modelo.total.valores[m] ?? 0).toFixed(2)}`).join(' + ') || 'sem preço';
   const lines = [
     `Planilha gravada: ${saida}`,
     `Perfil: ${perfil}${perfil === 'host' ? ` (produto ${produto})` : ''}; fontes: ${modelo.fontes.length} (plano/fase); linhas em Dados: ${modelo.dados.length}`,
     `Total: ${moedas}; saída ${modelo.total.tokens.saida} tokens${modelo.total.parcial ? ' (PARCIAL: faltou preço)' : ''}`,
-    ...(opts.planos && opts.planos.length > 0 ? [`Planos (${planos.length} pasta(s)): serão lidos pela inferência de módulo (F8.T2); ainda não usados.`] : []),
+    ...(lidosPlanos ? [`Planos (${planos.length} pasta(s)): ${lidosPlanos.planos.size} plano(s) e ${lidosPlanos.tarefas.size} tarefa(s) lidos para inferir módulo e linguagem`] : opts.planos && opts.planos.length > 0 ? ['Planos: o perfil host agrupa por produto e não usa --planos'] : []),
     ...avisos.map((a) => `Aviso: ${a}`),
   ];
   return {
