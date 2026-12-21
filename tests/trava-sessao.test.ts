@@ -46,7 +46,7 @@ function hook(entrada: unknown, cwd: string, args: string[] = [], env: Record<st
 const agente = (sessao: string, descricao: string, cwd: string) => ({ session_id: sessao, cwd, tool_name: 'Agent', tool_input: { description: descricao, subagent_type: 'toolkit', prompt: 'x' } });
 const escrita = (sessao: string, ferramenta: string, arquivo: string, cwd: string) => ({ session_id: sessao, cwd, tool_name: ferramenta, tool_input: { file_path: arquivo } });
 const bash = (sessao: string, comando: string, cwd: string) => ({ session_id: sessao, cwd, tool_name: 'Bash', tool_input: { command: comando } });
-const para = (s: Saida, msg = 'esta sessão é do P9; abra outra sessão ou rode /clear', decisao = 'ask') => {
+const para = (s: Saida, msg = 'esta sessão é do P9; abra outra sessão ou rode /clear', decisao = 'deny') => {
   assert.equal(s.rc, 0);
   assert.equal(s.json?.hookSpecificOutput?.hookEventName, 'PreToolUse');
   assert.equal(s.json?.hookSpecificOutput?.permissionDecision, decisao);
@@ -115,15 +115,6 @@ test('libera com a liberacao do dono e grava o registro em sessoes-liberadas', (
   assert.ok(campo(m2.p10, 'sessoes-liberadas')?.startsWith(`${S1}@`));
 });
 
-test('--apos (PostToolUse): a ferramenta rodou onde a trava pararia, entao grava a liberacao e nunca bloqueia', () => {
-  const m = mundo();
-  passa(hook(escrita(S1, 'Write', m.p10, m.raiz), m.raiz, ['--apos']));
-  assert.ok(campo(m.p10, 'sessoes-liberadas')?.startsWith(`${S1}@`));
-  const m2 = mundo();
-  passa(hook(escrita(S1, 'Write', m2.p9, m2.raiz), m2.raiz, ['--apos']));
-  assert.equal(campo(m2.p9, 'sessoes-liberadas'), undefined, 'no proprio plano nao ha liberacao');
-});
-
 test('registra o primeiro plano da sessao (Agent com marca e escrita no arquivo do plano)', () => {
   const m = mundo();
   passa(hook(agente(S2, 'P10.F1.T1 toolkit: x', m.raiz), m.raiz));
@@ -156,10 +147,16 @@ test('o mesmo plano da sessao passa (Agent e Write)', () => {
   passa(hook(escrita(S1, 'Write', m.p9, m.raiz), m.raiz));
 });
 
-test('Codex: so deny, com a mensagem de pedir a liberacao ao dono; --deny forca deny no Claude', () => {
+test('Claude e Codex: sempre deny, so a mensagem muda; nenhuma saida contem ask', () => {
   const m = mundo();
-  para(hook(agente(S1, 'P10.F1.T1 toolkit: x', m.raiz), m.raiz, ['--codex']), 'esta sessão é do P9; peça a liberação ao dono', 'deny');
-  para(hook(agente(S1, 'P10.F1.T1 toolkit: x', m.raiz), m.raiz, ['--deny']), 'esta sessão é do P9; abra outra sessão ou rode /clear', 'deny');
+  const e = agente(S1, 'P10.F1.T1 toolkit: x', m.raiz);
+  para(hook(e, m.raiz, ['--codex']), 'esta sessão é do P9; peça a liberação ao dono', 'deny');
+  para(hook(e, m.raiz), 'esta sessão é do P9; abra outra sessão ou rode /clear', 'deny');
+  const saidas = [
+    hook(e, m.raiz), hook(e, m.raiz, ['--codex']),
+    hook(escrita(S1, 'Write', m.p10, m.raiz), m.raiz), hook(bash(S1, 'node scripts/gerar-indice.mjs --proximo', m.raiz), m.raiz),
+  ];
+  for (const s of saidas) { assert.ok(s.out); assert.ok(!/ask/.test(s.out), s.out); }
 });
 
 test('erro interno nunca bloqueia: entrada invalida e sem session_id passam (so avisa)', () => {
@@ -218,11 +215,3 @@ test('arquivo/ fica fora da trava (work e host)', () => {
   assert.equal(campo(h, 'sessoes-coordenacao'), undefined);
 });
 
-test('--apos com Agent: grava a liberacao no plano da marca e nao bloqueia', () => {
-  const m = mundo();
-  passa(hook(agente(S1, 'P10.F1.T1 toolkit: x', m.raiz), m.raiz, ['--apos']));
-  assert.ok(campo(m.p10, 'sessoes-liberadas')?.startsWith(`${S1}@`));
-  const m2 = mundo();
-  passa(hook(agente(S1, 'P9.F1.T1 toolkit: x', m2.raiz), m2.raiz, ['--apos']));
-  assert.equal(campo(m2.p9, 'sessoes-liberadas'), undefined);
-});

@@ -8,21 +8,18 @@
 //
 // Entrada (stdin, JSON; formato da evidencia da F9.T0): session_id, cwd, tool_name, tool_input (Agent: description, subagent_type;
 // Write/Edit: file_path; Bash: command). Saida (stdout, exit 0): so quando para, `hookSpecificOutput` com `hookEventName: "PreToolUse"`,
-// `permissionDecision` ("ask" no Claude, "deny" no Codex ou com --deny) e `permissionDecisionReason`. Sem saida = deixa passar.
+// `permissionDecision` sempre "deny" (decisao do dono, D21: a trava NEGA, nunca pergunta; sem "ask") e `permissionDecisionReason`. Sem saida = deixa passar.
 // Erro interno NUNCA bloqueia: avisa em stderr e deixa passar.
 //
 // Uso:
-//   node trava-sessao.mjs               Claude (ask)
-//   node trava-sessao.mjs --codex       Codex (so deny; mensagem "peca a liberacao ao dono")
-//   node trava-sessao.mjs --deny        Claude, mas com deny
+//   node trava-sessao.mjs               Claude (deny; mensagem "abra outra sessao ou rode /clear")
+//   node trava-sessao.mjs --codex       Codex (deny; so troca a mensagem para "peca a liberacao ao dono")
 //   node trava-sessao.mjs --liberar     (ou SEEDGRID_LIBERAR_SESSAO=1) o dono liberou: grava `sessoes-liberadas` e deixa passar
-//   node trava-sessao.mjs --apos        para PostToolUse: se a ferramenta rodou onde a trava pararia (o dono aprovou o `ask`), grava a liberacao; nunca bloqueia
 // Pastas de planos procuradas: cwd, a raiz do arquivo alvo, SEEDGRID_WORK, `<cwd>-work`.
 // Plano = `<raiz>/planos/**.md` so se a raiz tem `scripts/gerar-indice.mjs` (work), ou `<raiz>/docs/ai/plans/**.md` (host); `src/planos/x.md` nao e plano.
 // `--proximo` so conta como comando `node ... gerar-indice.mjs ... --proximo` (Bash ou PowerShell); grep/git commit -m "..." nao param.
 //
-// ATENCAO sobre o `--apos`: ele grava a liberacao sempre que a ferramenta rodou onde a trava pararia, inclusive quando o `ask` foi aprovado
-// automaticamente (modo auto, bypassPermissions) e nao pelo dono. Por isso fica INERTE (nao instalado) ate decisao do dono.
+// A liberacao do dono e SO explicita (`--liberar` ou SEEDGRID_LIBERAR_SESSAO=1): sem pergunta (`ask`) nao ha aprovacao a registrar.
 //
 // LIMITES (por desenho ou nao provados):
 //  - Bash/PowerShell que escrevem no plano com `>`, `tee` ou `sed -i` passam (falha aberta, por desenho): so Write/Edit/MultiEdit/NotebookEdit, Agent e --proximo sao vigiados.
@@ -145,17 +142,17 @@ export function mensagem(numeros, codex) {
 }
 
 /** Saida do hook que para. */
-export function saidaDePara(numeros, { codex = false, deny = false } = {}) {
-  return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: codex || deny ? 'deny' : 'ask', permissionDecisionReason: mensagem(numeros, codex) } };
+export function saidaDePara(numeros, { codex = false } = {}) {
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: mensagem(numeros, codex) } };
 }
 
 /** Roda o hook. Devolve o objeto de saida (ou null = deixa passar). Grava registro/liberacao quando cabe. */
-export function executar(entrada, { codex = false, deny = false, liberar = false, apos = false, env = process.env, hoje = () => new Date().toISOString().slice(0, 10) } = {}) {
+export function executar(entrada, { codex = false, liberar = false, env = process.env, hoje = () => new Date().toISOString().slice(0, 10) } = {}) {
   const d = decidir(entrada, { env });
-  if (d.acao === 'registra') { if (!apos) registrarSessao(d.arquivo, entrada.session_id); return null; }
+  if (d.acao === 'registra') { registrarSessao(d.arquivo, entrada.session_id); return null; }
   if (d.acao !== 'para') return null;
-  if (liberar || apos) { liberarSessao(d.arquivoLiberar, entrada.session_id, hoje()); return null; }
-  return saidaDePara(d.numeros, { codex, deny });
+  if (liberar) { liberarSessao(d.arquivoLiberar, entrada.session_id, hoje()); return null; }
+  return saidaDePara(d.numeros, { codex });
 }
 
 function lerStdin() { try { return readFileSync(0, 'utf8'); } catch { return ''; } }
@@ -164,7 +161,7 @@ function main(args) {
   try {
     const entrada = JSON.parse(lerStdin().replace(/^﻿/, ''));
     const saida = executar(entrada, {
-      codex: args.includes('--codex'), deny: args.includes('--deny'), apos: args.includes('--apos'),
+      codex: args.includes('--codex'),
       liberar: args.includes('--liberar') || process.env.SEEDGRID_LIBERAR_SESSAO === '1',
     });
     if (saida) console.log(JSON.stringify(saida));
