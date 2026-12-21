@@ -249,7 +249,8 @@
         "SKILL.md",
         "scripts/consolidar.mjs",
         "scripts/custo.mjs",
-        "scripts/leitores.mjs"
+        "scripts/leitores.mjs",
+        "assets/mapa-custo.json"
       ]
     },
     {

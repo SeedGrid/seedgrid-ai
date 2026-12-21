@@ -1,0 +1,41 @@
+{
+  "_override": "Override em .ai/local/mapa-custo.json: os objetos linguagemPorPapel e modulos MESCLAM entrada a entrada; as listas naoCodigo, agrupadores e prefixosDeNome e o texto moduloNaoCodigo SUBSTITUEM o valor inteiro (repita o que quiser manter).",
+  "linguagemPorPapel": {
+    "extension-java": "Java",
+    "backend-java": "Java",
+    "extension-rust": "Rust",
+    "backend-rust": "Rust",
+    "front-componentes": "React",
+    "frontend-react": "React",
+    "front-componentes-flutter": "Flutter",
+    "frontend-flutter": "Flutter",
+    "documentador": "Transversal",
+    "revisor": "Transversal",
+    "qa": "Transversal",
+    "front-tester": "Transversal",
+    "publicador": "Transversal",
+    "arquiteto": "Transversal",
+    "ux": "Transversal",
+    "ux-design": "Transversal",
+    "toolkit": "Transversal",
+    "provador-de-spike": "Transversal",
+    "dados-migracao": "Transversal",
+    "a11y-i18n": "Transversal",
+    "seguranca": "Transversal",
+    "coordenacao": "Transversal",
+    "sessao-principal": "Transversal"
+  },
+  "naoCodigo": [
+    "seedgrid-ia",
+    "seedgrid-ia-dev",
+    "seedgrid-platform-work",
+    "seedgridKB",
+    "seedgridKB-dev",
+    "docs/ai",
+    ".ai"
+  ],
+  "moduloNaoCodigo": "KB/Toolkit",
+  "agrupadores": ["java", "rust", "front", "seedgrid-products"],
+  "prefixosDeNome": ["seedgrid-quarkus-ext-", "seedgrid-quarkus-lib-", "seedgrid-rust-crate-"],
+  "modulos": {}
+}
