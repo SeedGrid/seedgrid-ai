@@ -14,7 +14,17 @@ const FETCH_TIMEOUT_MS = 8000;
 export interface PriceLine {
   modelo: string;
   vigente_desde: string;
-  por_milhao: { entrada: number; saida: number };
+  /** Cache (P236.D6): nomes iguais aos do `custo.mjs` (`TIPOS`). Coluna ausente na página: o campo fica de fora (nunca 0 inventado). */
+  por_milhao: { entrada: number; saida: number; cache_lido?: number; cache_criado_5m?: number; cache_criado_1h?: number };
+}
+
+export interface ParsedPrice {
+  nome: string;
+  entrada: number;
+  saida: number;
+  cache_lido?: number;
+  cache_criado_5m?: number;
+  cache_criado_1h?: number;
 }
 
 export interface PricingFile {
@@ -77,7 +87,7 @@ function cleanModelName(cell: string): string {
  * no cabeçalho, seguida das linhas de modelo até a tabela acabar. Página sem essa tabela → `[]`
  * (quem chama decide se mantém o arquivo anterior).
  */
-export function parsePricingMarkdown(markdown: string): Array<{ nome: string; entrada: number; saida: number }> {
+export function parsePricingMarkdown(markdown: string): ParsedPrice[] {
   const lines = markdown.split(/\r?\n/);
   const headerIdx = lines.findIndex((l) => {
     const cells = splitRow(l);
@@ -90,8 +100,11 @@ export function parsePricingMarkdown(markdown: string): Array<{ nome: string; en
   const colEntrada = header.findIndex((c) => /base input tokens/i.test(c));
   const colSaida = header.findIndex((c) => /output tokens/i.test(c));
   if (colEntrada === -1 || colSaida === -1) return [];
+  const colCacheLido = header.findIndex((c) => /cache hits/i.test(c));
+  const colCriado5m = header.findIndex((c) => /5m cache writes/i.test(c));
+  const colCriado1h = header.findIndex((c) => /1h cache writes/i.test(c));
 
-  const out: Array<{ nome: string; entrada: number; saida: number }> = [];
+  const out: ParsedPrice[] = [];
   for (let i = headerIdx + 1; i < lines.length; i++) {
     const cells = splitRow(lines[i] ?? '');
     if (!cells) break; // tabela acabou
@@ -103,9 +116,26 @@ export function parsePricingMarkdown(markdown: string): Array<{ nome: string; en
     const entrada = parsePriceCell(cells[colEntrada] ?? '');
     const saida = parsePriceCell(cells[colSaida] ?? '');
     if (entrada === null || saida === null) continue;
-    out.push({ nome, entrada, saida });
+    const row: ParsedPrice = { nome, entrada, saida };
+    // Cache: só entra se a coluna existe e a célula tem preço legível.
+    const extras: Array<[number, 'cache_lido' | 'cache_criado_5m' | 'cache_criado_1h']> = [[colCacheLido, 'cache_lido'], [colCriado5m, 'cache_criado_5m'], [colCriado1h, 'cache_criado_1h']];
+    for (const [col, campo] of extras) {
+      if (col === -1) continue;
+      const v = parsePriceCell(cells[col] ?? '');
+      if (v !== null) row[campo] = v;
+    }
+    out.push(row);
   }
   return out;
+}
+
+/** Entrada e saída sempre; cache só quando a página trouxe a coluna (ordem estável no JSON). */
+function porMilhao(row: ParsedPrice): PriceLine['por_milhao'] {
+  const p: PriceLine['por_milhao'] = { entrada: row.entrada, saida: row.saida };
+  if (row.cache_lido !== undefined) p.cache_lido = row.cache_lido;
+  if (row.cache_criado_5m !== undefined) p.cache_criado_5m = row.cache_criado_5m;
+  if (row.cache_criado_1h !== undefined) p.cache_criado_1h = row.cache_criado_1h;
+  return p;
 }
 
 async function fetchPricingMarkdown(url: string): Promise<string> {
@@ -166,7 +196,7 @@ export async function setupPricing(projectRoot: string): Promise<PricingSetup> {
     // (a faixa-base), já que o id do modelo não distingue a faixa.
     if (jaAdicionado.has(modelo)) continue;
     jaAdicionado.add(modelo);
-    precos.push({ modelo, vigente_desde: vigenteDesde, por_milhao: { entrada: row.entrada, saida: row.saida } });
+    precos.push({ modelo, vigente_desde: vigenteDesde, por_milhao: porMilhao(row) });
   }
 
   if (precos.length === 0) {

@@ -21,6 +21,11 @@ const TABELA_FAKE = [
   '| Modelo desconhecido da Claude X | $1 / MTok | $1 / MTok | $1 / MTok | $1 / MTok | $1 / MTok |',
 ].join('\n');
 
+/** Mesma tabela sem as 3 colunas de cache (5m, 1h, cache hits): fixture dos testes antigos (só entrada e saída). */
+const TABELA_FAKE_SEM_CACHE = TABELA_FAKE.split('\n')
+  .map((l) => { const c = l.split('|').slice(1, -1); return '|' + [c[0], c[1], c[5]].join('|') + '|'; })
+  .join('\n');
+
 /** helpers.ts desliga a busca de preço por padrão (como o MCP); liga de novo só dentro do teste que precisa. */
 async function withPricingEnabled(fn: () => Promise<void>): Promise<void> {
   delete process.env.SEEDGRID_AI_SKIP_PRICING;
@@ -44,7 +49,7 @@ function withFetchMock(markdown: string | Error, fn: () => Promise<void>): Promi
 
 describe('parsePricingMarkdown', () => {
   test('extrai modelo, preço de entrada e saída; ignora retirado e modelo sem id mapeado; mantém a 1ª linha do Haiku por faixa', () => {
-    const rows = parsePricingMarkdown(TABELA_FAKE);
+    const rows = parsePricingMarkdown(TABELA_FAKE_SEM_CACHE);
     assert.deepEqual(rows.map((r) => r.nome), ['Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Haiku 5.5', 'Claude Haiku 5.5', 'Modelo desconhecido da Claude X']);
     assert.deepEqual(rows[0], { nome: 'Claude Opus 5.5', entrada: 4, saida: 20 });
     assert.deepEqual(rows[1], { nome: 'Claude Sonnet 5.5', entrada: 2, saida: 10 });
@@ -55,11 +60,50 @@ describe('parsePricingMarkdown', () => {
   });
 });
 
+describe('parsePricingMarkdown: cache (P236.D6)', () => {
+  test('lê cache lido (Cache hits), criado 5m e criado 1h; tira o rodapé <sup>', () => {
+    const rows = parsePricingMarkdown(TABELA_FAKE);
+    assert.deepEqual(rows[0], { nome: 'Claude Opus 5.5', entrada: 4, saida: 20, cache_lido: 0.2, cache_criado_5m: 5, cache_criado_1h: 8 });
+    assert.deepEqual(rows[1], { nome: 'Claude Sonnet 5.5', entrada: 2, saida: 10, cache_lido: 0.1, cache_criado_5m: 2.5, cache_criado_1h: 4 });
+  });
+
+  test('tabela sem colunas de cache: campos ficam de fora, nunca 0', () => {
+    const md = ['| Model | Base input tokens | Output tokens |', '|---|---|---|', '| Claude Opus 5.5 | $4 / MTok | $20 / MTok |'].join('\n');
+    const rows = parsePricingMarkdown(md);
+    assert.deepEqual(rows, [{ nome: 'Claude Opus 5.5', entrada: 4, saida: 20 }]);
+    assert.equal('cache_lido' in rows[0]!, false);
+  });
+
+  test('célula de cache ilegível (n/a, -) fica de fora, nunca 0; a legível entra (parser e arquivo gerado)', async () => {
+    const md = [
+      '| Model | Base input tokens | 5m cache writes | 1h cache writes | Cache hits and refreshes | Output tokens |',
+      '|---|---|---|---|---|---|',
+      '| Claude Opus 5.5 | $4 / MTok | n/a | $8 / MTok | - | $20 / MTok |',
+    ].join('\n');
+    const row = parsePricingMarkdown(md)[0]!;
+    assert.equal('cache_lido' in row, false);
+    assert.equal('cache_criado_5m' in row, false);
+    assert.equal(row.cache_criado_1h, 8);
+    const project = await tempProject();
+    await mkdir(project, { recursive: true });
+    await withPricingEnabled(() => withFetchMock(md, async () => {
+      await setupPricing(project);
+      const json = JSON.parse(await readFile(path.join(project, PRICING_FILE), 'utf8'));
+      assert.deepEqual(json.precos[0].por_milhao, { entrada: 4, saida: 20, cache_criado_1h: 8 });
+    }));
+  });
+
+  test('só uma coluna de cache presente: só ela entra', () => {
+    const md = ['| Model | Base input tokens | Cache hits and refreshes | Output tokens |', '|---|---|---|---|', '| Claude Opus 5.5 | $4 / MTok | $0.40 / MTok | $20 / MTok |'].join('\n');
+    assert.deepEqual(parsePricingMarkdown(md), [{ nome: 'Claude Opus 5.5', entrada: 4, saida: 20, cache_lido: 0.4 }]);
+  });
+});
+
 describe('setupPricing', () => {
   test('grava .ai/cache/precos-sugeridos.json em USD, com os modelos mapeados (Haiku dedup pela 1ª faixa)', async () => {
     const project = await tempProject();
     await mkdir(project, { recursive: true });
-    await withPricingEnabled(() => withFetchMock(TABELA_FAKE, async () => {
+    await withPricingEnabled(() => withFetchMock(TABELA_FAKE_SEM_CACHE, async () => {
       const r = await setupPricing(project);
       assert.equal(r.status, 'added');
       const json = JSON.parse(await readFile(path.join(project, PRICING_FILE), 'utf8'));
@@ -69,6 +113,30 @@ describe('setupPricing', () => {
       assert.deepEqual(porModelo['claude-sonnet-5-5'], { entrada: 2, saida: 10 });
       assert.deepEqual(porModelo['claude-haiku-5-5'], { entrada: 0.1, saida: 0.5 });
       assert.equal(json.precos.some((p: any) => p.modelo === 'claude-opus-4-1'), false, 'modelo retirado não entra');
+    }));
+  });
+
+  test('arquivo gerado traz o preço de cache (cache_lido, cache_criado_5m, cache_criado_1h) e mantém entrada/saída', async () => {
+    const project = await tempProject();
+    await mkdir(project, { recursive: true });
+    await withPricingEnabled(() => withFetchMock(TABELA_FAKE, async () => {
+      await setupPricing(project);
+      const json = JSON.parse(await readFile(path.join(project, PRICING_FILE), 'utf8'));
+      const porModelo = Object.fromEntries(json.precos.map((p: any) => [p.modelo, p.por_milhao]));
+      assert.deepEqual(porModelo['claude-opus-5-5'], { entrada: 4, saida: 20, cache_lido: 0.2, cache_criado_5m: 5, cache_criado_1h: 8 });
+      assert.deepEqual(porModelo['claude-sonnet-5-5'], { entrada: 2, saida: 10, cache_lido: 0.1, cache_criado_5m: 2.5, cache_criado_1h: 4 });
+      assert.deepEqual(porModelo['claude-haiku-5-5'], { entrada: 0.1, saida: 0.5, cache_lido: 0.01, cache_criado_5m: 0.125, cache_criado_1h: 0.2 });
+    }));
+  });
+
+  test('página sem colunas de cache: arquivo só com entrada e saída', async () => {
+    const project = await tempProject();
+    await mkdir(project, { recursive: true });
+    const md = ['| Model | Base input tokens | Output tokens |', '|---|---|---|', '| Claude Opus 5.5 | $4 / MTok | $20 / MTok |'].join('\n');
+    await withPricingEnabled(() => withFetchMock(md, async () => {
+      await setupPricing(project);
+      const json = JSON.parse(await readFile(path.join(project, PRICING_FILE), 'utf8'));
+      assert.deepEqual(json.precos[0].por_milhao, { entrada: 4, saida: 20 });
     }));
   });
 
