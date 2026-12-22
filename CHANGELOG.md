@@ -6,7 +6,7 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [0.10.0] — 2026-12-22
 
-> Release 0.10.0 (P236). Custo por tarefa, papel, fase e plano; cobrança do custo e das marcas de estado nos planos; planilha consolidada; uma sessão de coordenação por plano, com trava. Inclui a Boilerplates inalterados nesta versão. Sem dependência nova (a planilha é escrita com `node:zlib`).
+> Release 0.10.0 (P236). Custo por tarefa, papel, fase e plano; cobrança do custo e das marcas de estado nos planos; planilha consolidada; uma sessão de coordenação por plano, com trava. Boilerplates inalterados nesta versão. Sem dependência nova (a planilha é escrita com `node:zlib`).
 
 ### Adicionado
 - **`sg-custo` por tarefa, papel, fase e plano (F1):** `custo.mjs` ganha `tarefa <id>`, `--curto` (a linha `Custo:` e os blocos da fase e do plano), a soma **por papel**, `--coordenacao` (custo da sessão principal), `--destino <pasta>` (grava o relatório e o `INDEX.md` na pasta indicada), `--transcritos` repetível com deduplicação por id entre pastas e o preço de cache (lido, criado 5m e 1h) lido da tabela oficial. Sem preço, mostra os tokens e marca o valor como parcial.
