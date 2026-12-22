@@ -1,21 +1,24 @@
 # syntax=docker/dockerfile:1
 # Modelo de publicacao do servico {{nome}} ({{slug}}). Preenchido por render.mjs a partir do produto.json.
 # Baseado no Dockerfile do admin do boilerplate login-tenancy (origin/main): build Next.js
-# multi-stage (node 22 alpine) com `npm ci` e runtime com o output standalone, usuario nao-root.
+# multi-stage (node 22 alpine) com `pnpm install --frozen-lockfile` (corepack) e runtime com o output standalone, usuario nao-root.
 # Diferenca: a porta (PORT/EXPOSE) vem do produto.json.
 
 FROM node:22-alpine AS build
 WORKDIR /app
 
+RUN corepack enable
 # scripts/ precisa existir antes da instalacao (postinstall = strip-bom)
-COPY package.json package-lock.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY scripts ./scripts
-RUN --mount=type=cache,target=/root/.npm \
-    npm ci
+# O lock é o pnpm-lock.yaml; --frozen-lockfile falha se divergir do package.json.
+# A versão do pnpm vem do campo packageManager do package.json (corepack).
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
 
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build
+RUN pnpm run build
 
 FROM node:22-alpine AS runtime
 WORKDIR /app

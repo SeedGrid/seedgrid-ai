@@ -906,7 +906,7 @@ Pegadinha (**Confirmado** em `validateBirthDate`): sem `minAge` nem `maxAge`, ao
 
 ## SgInputNumber
 
-Fonte: `src/inputs/SgInputNumber.tsx`. Implementação própria, não deriva do `SgInputText`. A digitação é tratada tecla a tecla, em estado `{negative, intDigits, decDigits, hasDecimal}`. Os separadores vêm de `Intl.NumberFormat(i18n.locale)`.
+Fonte: `src/inputs/SgInputNumber.tsx`. Versão: `@seedgrid/fe-components` 2026.12.2. Implementação própria, não deriva do `SgInputText`. A digitação é tratada tecla a tecla, em estado `{negative, intDigits, decDigits, hasDecimal}`; a edição no meio do texto e o colar são lidos pelo idioma (ver Teclas, Edição no meio e Colar). Os separadores vêm de `Intl.NumberFormat(i18n.locale)`.
 
 | Prop | Tipo | Padrão | Obrigatória | Descrição |
 |---|---|---|---|---|
@@ -955,27 +955,30 @@ Fonte: `src/inputs/SgInputNumber.tsx`. Implementação própria, não deriva do 
 | `validateOnBlur` | `boolean` | `true` | Não | `true`: valida no blur (e na digitação após interação); `false`: valida a cada alteração. |
 | `onValidation` | `((message: string \| null) => void)` | — | Não | Recebe a mensagem de erro corrente ou `null` a cada validação. |
 
-- **Valor emitido (`onChange`, `onExternalChange` e formulário):** sempre **número** (`double`), nunca texto. `commitState` (`SgInputNumber.tsx:299`) converte o estado digitado com `Number(...)` (`stateToNumber`, linha 155) e entrega o mesmo número a `onChange` e ao formulário. Vazio: `0` (padrão) ou `null` com `emptyValueIsNull`.
-- **Valor atribuído (`defaultValues`, `setValue`, `reset`, `inputProps.value`/`defaultValue`):** aceita número ou texto (`37.5`, `"37.5"`, `"37,5"`). O campo lê o valor (`normalizeState`, `SgInputNumber.tsx:97`, aplicado em `202-221`) e **corta** as casas além de `decimals` (não arredonda). O formulário guarda o que foi atribuído, sem converter; só a edição do usuário grava número. **Inferência** pelo código (nenhum ponto normaliza ao atribuir); o teste `tests/inputs-value-contract-dom.test.mjs` prova o que o campo exibe, não o tipo guardado no formulário.
+- **Valor emitido (`onChange`, `onExternalChange` e formulário):** sempre **número** (`double`), nunca texto. `commitState` (`SgInputNumber.tsx`) converte o estado digitado com `Number(...)` (`stateToNumber`, em `numberParse.ts`) e entrega o mesmo número a `onChange` e ao formulário. Vazio: `0` (padrão) ou `null` com `emptyValueIsNull`.
+- **Valor atribuído (`defaultValues`, `setValue`, `reset`, `inputProps.value`/`defaultValue`):** aceita número ou texto (`37.5`, `"37.5"`, `"37,5"`). O campo lê o valor (`parseCanonicalNumber`, em `numberParse.ts`; a prop canônica usa ponto decimal e não tem milhar: `1234.5` mostra `1.234,50` em pt-BR e `1,234.50` em en-US) e **corta** as casas além de `decimals` (não arredonda). O formulário guarda o que foi atribuído, sem converter; só a edição do usuário grava número. **Inferência** pelo código (nenhum ponto normaliza ao atribuir); o teste `tests/inputs-value-contract-dom.test.mjs` prova o que o campo exibe, não o tipo guardado no formulário.
 - **Precisão:** o número é um `double`. Com muitas casas (ex.: 20 dígitos) o valor **emitido** perde precisão, embora o campo mantenha os dígitos digitados (CHANGELOG). Uma prop explícita para texto fica para uma versão futura.
-- **Valor vazio:** o botão limpar e Backspace/Delete até apagar tudo levam a `0` (padrão) ou a `null` (`emptyValueIsNull`; `SgInputNumber.tsx:333-361` e `423-433`). `onClear` não mudou.
-- **Validação com o campo vazio:** `validation` é chamada com `0` ou `null` (`SgInputNumber.tsx:268`), então serve de "obrigatório" (`value === null ? "Informe" : null`). O zero conta como valor: `minValue` e `maxValue` valem também para o `0`; só o vazio de verdade (`null`, com `emptyValueIsNull`) fica sem erro de limite. As props `required` e `requiredMessage` não existem mais neste campo (P168.F1.T6); use `minValue`.
+- **Valor vazio:** o botão limpar e Backspace/Delete até apagar tudo levam a `0` (padrão) ou a `null` (`emptyValueIsNull`; `handleClear` e `handleKeyDown` em `SgInputNumber.tsx`). `onClear` não mudou.
+- **Validação com o campo vazio:** `validation` é chamada com `0` ou `null` (`runValidation` em `SgInputNumber.tsx`), então serve de "obrigatório" (`value === null ? "Informe" : null`). O zero conta como valor: `minValue` e `maxValue` valem também para o `0`; só o vazio de verdade (`null`, com `emptyValueIsNull`) fica sem erro de limite. As props `required` e `requiredMessage` não existem mais neste campo (P168.F1.T6); use `minValue`.
 - **`externalValue`:** é a entrada interna que o `<Controller>` usa (`string | number | null`); **não** é prop pública (o tipo de base não é exportado). Para dar valor por código use `defaultValues`/`setValue`/`reset` do formulário ou `inputProps.value`.
-- **Teclas:**
-  - `-` ou `_` alternam o sinal.
+- **Teclas** (teclado físico; o teclado virtual do celular chega como diferença de texto, que vira a tecla equivalente, então vale o mesmo):
+  - `-` com o cursor no fim alterna o sinal; com o cursor no meio ou sobre uma seleção, `-` torna o número **negativo** (não alterna), respeitando `allowNegative`.
+  - `_`: no meio do texto ou sobre uma seleção parcial, troca o sinal sem entrar no texto, respeitando `allowNegative`. Com **tudo selecionado**, a tecla substitui o valor e ele vira zero negativo (`-0`).
   - `.`, `,` e o separador do locale abrem a parte decimal.
-  - Backspace/Delete apagam da direita para a esquerda.
+  - Backspace/Delete apagam da direita para a esquerda no fim do texto; Backspace com o cursor no começo e Delete com o cursor no fim **não fazem nada**.
   - Ctrl/Meta/Alt e as teclas de navegação passam direto.
-  - Com `decimals={0}` as teclas `.` e `,` são ignoradas; com decimais, as casas além de `decimals` são ignoradas (`SgInputNumber.tsx:376-396`).
-- **Inteiro também mostra separador de milhar.** O agrupamento é sempre aplicado, com `decimals={0}` inclusive: o ano `1984` aparece `1.984` em pt-BR (`1,984` em en-US). Só a exibição agrupa; `onChange` entrega o número puro (`1984`). **Não há prop** para desligar (`useGrouping`, `thousandSeparator` e `mask` não existem). Para ano, código ou número de documento use `SgInputText` com `textInputType="numeric"` e deixe só dígitos no `onChange` (`value.replace(/\D/g, "")`); `SgInputNumber` serve para quantidades. **Confirmado** (`SgInputNumber.tsx:132-143, 176`).
-- **Colar:** só contam dígitos, `.`, `,` e `-`. O **último** `.` ou `,` vira o separador decimal (os anteriores somem); `-` em qualquer posição torna o valor negativo se `allowNegative` (senão é ignorado). Com `decimals={0}` a parte decimal é **descartada sem arredondar** (`12,7` vira `12`) e um milhar colado como `1.984` vira `1`; com `decimals={2}` vira `1,98`. Para zero casas, oriente colar sem separadores. **Confirmado** (`SgInputNumber.tsx:95-130, 413-420`).
+  - Com `decimals={0}` as teclas `.` e `,` são ignoradas; com decimais, as casas além de `decimals` são ignoradas (`handleKeyDown` e `applyNumberKey`).
+  - Uma edição que **não muda o valor** (tecla não numérica no meio, apagar um separador de milhar) não dispara `onChange`, não grava no formulário e não marca o campo como interagido.
+- **Edição no meio do texto** (cursor no meio ou trecho selecionado trocado por no máximo 1 caractere): o texto resultante é lido **estritamente pelo idioma**: em pt-BR `.` é milhar e `,` é decimal (en-US espelhado). Exemplo: campo `1.234` com `decimals={0}`, apagar o `2` dá `134`. Digitar no fim segue a máquina de teclas.
+- **Inteiro também mostra separador de milhar.** O agrupamento é sempre aplicado, com `decimals={0}` inclusive: o ano `1984` aparece `1.984` em pt-BR (`1,984` em en-US). Só a exibição agrupa; `onChange` entrega o número puro (`1984`). **Não há prop** para desligar (`useGrouping`, `thousandSeparator` e `mask` não existem). Para ano, código ou número de documento use `SgInputText` com `textInputType="numeric"` e deixe só dígitos no `onChange` (`value.replace(/\D/g, "")`); `SgInputNumber` serve para quantidades. **Confirmado** (`formatWithGroup` e `stateToDisplay` em `numberParse.ts`).
+- **Colar e autopreencher** (também colar sobre a seleção, Ctrl+A + Ctrl+V, e a troca do texto inteiro pelo autopreenchimento): só contam dígitos, `.`, `,` e `-`; `-` em qualquer posição torna o valor negativo se `allowNegative` (senão é ignorado). O separador decimal é descoberto assim: se há `.` e `,`, o **último** é o decimal; se há só um tipo e ele é o milhar do idioma, é milhar quando todos os grupos depois do primeiro têm 3 dígitos, senão é decimal; se há só um tipo e ele é o decimal do idioma, o último é o decimal. Resultado: em pt-BR, colar `1234.98` e `1.234,98` dão `1.234,98`; em en-US, colar `1234,98` e `1,234.98` dão `1,234.98`. Com `decimals={0}` a parte decimal é **descartada sem arredondar** (`12,7` vira `12`); `1.984` colado em pt-BR vira `1984` (grupos de 3 = milhar). **Confirmado** (`parseLocaleNumberText` em `numberParse.ts` e `handlePaste`).
 - **RHF:** com `register`, o número é enviado como evento sintético `{target: {name, value}}`; com `control`, por `field.onChange(numero)`. Leitura: `getValues("campo")` devolve `number` depois da edição. Exemplo completo (carregar da API, editar, salvar): [[SeedGrid/SeedGrid-components/react/inputs-texto/Exemplos#CRUD com valores da API (número, moeda e data/hora)|CRUD com valores da API]].
 
 **Confirmado**.
 
 ## SgInputCurrency
 
-Fonte: `src/inputs/SgInputCurrency.tsx`. Mesma mecânica do `SgInputNumber`. O símbolo, a posição dele e os separadores vêm de `Intl.NumberFormat(locale, {style: "currency", currency})`. **Diferença**: não tem `labelPosition`, `labelWidth`, `labelAlign` nem `elevation`, então o rótulo é sempre flutuante. **Confirmado** pelo tipo.
+Fonte: `src/inputs/SgInputCurrency.tsx`. Versão: `@seedgrid/fe-components` 2026.12.2. Mesma mecânica do `SgInputNumber`. O símbolo, a posição dele e os separadores vêm de `Intl.NumberFormat(locale, {style: "currency", currency})`. **Diferença**: não tem `labelPosition`, `labelWidth`, `labelAlign` nem `elevation`, então o rótulo é sempre flutuante. **Confirmado** pelo tipo.
 
 | Prop | Tipo | Padrão | Obrigatória | Descrição |
 |---|---|---|---|---|
@@ -1027,9 +1030,10 @@ Fonte: `src/inputs/SgInputCurrency.tsx`. Mesma mecânica do `SgInputNumber`. O s
 | `validateOnBlur` | `boolean` | `true` | Não | `true`: valida no blur (e na digitação após interação); `false`: valida a cada alteração. |
 | `onValidation` | `((message: string \| null) => void)` | — | Não | Recebe a mensagem de erro corrente ou `null` a cada validação. |
 
-- **Mesmo contrato do `SgInputNumber`** (`SgInputCurrency.tsx:236` e seguintes): `onChange` e o valor do formulário são **número** (`1234.56`), `emptyValueIsNull` (padrão `false`) escolhe `0` ou `null` para o vazio, e `validation` recebe `number | null` e roda também com o campo vazio (linha 356). `emptyValue` foi removida, sem alias.
+- **Mesmo contrato do `SgInputNumber`** (`SgInputCurrency.tsx`): `onChange` e o valor do formulário são **número** (`1234.56`), `emptyValueIsNull` (padrão `false`) escolhe `0` ou `null` para o vazio, e `validation` recebe `number | null` e roda também com o campo vazio. `emptyValue` foi removida, sem alias.
 - **Atribuir valor:** `defaultValues`, `setValue`, `reset` e `inputProps.value`/`defaultValue` aceitam número ou texto (`1234.56`, `"1234,56"`); o formulário guarda o que foi atribuído e só a edição grava número. Casas além de `decimals` são cortadas no campo. Muitas casas (ex.: 20 dígitos) perdem precisão no valor emitido (`double`).
 - **`externalValue`** é interno, como no `SgInputNumber` (não é prop pública).
+- **Teclas, edição no meio e colar:** iguais às do `SgInputNumber` (`-` e `_`, Backspace no começo e Delete no fim sem efeito, edição que não muda o valor sem `onChange`, leitura pelo idioma). Os separadores vêm da prop `locale` (padrão: o do provider); colar `1234.98` em pt-BR dá `1.234,98` (com o símbolo).
 
 **Confirmado** no código.
 
