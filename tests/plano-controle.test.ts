@@ -693,3 +693,128 @@ test('quebra por módulo: instalação sem a skill sg-custo ou sem mapa desliga 
   assert.equal(quebrado.status, 0, 'mapa quebrado não vira problema');
   assert.match(quebrado.stderr, /\[aviso\] aviso de quebra por modulo desligado: mapa-custo\.json ilegível/);
 });
+
+// Uma sessão por plano (P236.F9.T6): aviso, nunca problema.
+const cab = (num: number, campos: string, status = 'em-andamento') => `---\nnumero: ${num}\nstatus: ${status}\n${campos}---\n\n# Tarefas\n\n## Fase 1 — Base\n\n- [ ] **T1.1 Uma** (\`depende-de\`: nada; \`escreve\`: docs/a.md)\n`;
+const AVISO_SESSAO = /sessao s-123 esta no sessoes-coordenacao de dois planos: P1 \(a\.md\) e P2 \(b\.md\); vale uma sessao de coordenacao por plano/;
+function work(a: string, b: string, gerais?: string) {
+  const raiz = mkdtempSync(join(tmpdir(), 'sg-sessao-'));
+  dirs.push(raiz);
+  mkdirSync(join(raiz, 'planos', 'x'), { recursive: true });
+  mkdirSync(join(raiz, 'planos', 'y'), { recursive: true });
+  mkdirSync(join(raiz, 'scripts'), { recursive: true });
+  writeFileSync(join(raiz, 'planos', 'x', 'a.md'), a);
+  writeFileSync(join(raiz, 'planos', 'y', 'b.md'), b);
+  if (gerais !== undefined) writeFileSync(join(raiz, 'scripts', 'sessoes-gerais.json'), gerais);
+  return { a: join(raiz, 'planos', 'x', 'a.md'), raiz };
+}
+
+test('uma sessão por plano: mesmo id em dois planos → aviso em status, checklist e proximas, sem mudar o código de saída', () => {
+  const w = work(cab(1, 'sessoes-coordenacao: [s-123]\n'), cab(2, 'sessoes-coordenacao: [s-123, outra]\n'));
+  assert.match(roda(w.a, 'status').stderr, new RegExp('\\[aviso\\] ' + AVISO_SESSAO.source));
+  const c = roda(w.a, 'checklist', '1');
+  assert.match(c.stderr, new RegExp('\\[aviso\\] ' + AVISO_SESSAO.source));
+  assert.equal(c.status, 0, 'o aviso não vira problema');
+  assert.equal(roda(arquivo(PLANO), 'checklist', '1').status, roda(arquivo(PLANO), 'checklist', '1').status);
+  assert.match(roda(w.a, 'proximas').stdout, new RegExp('AVISO ' + AVISO_SESSAO.source));
+  const j = JSON.parse(roda(w.a, 'proximas', '--json').stdout) as { avisos: string[] };
+  assert.equal(j.avisos.length, 1);
+  assert.match(j.avisos[0]!, AVISO_SESSAO);
+});
+
+test('uma sessão por plano: o código de saída do checklist com problema real é o mesmo com e sem o aviso', () => {
+  const ruim = (campos: string) => cab(1, campos).replace('- [ ] **T1.1 Uma**', '- [x] **T1.1 Uma**');
+  const sem = work(ruim(''), cab(2, ''));
+  const com = work(ruim('sessoes-coordenacao: [s-123]\n'), cab(2, 'sessoes-coordenacao: [s-123]\n'));
+  const r1 = roda(sem.a, 'checklist', '1');
+  const r2 = roda(com.a, 'checklist', '1');
+  assert.equal(r1.status, 1);
+  assert.equal(r2.status, r1.status);
+  assert.match(r2.stderr, /\[aviso\] sessao s-123/);
+});
+
+test('uma sessão por plano: sessão geral ou com liberação (em qualquer dos planos) → sem aviso', () => {
+  const c1 = 'sessoes-coordenacao: [s-123]\n';
+  for (const g of ['{"sessoes":["s-123"]}', '["s-123"]']) {
+    const w = work(cab(1, c1), cab(2, c1), g);
+    assert.doesNotMatch(roda(w.a, 'status').stderr, /sessao s-123/, g);
+    assert.equal(JSON.parse(roda(w.a, 'proximas', '--json').stdout).avisos.length, 0);
+  }
+  const lib = work(cab(1, c1 + 'sessoes-liberadas: [s-123@2026-12-21]\n'), cab(2, c1));
+  assert.doesNotMatch(roda(lib.a, 'checklist', '1').stderr, /sessao s-123/, 'liberação no próprio plano');
+  const libOutro = work(cab(1, c1), cab(2, c1 + 'sessoes-liberadas: [s-123@2026-12-21]\n'));
+  assert.doesNotMatch(roda(libOutro.a, 'checklist', '1').stderr, /sessao s-123/, 'liberação no outro plano');
+  const libOutraSessao = work(cab(1, c1 + 'sessoes-liberadas: [s-999@2026-12-21]\n'), cab(2, c1));
+  assert.match(roda(libOutraSessao.a, 'status').stderr, /sessao s-123/, 'liberação de outro id não vale');
+  const geralQuebrado = work(cab(1, c1), cab(2, c1), '{ nao e json');
+  assert.match(roda(geralQuebrado.a, 'status').stderr, /sessao s-123/, 'lista ilegível = sem gerais');
+});
+
+test('uma sessão por plano: plano sem o campo, outro plano sem o campo, plano fechado ou arquivado → sem aviso', () => {
+  const c1 = 'sessoes-coordenacao: [s-123]\n';
+  const sem = work(cab(1, ''), cab(2, c1));
+  assert.doesNotMatch(roda(sem.a, 'status').stderr, /sessao s-123/);
+  assert.doesNotMatch(roda(arquivo(PLANO), 'status').stderr, /sessao/);
+  assert.doesNotMatch(roda(work(cab(1, c1), cab(2, 'sessoes-coordenacao: [outra]\n')).a, 'status').stderr, /sessao s-123/, 'ids diferentes');
+  assert.doesNotMatch(roda(work(cab(1, c1), cab(2, c1, 'concluido')).a, 'status').stderr, /sessao s-123/, 'outro plano fechado');
+  const arq = work(cab(1, c1), cab(2, ''));
+  mkdirSync(join(arq.raiz, 'planos', 'arquivo'), { recursive: true });
+  writeFileSync(join(arq.raiz, 'planos', 'arquivo', 'c.md'), cab(3, c1));
+  assert.doesNotMatch(roda(arq.a, 'status').stderr, /sessao s-123/, 'plano em arquivo/');
+});
+
+test('uma sessão por plano: avisosDeSessoes com a lista de gerais injetada e CRLF no cabeçalho', () => {
+  const m = mod as unknown as { avisosDeSessoes: (a: string, t: string, o?: { gerais?: string[] }) => string[] };
+  const c1 = 'sessoes-coordenacao: [s-123]\n';
+  const w = work(cab(1, c1).replace(/\n/g, '\r\n'), cab(2, c1).replace(/\n/g, '\r\n'));
+  const t = readFileSync(w.a, 'utf8');
+  assert.equal(m.avisosDeSessoes(w.a, t).length, 1);
+  assert.equal(m.avisosDeSessoes(w.a, t, { gerais: ['s-123'] }).length, 0);
+});
+
+test('uma sessão por plano: com três planos o aviso cita os outros sempre em ordem alfabética de caminho', () => {
+  const c1 = 'sessoes-coordenacao: [s-123]\n';
+  const w = work(cab(1, c1), cab(2, c1));
+  mkdirSync(join(w.raiz, 'planos', 'a'), { recursive: true });
+  writeFileSync(join(w.raiz, 'planos', 'a', 'z.md'), cab(3, c1));
+  writeFileSync(join(w.raiz, 'planos', 'y', 'a2.md'), cab(4, c1));
+  const m = /esta no sessoes-coordenacao de dois planos: P1 \(a\.md\) e (.*?); vale/.exec(roda(w.a, 'status').stderr);
+  assert.equal(m?.[1], 'P3 (z.md), P4 (a2.md), P2 (b.md)');
+});
+
+test('uma sessão por plano: a leitura do cabeçalho do controle.mjs não diverge da do sessao-plano.mjs', async () => {
+  const sp = (await import(pathToFileURL(resolve(process.cwd(), 'seedgridKB/SeedGrid/Toolkit/skills/sg-plan-goal/scripts/sessao-plano.mjs')).href)) as {
+    lerSessoes: (t: string) => { ok: boolean; coordenacao: string[]; liberadas: string[]; status: string };
+  };
+  const m = mod as unknown as { listaDoCabecalho: (t: string, k: string) => { itens: string[]; status: string; numero: number | null } };
+  const base = '---\nnumero: 7\nstatus: "concluido" # fechado\nsessoes-coordenacao: [a, "b", c.d]\nsessoes-liberadas: [a@2026-12-21]\n---\n\n# T\n';
+  const textos = [
+    base,
+    base.replace(/\n/g, '\r\n'),
+    '\uFEFF' + base,
+    '\uFEFF' + base.replace(/\n/g, '\r\n'),
+    base.replace('[a, "b", c.d]', '[]').replace('concluido', 'em-andamento'),
+    base.replace(/sessoes-[a-z]+: .*\n/g, ''),
+    base.replace('[a, "b", c.d] ', '[x, y] # nota\n').replace('# nota\n', '# nota'),
+  ];
+  for (const t of textos) {
+    const a = sp.lerSessoes(t);
+    assert.ok(a.ok, JSON.stringify(t));
+    const c = m.listaDoCabecalho(t, 'sessoes-coordenacao');
+    assert.deepEqual(c.itens, a.coordenacao, JSON.stringify(t));
+    assert.deepEqual(m.listaDoCabecalho(t, 'sessoes-liberadas').itens, a.liberadas, JSON.stringify(t));
+    assert.equal(c.status, a.status, JSON.stringify(t));
+    assert.equal(c.numero, 7);
+  }
+});
+
+test('uma sessão por plano: a liberação casa o id inteiro (s1x@data não libera s1; s1@data libera)', () => {
+  const c1 = 'sessoes-coordenacao: [s1]\n';
+  const solto = work(cab(1, c1 + 'sessoes-liberadas: [s1x@2026-12-21]\n'), cab(2, c1));
+  assert.equal(JSON.parse(roda(solto.a, 'proximas', '--json').stdout).avisos.length, 1);
+  assert.match(roda(solto.a, 'status').stderr, /sessao s1 esta/);
+  const certa = work(cab(1, c1 + 'sessoes-liberadas: [s1@2026-12-21]\n'), cab(2, c1));
+  assert.equal(JSON.parse(roda(certa.a, 'proximas', '--json').stdout).avisos.length, 0);
+  const outro = work(cab(1, c1), cab(2, c1 + 'sessoes-liberadas: [s1x@2026-12-21]\n'));
+  assert.equal(JSON.parse(roda(outro.a, 'proximas', '--json').stdout).avisos.length, 1, 'também no outro plano');
+});
