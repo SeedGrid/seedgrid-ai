@@ -94,6 +94,7 @@ Aceite da fase: <condição verificável>.
   - QA: [ ]   <[x] <agente> <comandos e contagens>; n/a <motivo>>
   - Evidencia: <comando, teste ou hash; preencha só ao marcar [x]>
   - Custo: <ao marcar [x], cole a linha de `node .ai/skills/sg-custo/scripts/custo.mjs <plano> tarefa <id> --curto`, ex.: US$ 0,42 · front-componentes US$ 0,30 · documentador US$ 0,12; sem uso marcado: `Custo: sem uso marcado`>
+  - Custo-de: <só em bump em cascata: o módulo de origem que paga o custo, ex.: seedgrid-quarkus-ext-audit; apague a linha nas demais tarefas>
   - Pendencia: <só se não terminou. Motivo: ...; Quem resolve: ...; Desde: AAAA-MM-DD>
 
 - [ ] **P000.F1.T2 <Título curto>** (`depende-de`: P000.F1.T1; `escreve`: docs/)
@@ -161,6 +162,7 @@ Aceite da fase: todos os checklists conferidos; só ficam abertos itens com `Pen
 - **Retomar pelo plano, não pela memória:** ler este arquivo, achar a primeira tarefa `[ ]`/`[~]` da onda em curso, rodar o verificador do assunto para ver o estado real, só então editar.
 - `controle.mjs <plano> proximas` lista o que pode rodar **em paralelo agora**: tarefas abertas com todo `depende-de` feito e sem caminho de `escreve` em comum, até 4 por vez. Em onda paralela, **lance um agente por tarefa**; em onda série, uma por vez.
 - Tarefa sem `escreve` declarado não prova paralelismo: declare os arquivos ou módulos que ela grava.
+- **Uma tarefa por módulo de código:** tarefa que escreve em mais de um módulo de código é quebrada, uma por módulo. Exceção: bump em cascata, que fica numa tarefa só com a linha `- Custo-de: <módulo de origem>` abaixo do cabeçalho. O `controle.mjs` avisa (sem reprovar) da tarefa aberta com dois ou mais módulos de código e sem `Custo-de:`.
 - Acima de 4 agentes, só em worktrees próprios (um por agente), com merge em série; ao terminar, apague a branch e remova o worktree **e o diretório**.
 - **Não inventar:** dado de um item vem do código ou do manifesto, não da memória; sem achar, anotar "não encontrado" na evidência e deixar `[ ]` com `Pendencia:`.
 - **Parar e perguntar** (não decidir sozinho): decisão do dono que o plano não podia prever (`[?]`; vai no fim, ou na hora se parar tudo), divergência que parece bug, mudança irreversível.

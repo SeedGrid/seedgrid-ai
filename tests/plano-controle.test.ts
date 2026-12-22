@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -15,6 +15,7 @@ const mod = (await import(pathToFileURL(SCRIPT).href)) as {
   bloqueadasPorDecisao: (p: ReturnType<typeof mod.lerPlano>) => Set<string>;
   varredura: (texto: string, completa?: boolean) => { blocos: { nome: string; total: number; feitos: number }[]; erros: string[] };
   lerPendencia: (corpo: string[]) => { texto: string; motivo: string; quem: string | null; desde: string | null } | null;
+  avisosDeModulos: (p: ReturnType<typeof mod.lerPlano>, o?: { ids?: Set<string> | null; leitura?: { mapa: unknown; erro?: string } }) => string[];
   fechamento: (p: ReturnType<typeof mod.lerPlano>, texto: string) => { pulados: string[]; pendentes: { item: string; motivo: string; quem: string; desde: string }[]; erros: string[] };
 };
 
@@ -577,4 +578,118 @@ test('custo: o resumo tem de ser o da própria fase (F2, F3b), fora de bloco de 
   const fech = roda(arquivo(PLANO_RESUMOS({ '1': R1, '2': R1, '3b': R3b })), 'fechamento');
   assert.equal(fech.status, 1);
   assert.match(fech.stderr, /fase 2: fechada sem "\*\*Custo da fase F2:\*\*"/);
+});
+
+// ───────────── Aviso de quebra por modulo (P236.F8.T3) ─────────────
+const AUDIT = 'seedgrid-platform/java/seedgrid-quarkus-ext-audit/src/';
+const BILLING = 'seedgrid-platform/java/seedgrid-quarkus-ext-billing/src/';
+const PLANO_QUEBRA = (aidlc: string | null, escreve: string, extra = '', estado = ' ') => `---
+${aidlc ? `aidlc: ${aidlc}\n` : ''}---
+# Plano P9
+
+## Fase 1 — Código
+
+- [${estado}] **P9.F1.T1 Tarefa** (\`depende-de\`: nada; \`escreve\`: ${escreve})
+${extra}  - Aceite: algo
+`;
+const AVISO_MOD = /P9\.F1\.T1: escreve em 2 modulos de codigo \(audit, billing\)/;
+const e2 = `${AUDIT}, ${BILLING}`;
+
+test('quebra por módulo: escreve com dois repositórios de código → aviso em checklist, status e proximas, sem mudar o código de saída', () => {
+  const f = arquivo(PLANO_QUEBRA('0.10.0', e2));
+  const c = roda(f, 'checklist', '1');
+  assert.match(c.stderr, new RegExp('\\[aviso\\] ' + AVISO_MOD.source));
+  assert.equal(c.status, 0, 'o aviso não vira problema: checklist sai 0');
+  assert.match(c.stdout, /fase 1: 0 problema\(s\)/);
+  const comparar = roda(arquivo(PLANO_QUEBRA('0.10.0', AUDIT)), 'checklist', '1');
+  assert.equal(comparar.status, c.status, 'mesmo código de saída com e sem o aviso');
+  assert.match(roda(f, 'status').stderr, new RegExp('\\[aviso\\] ' + AVISO_MOD.source));
+  const p = roda(f, 'proximas');
+  assert.equal(p.status, 0);
+  assert.match(p.stdout, new RegExp('AVISO ' + AVISO_MOD.source));
+  const j = JSON.parse(roda(f, 'proximas', '--json').stdout) as { avisos: string[] };
+  assert.equal(j.avisos.length, 1);
+  assert.match(j.avisos[0]!, AVISO_MOD);
+  assert.equal(JSON.parse(roda(arquivo(PLANO_QUEBRA('0.10.0', AUDIT)), 'proximas', '--json').stdout).avisos.length, 0);
+});
+
+test('quebra por módulo: com Custo-de: não avisa; com o valor vazio ou placeholder, avisa', () => {
+  for (const f of ['checklist 1', 'status', 'proximas']) {
+    const [cmd, ...a] = f.split(' ');
+    assert.doesNotMatch(roda(arquivo(PLANO_QUEBRA('0.10.0', e2, '  - Custo-de: seedgrid-quarkus-ext-audit\n')), cmd!, ...a).stderr + roda(arquivo(PLANO_QUEBRA('0.10.0', e2, '  - Custo-de: `audit`\n')), cmd!, ...a).stdout, /escreve em 2 modulos/, f);
+  }
+  assert.match(roda(arquivo(PLANO_QUEBRA('0.10.0', e2, '  - Custo-de: <modulo>\n')), 'checklist', '1').stderr, AVISO_MOD);
+  assert.match(roda(arquivo(PLANO_QUEBRA('0.10.0', e2, '  - Custo-de : seedgrid-quarkus-ext-audit\n')), 'checklist', '1').stderr, AVISO_MOD, 'espaço antes dos dois pontos não vale (igual ao consolidar)');
+  assert.match(roda(arquivo(PLANO_QUEBRA('0.10.0', e2, '  - Custo-de:\n')), 'checklist', '1').stderr, AVISO_MOD);
+});
+
+test('quebra por módulo: KB mais um módulo de código, mesmo módulo repetido e caminho sem repositório não avisam', () => {
+  const casos = [
+    `seedgridKB/SeedGrid/Toolkit/skills/sg-plan-goal/SKILL.md, ${AUDIT}`,
+    `${AUDIT}, seedgrid-platform/java/seedgrid-quarkus-ext-audit/pom.xml`,
+    `${AUDIT}, src/x.ts, tests/y.test.ts`,
+    `seedgridKB/SeedGrid/Toolkit/skills/sg-plan-goal/SKILL.md, seedgrid-ia/src/cli.ts`,
+    'este plano',
+  ];
+  for (const e of casos) {
+    const f = arquivo(PLANO_QUEBRA('0.10.0', e));
+    assert.doesNotMatch(roda(f, 'checklist', '1').stderr, /escreve em \d modulos/, e);
+    assert.doesNotMatch(roda(f, 'status').stderr, /escreve em \d modulos/, e);
+    assert.doesNotMatch(roda(f, 'proximas').stdout, /AVISO P9/, e);
+  }
+});
+
+test('quebra por módulo: aidlc 0.9.2 e plano sem aidlc não avisam; sufixo -plt é ignorado; tarefa [x] e decisão não avisam', () => {
+  for (const v of ['0.9.2', null]) {
+    const f = arquivo(PLANO_QUEBRA(v, e2));
+    assert.doesNotMatch(roda(f, 'checklist', '1').stderr, /escreve em \d modulos/, String(v));
+    assert.doesNotMatch(roda(f, 'status').stderr, /escreve em \d modulos/, String(v));
+    assert.doesNotMatch(roda(f, 'proximas').stdout, /AVISO P9/, String(v));
+  }
+  assert.match(roda(arquivo(PLANO_QUEBRA('0.10.0-plt.0.7.3', e2)), 'checklist', '1').stderr, AVISO_MOD);
+  const feita = arquivo(PLANO_QUEBRA('0.10.0', e2, '  - Evidencia: commit abc\n  - Custo: sem uso marcado\n  - Dev: n/a x\n  - Revisor: n/a x\n  - QA: n/a x\n', 'x'));
+  assert.doesNotMatch(roda(feita, 'checklist', '1').stderr, /escreve em \d modulos/);
+  const dec = arquivo(PLANO_QUEBRA('0.10.0', e2).replace('P9.F1.T1', 'P9.F1.D1'));
+  assert.doesNotMatch(roda(dec, 'status').stderr, /escreve em \d modulos/);
+});
+
+test('quebra por módulo: avisosDeModulos usa o mapa injetado (módulo explícito, override) e só avisa com dois ou mais', () => {
+  const mapa = { naoCodigo: ['kb'], moduloNaoCodigo: 'KB/Toolkit', agrupadores: [], prefixosDeNome: [], modulos: { 'seedgrid-a': 'A', 'seedgrid-b': 'B', 'seedgrid-c': 'A' }, linguagemPorPapel: {} };
+  const avisos = (e: string) => mod.avisosDeModulos(mod.lerPlano(PLANO_QUEBRA('0.10.0', e)), { leitura: { mapa } });
+  assert.equal(avisos('seedgrid-a/x, seedgrid-b/y').length, 1);
+  assert.match(avisos('seedgrid-a/x, seedgrid-b/y')[0]!, /\(A, B\)/);
+  assert.equal(avisos('seedgrid-a/x, seedgrid-c/y').length, 0, 'dois repositórios do mesmo módulo contam um');
+  assert.equal(avisos('kb/x, seedgrid-a/y').length, 0);
+  assert.deepEqual(mod.avisosDeModulos(mod.lerPlano(PLANO_QUEBRA('0.10.0', e2)), { leitura: { mapa: null } }), [], 'sem mapa: silêncio');
+  assert.match(mod.avisosDeModulos(mod.lerPlano(PLANO_QUEBRA('0.10.0', e2)), { leitura: { mapa: null, erro: 'quebrado' } })[0]!, /desligado: quebrado/);
+});
+
+function instalacao(opcoes: { sgCusto: boolean; override?: string }) {
+  const raiz = mkdtempSync(join(tmpdir(), 'sg-controle-inst-'));
+  dirs.push(raiz);
+  const skills = join(SCRIPT, '..', '..', '..');
+  mkdirSync(join(raiz, '.ai/skills/sg-plan-goal/scripts'), { recursive: true });
+  copyFileSync(SCRIPT, join(raiz, '.ai/skills/sg-plan-goal/scripts/controle.mjs'));
+  if (opcoes.sgCusto) {
+    mkdirSync(join(raiz, '.ai/skills/sg-custo/scripts'), { recursive: true });
+    mkdirSync(join(raiz, '.ai/skills/sg-custo/assets'), { recursive: true });
+    for (const a of ['consolidar.mjs', 'leitores.mjs']) copyFileSync(join(skills, 'sg-custo/scripts', a), join(raiz, '.ai/skills/sg-custo/scripts', a));
+    copyFileSync(join(skills, 'sg-custo/assets/mapa-custo.json'), join(raiz, '.ai/skills/sg-custo/assets/mapa-custo.json'));
+  }
+  if (opcoes.override !== undefined) { mkdirSync(join(raiz, '.ai/local'), { recursive: true }); writeFileSync(join(raiz, '.ai/local/mapa-custo.json'), opcoes.override); }
+  const controle = join(raiz, '.ai/skills/sg-plan-goal/scripts/controle.mjs');
+  return (plano: string, ...a: string[]) => spawnSync(process.execPath, [controle, arquivo(plano), ...a], { encoding: 'utf8' });
+}
+
+test('quebra por módulo: instalação sem a skill sg-custo ou sem mapa desliga o aviso em silêncio; o override do projeto vale', () => {
+  const sem = instalacao({ sgCusto: false })(PLANO_QUEBRA('0.10.0', e2), 'checklist', '1');
+  assert.equal(sem.status, 0);
+  assert.equal(sem.stderr, '', 'sem a skill sg-custo: nada em stderr');
+  const semMapa = instalacao({ sgCusto: true });
+  assert.match(semMapa(PLANO_QUEBRA('0.10.0', e2), 'checklist', '1').stderr, AVISO_MOD, 'instalação completa avisa');
+  const sobrescrito = instalacao({ sgCusto: true, override: JSON.stringify({ modulos: { 'seedgrid-platform/java/seedgrid-quarkus-ext-billing': 'audit' } }) });
+  assert.doesNotMatch(sobrescrito(PLANO_QUEBRA('0.10.0', e2), 'checklist', '1').stderr, /escreve em \d modulos/, 'o override junta billing em audit: um módulo só');
+  const quebrado = instalacao({ sgCusto: true, override: '{ nao e json' })(PLANO_QUEBRA('0.10.0', e2), 'checklist', '1');
+  assert.equal(quebrado.status, 0, 'mapa quebrado não vira problema');
+  assert.match(quebrado.stderr, /\[aviso\] aviso de quebra por modulo desligado: mapa-custo\.json ilegível/);
 });
