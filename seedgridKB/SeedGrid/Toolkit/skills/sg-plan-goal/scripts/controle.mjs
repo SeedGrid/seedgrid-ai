@@ -36,6 +36,9 @@
 // `fechamento`, (a) tarefa [x] com id T<n> sem linha "Custo:" e problema (decisao D<n> nunca e cobrada); (b) fase fechada (toda
 // tarefa [x] ou [>], com ao menos uma T<n> [x]) sem "**Custo da fase" e problema; (c) a Fase FIM fechada sem "**Custo do plano" e
 // problema. Plano com aidlc anterior nao e cobrado; plano sem aidlc tambem nao (com aviso).
+// Quebra por modulo (P236.F8.T3; aviso, nunca problema; o codigo de saida nao muda): com aidlc >= VERSAO_CUSTO, `checklist`, `status` e `proximas` avisam da tarefa
+// aberta cujo `escreve` tem dois ou mais modulos de codigo pelo mapa do sg-custo (assets/mapa-custo.json + .ai/local/mapa-custo.json; KB/Toolkit nao conta)
+// e que nao tem a linha `- Custo-de:`. Sem o mapa (ou sem a skill sg-custo), o aviso fica desligado em silencio.
 // Marcas de estado (D17; a partir do aidlc VERSAO_CUSTO OU em qualquer plano em que alguma tarefa ja traga uma das linhas): toda tarefa
 // [x] (decisao D<n> nunca e cobrada) precisa das 3 linhas "- Dev:", "- Revisor:" e "- QA:", cada uma "[x] <agente> <evidencia>" ou
 // "n/a <motivo>" ([ ] e [~] = ainda nao feita = problema no [x]); o agente do Revisor tem de ser diferente do agente do Dev (comparado
@@ -68,7 +71,12 @@
 import { randomBytes } from 'node:crypto';
 import { closeSync, existsSync, linkSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+// Aviso de quebra por modulo (P236.F8.T3): reaproveita lerMapa, caminhosDoEscreve e moduloDoCaminho do consolidar.mjs (sg-custo). A importacao
+// e opcional: sem a skill sg-custo ao lado, o aviso fica desligado em silencio e o resto do controle funciona como antes.
+let CONSOLIDAR = null;
+try { CONSOLIDAR = await import('../../sg-custo/scripts/consolidar.mjs'); } catch { CONSOLIDAR = null; }
 
 const MAX_PADRAO = 4;
 const ID = /^[A-Za-z][0-9A-Za-z]*\.[0-9A-Za-z.]+$/;
@@ -235,6 +243,57 @@ export function problemasDeCusto(plano, fase) {
 /** Aviso (nao problema) quando o plano nao tem aidlc: a cobranca de custo fica desligada. */
 export function avisosDeCusto(plano) {
   return plano.aidlc ? [] : [`plano sem "aidlc:" no cabecalho: cobranca de custo desligada (vale a partir do aidlc ${VERSAO_CUSTO})`];
+}
+
+/** "- Custo-de: <modulo>" no corpo da tarefa, com valor (mesma leitura do consolidar.mjs: primeiro token, sem crases; vazio ou `<...>` nao conta). */
+const temCustoDe = (corpo) => corpo.some((l) => {
+  const m = /^\s*[-*]\s+Custo-de:\s*(.+?)\s*$/.exec(l);
+  const v = m ? m[1].replace(/`/g, '').trim().split(/\s+/)[0] : '';
+  return Boolean(v) && !/[<>]/.test(v);
+});
+
+/**
+ * Mapa de modulos do sg-custo: assets/mapa-custo.json (padrao, ao lado desta skill) e .ai/local/mapa-custo.json (override do projeto).
+ * Devolve { mapa } ou { mapa: null } quando nao ha como ler (skill sg-custo ausente ou mapa padrao ausente: desligado em silencio) ou
+ * { mapa: null, erro } quando o JSON esta quebrado (o aviso diz isso; nunca vira problema).
+ */
+export function lerMapaDeModulos(aqui = import.meta.url) {
+  if (!CONSOLIDAR) return { mapa: null };
+  const padrao = fileURLToPath(new URL('../../sg-custo/assets/mapa-custo.json', aqui));
+  const override = fileURLToPath(new URL('../../../local/mapa-custo.json', aqui));
+  if (!existsSync(padrao)) return { mapa: null };
+  try { return { mapa: CONSOLIDAR.lerMapa(padrao, override) }; } catch (e) { return { mapa: null, erro: e.message }; }
+}
+
+/** Modulos de codigo do `escreve` da tarefa pelo mapa (sem repetir; fora o modulo de KB/Toolkit e o que nao casa). */
+export function modulosDeCodigo(tarefa, mapa) {
+  const cru = /`?escreve`?\s*:\s*([^)]*)\)/i.exec(tarefa.cabecalho);
+  const achados = new Set();
+  for (const c of CONSOLIDAR.caminhosDoEscreve(cru ? cru[1] : '')) {
+    const m = CONSOLIDAR.moduloDoCaminho(c, mapa);
+    if (m && m !== mapa.moduloNaoCodigo) achados.add(m);
+  }
+  return [...achados].sort();
+}
+
+/**
+ * Avisos (nunca problemas) de tarefa que escreve em dois ou mais modulos de codigo sem `Custo-de:`. So para plano cobrado pelo custo
+ * (aidlc >= VERSAO_CUSTO), tarefa T<n> aberta ([ ], [~] ou [?]). `mapa` injetavel (teste); o padrao e lerMapaDeModulos().
+ * `ids` restringe as tarefas (checklist: as da fase; proximas: as prontas).
+ */
+export function avisosDeModulos(plano, { ids = null, leitura = null } = {}) {
+  if (!plano.cobraCusto) return [];
+  const l = leitura ?? lerMapaDeModulos();
+  if (!l.mapa) return l.erro ? [`aviso de quebra por modulo desligado: ${l.erro}`] : [];
+  const avisos = [];
+  for (const t of plano.todas) {
+    if (!ehTarefaT(t) || (t.estado !== ' ' && t.estado !== '~' && t.estado !== '?')) continue;
+    if (ids && !ids.has(t.id)) continue;
+    if (temCustoDe(t.corpo)) continue;
+    const mods = modulosDeCodigo(t, l.mapa);
+    if (mods.length >= 2) avisos.push(`${t.id}: escreve em ${mods.length} modulos de codigo (${mods.join(', ')}); quebre em uma tarefa por modulo, ou, se for bump em cascata, acrescente "- Custo-de: <modulo de origem>"`);
+  }
+  return avisos;
 }
 
 /** Linha `Pendencia: ...` do corpo da tarefa: { texto, motivo, quem, desde } ou null (ausente ou placeholder `<...>` do modelo). */
@@ -420,7 +479,7 @@ export function checklist(plano, chave, completa, exetoDecisoes = false) {
     if (completa && aberta && !paradas.has(t.id) && !(t.pendencia && t.pendencia.quem)) erros.push(`${t.id}: tarefa ainda aberta (sem "Pendencia:" com "Quem resolve:", foi esquecida)`);
   }
   erros.push(...problemasDeCusto(plano, fase), ...problemasDeMarcas(plano, fase));
-  return { erros, fase, avisos: avisosDeCusto(plano) };
+  return { erros, fase, avisos: [...avisosDeCusto(plano), ...avisosDeModulos(plano, { ids: new Set(fase.tarefas.map((t) => t.id)) })] };
 }
 
 // Tabela de varredura (plano que percorre todos os componentes, extensions, telas...): um bloco entre
@@ -929,6 +988,7 @@ function main(argv) {
     else console.log(`AIDLC do plano: ${plano.aidlc}`);
     const aDefinir = plano.todas.filter((t) => /<definir/i.test(t.cabecalho + '\n' + t.corpo.join('\n'))).map((t) => t.id);
     if (aDefinir.length) console.error(`[aviso] ${aDefinir.length} tarefa(s) com "<definir>" ainda por preencher (leia o plano e preencha antes de apresentar): ${aDefinir.slice(0, 12).join(', ')}${aDefinir.length > 12 ? ', ...' : ''}`);
+    for (const a of avisosDeModulos(plano)) console.error('[aviso] ' + a);
     const pt = portao(plano);
     if (pt.abertas.length) console.error(`[aviso] PORTAO DE DECISOES ABERTO: ${pt.abertas.length} decisao(oes) do dono sem resposta (${pt.abertas.slice(0, 12).join(', ')}). A execucao nao pode comecar: pergunte tudo ao dono agora.`);
     if (pt.surgidas.length) console.error(`[aviso] duvida nova fora da Fase 0 (${pt.surgidas.join(', ')}): siga com o que nao depende dela e pergunte no fim.`);
@@ -999,11 +1059,13 @@ function main(argv) {
       r.espera = [...r.paralelo.map((id) => ({ id, motivo: 'portao de decisoes aberto' })), ...r.espera];
       r.paralelo = [];
     }
+    r.avisos = avisosDeModulos(plano, { ids: new Set([...r.paralelo, ...r.espera.map((e) => e.id)]) });
     if (resto.includes('--json')) { console.log(JSON.stringify(r, null, 2)); return 0; }
     if (pt.paradaTotal.length) console.log(`PARADA TOTAL: so restam tarefas esperando a duvida ${pt.paradaTotal.join(', ')}. Pergunte ao dono agora.`);
     if (r.portaoAberto) console.log(`PORTAO DE DECISOES ABERTO (${r.portaoAberto.join(', ')}): nada e liberado. Pergunte as decisoes ao dono antes de executar (--sem-portao so para consultar).`);
     console.log(`Em paralelo agora (ate ${max}): ${r.paralelo.join(', ') || 'nenhuma'}`);
     if (r.semDeclararEscreve.length) console.log(`  AVISO sem "escreve" declarado (o paralelismo nao pode ser provado): ${r.semDeclararEscreve.join(', ')}`);
+    for (const a of r.avisos) console.log(`  AVISO ${a}`);
     for (const e of r.espera) console.log(`  espera ${e.id}: ${e.motivo}`);
     for (const b of r.bloqueadas) console.log(`  bloqueada ${b.id}: falta ${b.falta.join(', ')}`);
     if (r.emAndamento.length) console.log(`Em andamento: ${r.emAndamento.join(', ')}`);
