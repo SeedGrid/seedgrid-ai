@@ -15,7 +15,12 @@
 //   node trava-sessao.mjs               Claude (deny; mensagem "abra outra sessao ou rode /clear")
 //   node trava-sessao.mjs --codex       Codex (deny; so troca a mensagem para "peca a liberacao ao dono")
 //   node trava-sessao.mjs --liberar     (ou SEEDGRID_LIBERAR_SESSAO=1) o dono liberou: grava `sessoes-liberadas` e deixa passar
-// Pastas de planos procuradas: cwd, a raiz do arquivo alvo, SEEDGRID_WORK, `<cwd>-work`.
+// Pastas de planos procuradas (D24): cwd e a raiz do repositorio (pasta com .git acima do cwd), a raiz do arquivo alvo, SEEDGRID_WORK (por cima)
+// e a pasta IRMA `seedgrid-platform-work` (so se tem `scripts/gerar-indice.mjs`) ao lado do repositorio, em qualquer repositorio da plataforma.
+// Sem a irma e sem SEEDGRID_WORK e um PRODUTO: os planos ficam em `<raiz>/docs/ai/plans` (o custo, em `docs/ai/custos`, nao e da trava). O palpite `<cwd>-work` saiu.
+// Codex (P236.F9.T3c): o nome da ferramenta decide, com ou sem --codex. `apply_patch` traz o patch em `tool_input.command`: os caminhos de
+// `*** Add File:`, `*** Update File:`, `*** Delete File:` e `*** Move to:` seguem a regra do Write/Edit (varios caminhos: para se algum e de outro plano).
+// `collaborationspawn_agent` traz a marca `P<n>.` em `tool_input.task_name` (a `message` chega cifrada); sem marca passa. `collaborationwait_agent` passa.
 // Plano = `<raiz>/planos/**.md` so se a raiz tem `scripts/gerar-indice.mjs` (work), ou `<raiz>/docs/ai/plans/**.md` (host); `src/planos/x.md` nao e plano.
 // `--proximo` so conta como comando `node ... gerar-indice.mjs ... --proximo` (Bash ou PowerShell); grep/git commit -m "..." nao param.
 //
@@ -23,17 +28,22 @@
 //
 // LIMITES (por desenho ou nao provados):
 //  - Bash/PowerShell que escrevem no plano com `>`, `tee` ou `sed -i` passam (falha aberta, por desenho): so Write/Edit/MultiEdit/NotebookEdit, Agent e --proximo sao vigiados.
-//  - O Codex edita por `apply_patch` (sem `file_path`) e nao tem Agent: a cobertura no Codex NAO esta provada.
+//  - Codex: `apply_patch` escrito DENTRO de um comando Bash (`apply_patch <<EOF`) nao e lido (so o hook `apply_patch` proprio); a `message` do subagente e cifrada, so o `task_name` conta.
+//  - Formato dos nomes e da entrada do Codex provado em sessao real do Codex 0.179.0 (2026-12-21, P236.F9.T4); o bloqueio real depende de o projeto e os hooks serem confiaveis no Codex (P236.F9.T4b).
 //  - O `session_id` do hook ser igual ao nome do transcrito do custo nao foi provado.
 // Sem dependencia de pacote.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { acharPlanosDaSessao, caminhoGerais, ehSessaoGeral, lerSessoes, liberacoesDaSessao, liberarSessao, pastasDePlanos, registrarSessao } from './sessao-plano.mjs';
 
 const FERRAMENTAS_ESCRITA = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'];
 const FERRAMENTAS_AGENTE = ['Agent', 'Task'];
+const CODEX_SPAWN = 'collaborationspawn_agent';
+const CODEX_PATCH = 'apply_patch';
+const PASTA_WORK = 'seedgrid-platform-work';
+const RE_ARQ_PATCH = /^\*\*\* (?:Add File|Update File|Delete File|Move to):\s*(.+?)\s*$/;
 const norm = (p) => String(p).replace(/\\/g, '/');
 const RE_PLANO_HOST = /^(.*)\/docs\/ai\/plans\/(?!arquivo\/).+\.md$/;
 const RE_PLANO_WORK = /^(.*)\/planos\/(?!arquivo\/).+\.md$/;
@@ -51,14 +61,30 @@ const RE_ARQUIVADO = /\/(?:planos|docs\/ai\/plans)\/arquivo\//;
 // ancorado no comando real: `node [--flags] <caminho>/gerar-indice.mjs ... --proximo` no inicio ou depois de && ; ||  (grep/git commit -m "..." nao casam)
 const RE_PROXIMO = /(?:^|&&|;|\|\|)\s*(?:\S*[\\/])?node(?:\.exe)?\s+(?:--\S+\s+)*["']?(?:\S*[\\/])?gerar-indice\.mjs["']?(?:\s[^\n;&|]*)?\s--proximo\b/;
 
+/** Raiz do repositorio: a primeira pasta com `.git` (pasta ou arquivo de worktree) subindo do cwd; sem ela, o proprio cwd. */
+export function raizDoRepositorio(cwd) {
+  const inicio = resolve(cwd);
+  for (let d = inicio; ; d = dirname(d)) {
+    if (existsSync(join(d, '.git'))) return d;
+    if (dirname(d) === d) return inicio;
+  }
+}
+
+/** Work pela pasta irma `seedgrid-platform-work` ao lado do repositorio (D24); null se nao existe ou nao tem `scripts/gerar-indice.mjs` (= produto). */
+export function workIrmao(cwd) {
+  const w = join(dirname(raizDoRepositorio(cwd)), PASTA_WORK);
+  return existsSync(join(w, 'scripts', 'gerar-indice.mjs')) ? w : null;
+}
+
 /** Raizes onde procurar planos (work e host), sem repetir. */
 export function raizesDe(cwd, alvo, env = process.env) {
   const l = [];
   const add = (r) => { if (r && !l.includes(r)) l.push(r); };
   add(resolve(cwd));
-  if (alvo) { const r = raizDoPlano(alvo); if (r) add(resolve(r)); }
+  add(raizDoRepositorio(cwd));
+  for (const a of alvo ? (Array.isArray(alvo) ? alvo : [alvo]) : []) { const r = raizDoPlano(a); if (r) add(resolve(r)); }
   if (env.SEEDGRID_WORK) add(resolve(env.SEEDGRID_WORK));
-  add(`${resolve(cwd)}-work`);
+  add(workIrmao(cwd));
   return l.filter((r) => existsSync(r));
 }
 
@@ -91,32 +117,64 @@ export function acharPlanoPorNumero(raizes, n) {
   return null;
 }
 
-/** Classifica a ferramenta: { tipo: 'agente'|'escrita'|'novo', numero, arquivo } ou null (passa: leitura, Agent sem marca, escrita fora de planos). */
-export function classificar(entrada) {
+/** Caminhos de arquivo de um patch do `apply_patch` (Add/Update/Delete File e Move to), na ordem em que aparecem. */
+export function caminhosDoPatch(patch) {
+  const out = [];
+  for (const linha of String(patch ?? '').split(/\r?\n/)) { const m = RE_ARQ_PATCH.exec(linha); if (m) out.push(m[1]); }
+  return out;
+}
+
+/** Alvo de escrita em um caminho (relativo ao cwd): { tipo: 'escrita', numero, arquivo } se e plano aberto da trava, senao null. */
+function alvoDeArquivo(bruto, cwd) {
+  const arquivo = norm(isAbsolute(bruto) ? bruto : resolve(cwd ?? process.cwd(), bruto));
+  if (RE_ARQUIVADO.test(arquivo) || !raizDoPlano(arquivo)) return null;
+  let texto = ''; try { texto = readFileSync(arquivo, 'utf8'); } catch { /* arquivo novo */ }
+  return { tipo: 'escrita', numero: numeroDoPlano(arquivo, texto), arquivo };
+}
+
+/** Todos os alvos da ferramenta (um por plano tocado; o apply_patch pode tocar varios). [] = passa. */
+export function classificarTodos(entrada) {
   const nome = entrada.tool_name;
   const ti = entrada.tool_input ?? {};
   if (FERRAMENTAS_AGENTE.includes(nome)) {
     const m = /^\s*P(\d+)\./.exec(String(ti.description ?? ''));
-    return m ? { tipo: 'agente', numero: Number(m[1]) } : null;
+    return m ? [{ tipo: 'agente', numero: Number(m[1]) }] : [];
+  }
+  if (nome === CODEX_SPAWN) {
+    const m = /^\s*P(\d+)\./.exec(String(ti.task_name ?? ''));
+    return m ? [{ tipo: 'agente', numero: Number(m[1]) }] : [];
+  }
+  if (nome === CODEX_PATCH) {
+    return caminhosDoPatch(ti.command).map((c) => alvoDeArquivo(c, entrada.cwd)).filter(Boolean);
   }
   if (FERRAMENTAS_ESCRITA.includes(nome)) {
     const bruto = ti.file_path ?? ti.notebook_path;
-    if (!bruto) return null;
-    const arquivo = norm(isAbsolute(bruto) ? bruto : resolve(entrada.cwd ?? process.cwd(), bruto));
-    if (RE_ARQUIVADO.test(arquivo) || !raizDoPlano(arquivo)) return null;
-    let texto = ''; try { texto = readFileSync(arquivo, 'utf8'); } catch { /* arquivo novo */ }
-    return { tipo: 'escrita', numero: numeroDoPlano(arquivo, texto), arquivo };
+    const a = bruto ? alvoDeArquivo(bruto, entrada.cwd) : null;
+    return a ? [a] : [];
   }
-  if ((nome === 'Bash' || nome === 'PowerShell') && RE_PROXIMO.test(String(ti.command ?? ''))) return { tipo: 'novo', numero: null };
-  return null;
+  if ((nome === 'Bash' || nome === 'PowerShell') && RE_PROXIMO.test(String(ti.command ?? ''))) return [{ tipo: 'novo', numero: null }];
+  return [];
+}
+
+/** Primeiro alvo da ferramenta ou null (passa: leitura, Agent sem marca, escrita fora de planos). */
+export function classificar(entrada) {
+  return classificarTodos(entrada)[0] ?? null;
 }
 
 /** Decide. Devolve { acao: 'passa'|'registra'|'para', ... }. `liberar` = o dono liberou na hora (grava e passa). Nao grava nada (quem grava e o main). */
 export function decidir(entrada, { env = process.env } = {}) {
   const sessao = entrada.session_id;
   if (!sessao || !/^[\w.-]+$/.test(String(sessao))) return { acao: 'passa', motivo: 'sem session_id valido' };
-  const alvo = classificar(entrada);
-  if (!alvo) return { acao: 'passa', motivo: 'ferramenta fora da trava' };
+  const alvos = classificarTodos(entrada);
+  if (!alvos.length) return { acao: 'passa', motivo: 'ferramenta fora da trava' };
+  const ds = alvos.map((a) => decidirAlvo(entrada, sessao, a, env));
+  const d = ds.find((x) => x.acao === 'para') ?? ds.find((x) => x.acao === 'registra') ?? ds[0];
+  // subagente (agent_id; o Codex usa o session_id do pai): nao registra plano novo, so o pai registra
+  if (d.acao === 'registra' && entrada.agent_id) return { acao: 'passa', motivo: 'subagente nao registra sessao' };
+  return d;
+}
+
+function decidirAlvo(entrada, sessao, alvo, env) {
   const cwd = entrada.cwd ?? process.cwd();
   const raizes = raizesDe(cwd, alvo.arquivo, env);
   if (raizes.some((r) => ehSessaoGeral(sessao, caminhoGerais(r)))) return { acao: 'passa', motivo: 'sessao geral' };

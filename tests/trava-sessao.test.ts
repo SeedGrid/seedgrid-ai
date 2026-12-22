@@ -215,3 +215,152 @@ test('arquivo/ fica fora da trava (work e host)', () => {
   assert.equal(campo(h, 'sessoes-coordenacao'), undefined);
 });
 
+// ---- P236.F9.T3c: Codex (entradas reais do Codex 0.179.0, sem caminhos pessoais) e work pela pasta irma (D24) ----
+// entradas REAIS do Codex 0.179.0 (tests/fixtures/hook-log-codex.jsonl: Bash, apply_patch, collaborationspawn_agent, collaborationwait_agent; caminhos genericos)
+const REAIS = readFileSync(join(process.cwd(), 'tests', 'fixtures', 'hook-log-codex.jsonl'), 'utf8').trim().split('\n').map((l) => (JSON.parse(l) as { entrada: Record<string, unknown> }).entrada);
+const real = (tool_name: string, tool_input: unknown, cwd: string, extra: Record<string, unknown> = {}) => {
+  const base = REAIS.find((e) => e.tool_name === tool_name);
+  assert.ok(base, `fixture sem ${tool_name}`);
+  return { ...base, session_id: S1, cwd, tool_name, tool_input, ...extra };
+};
+const CIFRADA = String((REAIS.find((e) => e.tool_name === 'collaborationspawn_agent')?.tool_input as { message: string }).message);
+const patch = (...linhas: string[]) => ['*** Begin Patch', ...linhas, '*** End Patch'].join('\n');
+const MSG_CODEX = 'esta sessão é do P9; peça a liberação ao dono';
+
+test('Codex apply_patch: nega Add/Update/Delete/Move para o plano de outro plano e deixa passar arquivo comum', () => {
+  const m = mundo();
+  const alvo = 'planos/P10-2026-12-02-dez.md';
+  para(hook(real('apply_patch', { command: patch(`*** Add File: ${alvo}`, '+oi') }, m.raiz), m.raiz, ['--codex']), MSG_CODEX);
+  para(hook(real('apply_patch', { command: patch(`*** Update File: ${alvo}`, '@@', '-a', '+b') }, m.raiz), m.raiz, ['--codex']), MSG_CODEX);
+  para(hook(real('apply_patch', { command: patch(`*** Delete File: ${alvo}`) }, m.raiz), m.raiz, ['--codex']), MSG_CODEX);
+  para(hook(real('apply_patch', { command: patch('*** Update File: planos/P9-2026-12-01-nove.md', `*** Move to: ${alvo}`, '@@', '-a', '+b') }, m.raiz), m.raiz, ['--codex']), MSG_CODEX);
+  // entrada real: Add File de arquivo comum
+  passa(hook(real('apply_patch', REAIS.find((e) => e.tool_name === 'apply_patch')?.tool_input, m.raiz), m.raiz, ['--codex']));
+  // plano da propria sessao e plano arquivado passam; sem Move/File nao ha o que ler
+  passa(hook(real('apply_patch', { command: patch('*** Update File: planos/P9-2026-12-01-nove.md', '@@', '-a', '+b') }, m.raiz), m.raiz, ['--codex']));
+  passa(hook(real('apply_patch', { command: patch('*** Update File: planos/arquivo/P8-2026-11-01-oito.md') }, m.raiz), m.raiz, ['--codex']));
+  passa(hook(real('apply_patch', { command: '' }, m.raiz), m.raiz, ['--codex']));
+  passa(hook(real('apply_patch', {}, m.raiz), m.raiz, ['--codex']));
+});
+
+test('Codex apply_patch: um patch com varios arquivos para se algum for de outro plano; caminho absoluto tambem', () => {
+  const m = mundo();
+  para(hook(real('apply_patch', { command: patch('*** Add File: hello.txt', '+oi', '*** Update File: planos/P10-2026-12-02-dez.md', '@@') }, m.raiz), m.raiz, ['--codex']), MSG_CODEX);
+  para(hook(real('apply_patch', { command: patch(`*** Update File: ${m.p10.replace(/\\/g, '/')}`, '@@') }, m.raiz), m.raiz, ['--codex']), MSG_CODEX);
+});
+
+test('Codex apply_patch: a primeira escrita de plano registra a sessao (e depois ela fica presa)', () => {
+  const m = mundo();
+  passa(hook(real('apply_patch', { command: patch('*** Update File: planos/P10-2026-12-02-dez.md', '@@') }, m.raiz, { session_id: S2 }), m.raiz, ['--codex']));
+  assert.equal(campo(m.p10, 'sessoes-coordenacao'), S2);
+  para(hook(real('apply_patch', { command: patch('*** Update File: planos/P9-2026-12-01-nove.md', '@@') }, m.raiz, { session_id: S2 }), m.raiz, ['--codex']), 'esta sessão é do P10; peça a liberação ao dono');
+});
+
+test('Codex collaborationspawn_agent: le a marca do task_name (a message cifrada nao conta)', () => {
+  const m = mundo();
+  para(hook(real('collaborationspawn_agent', { task_name: 'P10.F1.T1 toolkit', message: CIFRADA }, m.raiz), m.raiz, ['--codex']), MSG_CODEX);
+  passa(hook(real('collaborationspawn_agent', { task_name: 'P9.F1.T1 toolkit', message: CIFRADA }, m.raiz), m.raiz, ['--codex'])); // plano da sessao
+  passa(hook(real('collaborationspawn_agent', REAIS.find((e) => e.tool_name === 'collaborationspawn_agent')?.tool_input, m.raiz), m.raiz, ['--codex'])); // entrada real, sem marca (task_name 'sub')
+  passa(hook(real('collaborationspawn_agent', { message: 'P10.F1.T1 x' }, m.raiz), m.raiz, ['--codex'])); // so a message: nao le
+  passa(hook(real('collaborationwait_agent', { timeout_ms: 30000 }, m.raiz), m.raiz, ['--codex']));
+  // o subagente (mesmo session_id do pai, agent_id proprio) segue a regra do pai
+  para(hook(real('apply_patch', { command: patch('*** Add File: planos/P10-2026-12-02-dez.md') }, m.raiz, { agent_id: 'a1', agent_type: 'default' }), m.raiz, ['--codex']), MSG_CODEX);
+  passa(hook(real('Bash', { command: 'echo sub' }, m.raiz, { agent_id: 'a1', agent_type: 'default' }), m.raiz, ['--codex']));
+  // o registro: a sessao sem plano que cria subagente de um plano fica presa a ele
+  passa(hook(real('collaborationspawn_agent', { task_name: 'P10.F1.T1 toolkit', message: CIFRADA }, m.raiz, { session_id: S2 }), m.raiz, ['--codex']));
+  assert.equal(campo(m.p10, 'sessoes-coordenacao'), S2);
+});
+
+/** base/{seedgrid-platform-work (work), repo (com .git e uma subpasta)}; a S1 esta presa ao P9 do work. */
+function irmaos(comWork: boolean) {
+  const base = mkdtempSync(join(tmpdir(), 'sg-irma-'));
+  dirs.push(base);
+  const repo = join(base, 'seedgrid-ia');
+  mkdirSync(join(repo, '.git'), { recursive: true });
+  mkdirSync(join(repo, 'src', 'x'), { recursive: true });
+  const work = join(base, 'seedgrid-platform-work');
+  mkdirSync(join(work, 'planos'), { recursive: true });
+  mkdirSync(join(work, 'scripts'), { recursive: true });
+  if (comWork) writeFileSync(join(work, 'scripts', 'gerar-indice.mjs'), '// marca\n');
+  const p9 = join(work, 'planos', 'P9-2026-12-01-nove.md');
+  const p10 = join(work, 'planos', 'P10-2026-12-02-dez.md');
+  writeFileSync(p9, plano(9, `sessoes-coordenacao: [${S1}]`));
+  writeFileSync(p10, plano(10));
+  return { base, repo, sub: join(repo, 'src', 'x'), work, p9, p10 };
+}
+
+test('D24: acha o work pela pasta irma seedgrid-platform-work, a partir do repo ou de uma subpasta (sem SEEDGRID_WORK)', () => {
+  const w = irmaos(true);
+  para(hook(agente(S1, 'P10.F1.T1 toolkit: x', w.repo), w.repo));
+  para(hook(agente(S1, 'P10.F1.T1 toolkit: x', w.sub), w.sub));
+  para(hook(real('collaborationspawn_agent', { task_name: 'P10.F1.T1', message: CIFRADA }, w.sub), w.sub, ['--codex']), MSG_CODEX);
+  para(hook(escrita(S1, 'Write', w.p10, w.repo), w.repo));
+  passa(hook(agente(S1, 'P9.F1.T1 toolkit: x', w.sub), w.sub));
+  // a irma sem scripts/gerar-indice.mjs nao e o work: tratado como produto (sem sessao encontrada, passa)
+  const v = irmaos(false);
+  passa(hook(agente(S1, 'P10.F1.T1 toolkit: x', v.repo), v.repo));
+});
+
+test('D24: sem a pasta irma e produto: os planos ficam em docs/ai/plans do proprio repositorio', () => {
+  const base = mkdtempSync(join(tmpdir(), 'sg-produto-'));
+  dirs.push(base);
+  const repo = join(base, 'meu-produto');
+  const plans = join(repo, 'docs', 'ai', 'plans');
+  mkdirSync(join(repo, '.git'), { recursive: true });
+  mkdirSync(join(repo, 'src'), { recursive: true });
+  mkdirSync(plans, { recursive: true });
+  writeFileSync(join(plans, 'P9-2026-12-01-nove.md'), plano(9, `sessoes-coordenacao: [${S1}]`));
+  const p10 = join(plans, 'P10-2026-12-02-dez.md');
+  writeFileSync(p10, plano(10));
+  const sub = join(repo, 'src');
+  para(hook(agente(S1, 'P10.F1.T1 toolkit: x', sub), sub));
+  para(hook(escrita(S1, 'Edit', p10, sub), sub));
+  para(hook(real('apply_patch', { command: patch('*** Update File: ../docs/ai/plans/P10-2026-12-02-dez.md') }, sub), sub, ['--codex']), MSG_CODEX);
+  passa(hook(agente(S1, 'P9.F1.T1 toolkit: x', sub), sub));
+});
+
+test('D24: SEEDGRID_WORK vale por cima (sem a pasta irma) e o palpite <cwd>-work saiu', () => {
+  const base = mkdtempSync(join(tmpdir(), 'sg-env-'));
+  dirs.push(base);
+  const repo = join(base, 'proj');
+  mkdirSync(join(repo, '.git'), { recursive: true });
+  const work = join(base, 'qualquer-nome');
+  mkdirSync(join(work, 'scripts'), { recursive: true });
+  mkdirSync(join(work, 'planos'), { recursive: true });
+  writeFileSync(join(work, 'scripts', 'gerar-indice.mjs'), '// marca\n');
+  writeFileSync(join(work, 'planos', 'P9-2026-12-01-nove.md'), plano(9, `sessoes-coordenacao: [${S1}]`));
+  writeFileSync(join(work, 'planos', 'P10-2026-12-02-dez.md'), plano(10));
+  para(hook(agente(S1, 'P10.F1.T1 toolkit: x', repo), repo, [], { SEEDGRID_WORK: work }));
+  passa(hook(agente(S1, 'P10.F1.T1 toolkit: x', repo), repo)); // sem a variavel e sem irma: nao acha
+  // o palpite antigo <cwd>-work: uma pasta `proj-work` ao lado NAO e mais procurada
+  const palpite = join(base, 'proj-work');
+  mkdirSync(join(palpite, 'scripts'), { recursive: true });
+  mkdirSync(join(palpite, 'planos'), { recursive: true });
+  writeFileSync(join(palpite, 'scripts', 'gerar-indice.mjs'), '// marca\n');
+  writeFileSync(join(palpite, 'planos', 'P9-2026-12-01-nove.md'), plano(9, `sessoes-coordenacao: [${S1}]`));
+  writeFileSync(join(palpite, 'planos', 'P10-2026-12-02-dez.md'), plano(10));
+  passa(hook(agente(S1, 'P10.F1.T1 toolkit: x', repo), repo));
+});
+
+test('fixture real do Codex: as 4 entradas gravadas passam inteiras (sem plano alvo) e o formato nao mudou', () => {
+  const m = mundo();
+  assert.deepEqual(REAIS.map((e) => e.tool_name), ['Bash', 'apply_patch', 'collaborationspawn_agent', 'collaborationwait_agent']);
+  for (const e of REAIS) passa(hook({ ...e, cwd: m.raiz }, m.raiz, ['--codex']));
+  assert.match(String((REAIS[1]?.tool_input as { command: string }).command), /\*\*\* Add File: hello\.txt/);
+  assert.equal((REAIS[2]?.tool_input as { task_name: string }).task_name, 'sub');
+  assert.match(CIFRADA, /^gAAAA/);
+});
+
+test('subagente do Codex (agent_id): apply_patch de plano em sessao sem plano NAO registra sessao nova; o pai registra', () => {
+  const m = mundo();
+  const antes = readFileSync(m.p10, 'utf8');
+  const patchP10 = { command: patch('*** Update File: planos/P10-2026-12-02-dez.md', '@@') };
+  passa(hook(real('apply_patch', patchP10, m.raiz, { session_id: S2, agent_id: 'ag-1', agent_type: 'default' }), m.raiz, ['--codex']));
+  assert.equal(readFileSync(m.p10, 'utf8'), antes, 'o plano nao foi tocado pelo registro');
+  assert.equal(campo(m.p10, 'sessoes-coordenacao'), undefined);
+  // o spawn do subagente com marca tambem nao registra; a sessao do pai (sem agent_id) registra normalmente
+  passa(hook(real('collaborationspawn_agent', { task_name: 'P10.F1.T1 x', message: CIFRADA }, m.raiz, { session_id: S2, agent_id: 'ag-1', agent_type: 'default' }), m.raiz, ['--codex']));
+  assert.equal(campo(m.p10, 'sessoes-coordenacao'), undefined);
+  passa(hook(real('apply_patch', patchP10, m.raiz, { session_id: S2 }), m.raiz, ['--codex']));
+  assert.equal(campo(m.p10, 'sessoes-coordenacao'), S2);
+});
