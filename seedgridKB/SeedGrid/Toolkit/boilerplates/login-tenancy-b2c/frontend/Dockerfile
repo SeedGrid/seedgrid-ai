@@ -7,19 +7,18 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 
-# scripts/ precisa existir antes do npm install (postinstall = strip-bom)
-COPY package.json ./
+RUN corepack enable
+# scripts/ precisa existir antes do pnpm install (postinstall = strip-bom)
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY scripts ./scripts
-# `npm ci` no report-admin. Aqui e' `install`: o boilerplate nasce SEM `package-lock.json` — o do
-# report travaria as dependencias que este front nao tem mais (tiptap, recharts, fe-security).
-# Gere o lock no primeiro `npm install` local, commite-o, e ENTAO troque esta linha de volta para
-# `npm ci` (que e' o certo em CI: falha se o lock e o package.json divergirem).
-RUN --mount=type=cache,target=/root/.npm \
-    npm install
+# O lock é o pnpm-lock.yaml; --frozen-lockfile falha se divergir do package.json.
+# A versão do pnpm vem do campo packageManager do package.json (corepack).
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
 
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build
+RUN pnpm run build
 
 # ------------------------------------------------------------------
 # Stage 2 — runtime (Alpine). Só o output standalone do Next.

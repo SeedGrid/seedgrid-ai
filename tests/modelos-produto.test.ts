@@ -48,8 +48,10 @@ test('Dockerfiles: FROM, EXPOSE, porta e CMD corretos', () => {
       assert.match(d, /^CMD \["node", "server\.js"\]$/m);
     }
   }
-  assert.match(saida['admin/Dockerfile']!, /npm ci/);
-  assert.match(saida['frontend/Dockerfile']!, /npm install/);
+  for (const app of ['admin', 'frontend']) {
+    assert.match(saida[`${app}/Dockerfile`]!, /pnpm install --frozen-lockfile/);
+    assert.doesNotMatch(saida[`${app}/Dockerfile`]!, /\bnpm (ci|install)/);
+  }
 });
 
 test('workflow parseia como YAML e tem um job por servico com secrets por expressao', () => {
