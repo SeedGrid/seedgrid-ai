@@ -4,6 +4,24 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
+## [0.10.0] — 2026-12-22
+
+> Release 0.10.0 (P236). Custo por tarefa, papel, fase e plano; cobrança do custo e das marcas de estado nos planos; planilha consolidada; uma sessão de coordenação por plano, com trava. Boilerplates inalterados nesta versão. Sem dependência nova (a planilha é escrita com `node:zlib`).
+
+### Adicionado
+- **`sg-custo` por tarefa, papel, fase e plano (F1):** `custo.mjs` ganha `tarefa <id>`, `--curto` (a linha `Custo:` e os blocos da fase e do plano), a soma **por papel**, `--coordenacao` (custo da sessão principal), `--destino <pasta>` (grava o relatório e o `INDEX.md` na pasta indicada), `--transcritos` repetível com deduplicação por id entre pastas e o preço de cache (lido, criado 5m e 1h) lido da tabela oficial. Sem preço, mostra os tokens e marca o valor como parcial.
+- **Cobrança no plano (F2):** o `controle.mjs` cobra a linha `Custo:` por tarefa e o custo por fase e do plano, e as três marcas `Dev:`, `Revisor:` e `QA:` por tarefa de código, só em plano com `aidlc` 0.10.0 ou maior (planos antigos continuam passando). Novos subcomandos `fila`, `fila --aguardar` e `marcar` (o `--na` só para revisor e QA, com motivo; a evidência do QA exige comando e saída, e o revisor nunca é o dev); `migrar-marcas.mjs` leva os planos antigos às marcas (`--dry-run` só mostra). Template e `SKILL.md` da `sg-plan-goal` com as marcas e a linha `Custo:`, relatório padrão de agente (`relatorio-de-agente.md`) e passos 7d e 8 da regra `coordenacao.md`.
+- **Planilha de custos (F8):** novo comando `seedgrid-ai custo consolidar` gera `resumo-custos.xlsx` (abas Resumo, Dados e Agente x Módulo) a partir dos `.json` do `custo.mjs`, escrita sem biblioteca de planilha (`src/core/xlsx.ts`, `node:zlib`, zip sem compressão). `--custos`, `--planos`, `--perfil host|plataforma`, `--produto` e `--saida`. Mapa de papel para linguagem e de caminho para módulo em `sg-custo/assets/mapa-custo.json` (override em `.ai/local/mapa-custo.json`). O `controle.mjs` avisa quando uma tarefa escreve em dois módulos de código (a `sg-plan-goal` manda quebrá-la, uma por módulo; exceção: bump em cascata).
+- **Uma sessão de coordenação por plano (F9):** campo `sessoes-coordenacao` no cabeçalho do plano, gravado sozinho; `sessao-plano.mjs`; hook `PreToolUse` `trava-sessao.mjs`, que **nega** a sessão de agir em dois planos (sessões "gerais" e a liberação do dono ficam livres), e hook `SubagentStop` `fila-ao-parar.mjs`, que roda a fila ao fim de cada agente. O `init` e o `update` instalam os hooks no Claude (`.claude/settings.json`) e no Codex (bloco entre marcadores em `.codex/config.toml`, a menos que o projeto tenha `.codex/hooks.json`). A trava lê o patch do `apply_patch` e o `task_name` no Codex (o `apply_patch` dentro de um comando Bash não é lido), e acha o work pela pasta irmã `seedgrid-platform-work` (ou `SEEDGRID_WORK`). O `controle.mjs` avisa quando o mesmo id de sessão está em dois planos abertos. O `custo.mjs` lê `sessoes-coordenacao`, deixa a sessão geral fora do total e desempata de forma determinística.
+- **`init` grava a confiança do projeto no Codex (F9.T4b):** `trust_level = "trusted"` em `~/.codex/config.toml` (ou `$CODEX_HOME`), sem perguntar, com cópia antes, idempotente, sem sobrepor um projeto `untrusted`; o `remove` desfaz. **Limite:** a confiança dos **hooks** no Codex não é gravada; o usuário confia neles em `/hooks` (o `init` avisa). Sem isso o Codex não roda a trava, e valem a regra escrita (passo 7e) e o aviso do `controle.mjs`.
+- **KB de host:** `sg-custo`, `custo-por-fase.md`, `indice-de-ferramentas.md`, `documentos.md` e a regra `coordenacao.md` (passos 7d, 7e e 8) descrevem o custo, a planilha, a fila, a trava de sessão e o que vale no Codex.
+
+### Alterado
+- **Padrão de gravação do custo:** o relatório continua indo para `docs/ai/custos/` sem `--destino`. A linha `Custo:` deixa de ser opcional em plano com `aidlc` 0.10.0 ou maior.
+- **Trava de sessão:** nega em vez de perguntar (sem `ask`), e o modo `--apos` foi cortado.
+- **`documentos.md`:** a gravação do relatório de custo deixa de citar `--gravar` (é o padrão).
+- **Guardrails:** o matcher do Codex casa `collaborationspawn_agent`.
+
 ## [0.9.4] — 2026-12-11
 
 ### Corrigido
