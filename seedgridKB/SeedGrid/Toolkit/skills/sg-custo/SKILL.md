@@ -15,7 +15,7 @@ node .ai/skills/sg-custo/scripts/custo.mjs <plano> resumo
 node .ai/skills/sg-custo/scripts/custo.mjs <plano> fase <fase>
 node .ai/skills/sg-custo/scripts/custo.mjs <plano> tarefa <id>
 ```
-`<plano>` é o número (`163`) ou o caminho do arquivo do plano. `<fase>` aceita `1` ou `F1`, subfase (`3b`, `F3b`) e `FIM`. `<id>` é a marca completa da tarefa (`P163.F1.T4`). Sem `--fonte`, o script detecta o Claude Code e o Codex pelo que existe na máquina. Desde o P231 (2026-12-09), **gravar o relatório é o padrão** (não precisa de `--gravar`); use `--sem-gravar` só pra ver na tela sem gravar nada. O modo `tarefa` imprime uma linha só e não grava relatório.
+`<plano>` é o número (`163`) ou o caminho do arquivo do plano. `<fase>` aceita `1` ou `F1`, subfase (`3b`, `F3b`) e `FIM`. `<id>` é a marca completa da tarefa (`P163.F1.T4`). Sem `--fonte`, o script detecta o Claude Code e o Codex pelo que existe na máquina. Desde o P231 (2026-12-09), **gravar o relatório é o padrão** (não precisa de `--gravar`); use `--sem-gravar` só pra ver na tela sem gravar nada. O modo `tarefa` imprime uma linha só e não grava relatório. A planilha `resumo-custos.xlsx`, com todos os planos e fases, sai do comando `consolidar` (veja "Planilha de custos: `consolidar`").
 
 Opções:
 
@@ -99,7 +99,7 @@ A diferença de US$ 1,00 é o cache lido do `backend-java` (1.000.000 × US$ 1 p
 ## O que o relatório traz
 Uma linha por tarefa, ferramenta, papel e modelo (entrada, saída, cache lido, cache criado, valor); o subtotal por fase com a coluna **Consultas ao fonte** (quantidade de demandas `docs/ai/demands/P<plano>.F<fase>.DEM*` da fase, HO-08); a tabela **Por ferramenta e modelo** quando há mais de uma; a seção **Por papel**; e o total do plano. Quem ler: tarefa com muito cache criado repetido costuma ser contexto reaberto; fase com consultas ao fonte indica lacuna da KB.
 
-Cada relatório grava `docs/ai/custos/P<plano>[-F<fase>]-custo-AAAA-MM-DD.md` (ou na pasta do `--destino`; a fase FIM grava `P<plano>-FIM-custo-...`) e regera o `INDEX.md` dessa pasta (lista de todos os relatórios já gravados, por data) — reconstruído a partir dos arquivos da pasta, nunca editado à mão.
+Cada relatório grava `docs/ai/custos/P<plano>[-F<fase>]-custo-AAAA-MM-DD.md` (ou na pasta do `--destino`; a fase FIM grava `P<plano>-FIM-custo-...`) e regrava o `INDEX.md` dessa pasta (lista de todos os relatórios já gravados, por data) — reconstruído a partir dos arquivos da pasta, nunca editado à mão. Cada gravação grava também, ao lado do `.md`, o `P<plano>[-F<fase>]-custo-AAAA-MM-DD.json` com os mesmos dados do `--json`; é ele que o `consolidar` lê (o modo `tarefa` não grava).
 
 ### Por papel e coordenação
 A seção **## Por papel** está **sempre** no relatório: uma linha por fase e papel, depois o total por papel (`Total`). Tem as linhas de **Coordenação**: a da fase (quando há `--coordenacao P<plano>.F<fase>=...`), a do plano todo (`--coordenacao P<plano>=...`) e a do total. Sem nenhuma janela de coordenação, a linha do total mostra `Coordenação: não medida` e o texto de fecho é `Tarefas: <valor> + coordenação: não medida.`
@@ -152,9 +152,119 @@ node .ai/skills/sg-custo/scripts/custo.mjs 9 resumo --curto --sem-gravar --fonte
 
 O `controle.mjs` (skill `sg-plan-goal`) cobra essas linhas a partir do `aidlc` 0.10.0 no cabeçalho do plano: tarefa `[x]` com id `T<n>` sem `Custo:`; fase fechada sem `**Custo da fase F<n>:**` (o rótulo é exato: o da F1 não vale para a F10); e a FIM fechada sem `**Custo do plano:**`. Linha vazia ou com `<...>` não conta, e o bloco dentro de cerca de código também não.
 
+## Planilha de custos: `consolidar`
+O comando `consolidar` junta o custo de **todos os planos e fases** numa planilha `resumo-custos.xlsx`, para responder "quanto gastei, por agente, por módulo, por plano". Ele **não relê transcritos nem conversa**: lê só os arquivos `.json` que o `custo.mjs` já gravou (veja "O JSON ao lado do relatório") e, no perfil `plataforma`, os planos. O `.xlsx` é escrito pelo próprio toolkit, **sem biblioteca de planilha e sem dependência nova**.
+
+```
+seedgrid-ai custo consolidar [--custos <pasta>]... [--planos <pasta>]... [--perfil host|plataforma] [--produto <nome>] [--saida <arquivo>]
+node .ai/skills/sg-custo/scripts/custo.mjs consolidar [as mesmas opções]
+```
+O segundo comando só **repassa** o primeiro: o `custo.mjs` procura o `seedgrid-ai` no PATH (fora da pasta atual) e, se não o achar (ou for uma versão sem o comando `custo`), imprime o comando exato e sai com **2**. O comando aceita também `--project <pasta>` (padrão: a pasta atual); as pastas e o arquivo abaixo, quando relativos, partem dela.
+
+| Opção | Efeito | Padrão (host) |
+|---|---|---|
+| `--custos <pasta>` | Repetível. Pastas com os `.json` do `custo.mjs`. | `docs/ai/custos` |
+| `--planos <pasta>` | Repetível. Pastas com os planos (lidas recursivamente, inclusive `arquivo/`), para achar o `escreve` e o `Custo-de:` de cada tarefa. Só o perfil `plataforma` as usa; no `host` a opção é aceita e avisada, mas ignorada. | `docs/ai/plans` |
+| `--perfil host\|plataforma` | Hierarquia da aba Resumo (veja abaixo). Outro valor é erro. | `host` |
+| `--produto <nome>` | Nome do produto, no topo da hierarquia do perfil `host`. | o `name` do `package.json` da pasta; sem ele, o nome da pasta |
+| `--saida <arquivo>` | Onde gravar o `.xlsx` (a pasta é criada). | `docs/ai/custos/resumo-custos.xlsx` |
+
+Sem nenhuma opção valem os padrões do host. Nenhum `.json` encontrado é erro (saída 1: "rode o custo.mjs antes"); `.json` ilegível ou sem `linhas` e `total` vira aviso e é ignorado. O comando imprime o caminho gravado, o perfil, quantas fontes (plano e fase) e linhas de Dados entraram, o total por moeda e cada aviso (`Aviso: ...`); com `--json`, o mesmo em JSON.
+
+### O JSON ao lado do relatório
+Cada gravação do `custo.mjs` (`resumo` e `fase`, sem `--sem-gravar`) grava, **ao lado do `.md`**, o `P<plano>[-F<fase>]-custo-AAAA-MM-DD.json` com os mesmos dados do `--json`; o modo `tarefa` não grava. É esse arquivo que o `consolidar` lê. Para cada plano ele usa o JSON **mais recente de cada plano e fase**: o JSON do plano todo cobre todas as fases e o de uma fase cobre só a dela; vence o de data mais nova (empate: o da fase), e nada é contado em dobro. Por isso, regravar o relatório de uma fase e rodar o `consolidar` de novo atualiza a planilha.
+
+### Exemplo (perfil host)
+Numa pasta `meu-produto` com a skill em `.ai/skills/sg-custo` (o `seedgrid-ai init` instala) e este `registros.json` (fonte genérica, com o valor já informado):
+```
+[
+  { "modelo": "modelo-x", "timestamp": "2026-12-10T10:00:00Z", "entrada": 100000, "saida": 20000, "tarefa": "P9.F1.T1", "papel": "backend-java", "valor": 3, "moeda": "USD" },
+  { "modelo": "modelo-x", "timestamp": "2026-12-10T11:00:00Z", "entrada": 50000, "saida": 10000, "tarefa": "P9.F1.T1", "papel": "qa", "valor": 1, "moeda": "USD" },
+  { "modelo": "modelo-x", "timestamp": "2026-12-10T12:00:00Z", "entrada": 50000, "saida": 10000, "tarefa": "P9.F1.T2", "papel": "documentador", "valor": 1, "moeda": "USD" }
+]
+```
+```
+node .ai/skills/sg-custo/scripts/custo.mjs 9 fase 1 --fonte json:registros.json --curto
+seedgrid-ai custo consolidar
+```
+O primeiro comando grava `docs/ai/custos/P9-F1-custo-AAAA-MM-DD.md` e o `.json` ao lado; o segundo imprime:
+```
+Planilha gravada: <pasta>/docs/ai/custos/resumo-custos.xlsx
+Perfil: host (produto meu-produto); fontes: 1 (plano/fase); linhas em Dados: 3
+Total: USD 5.00; saída 40000 tokens
+Aviso: tabela de preços ausente ou ilegível (...); mostrando só tokens
+```
+(o `Aviso` vem do `custo.mjs`, que registra os avisos no `.json`: o exemplo não tem tabela de preços porque o valor veio do arquivo.) Depois que o `resumo-custos.xlsx` existe, a linha `- Detalhe:` do `--curto` ganha ` · planilha: [resumo-custos.xlsx](...)`.
+
+### As três abas
+- **Resumo.** Uma árvore recolhível: cada linha tem o nível de agrupamento (`outline`) do seu lugar na hierarquia, e cada grupo tem uma linha de subtotal (`SUBTOTAL(9,...)`) que soma as filhas; o resumo abre com a linha **Total geral**, que soma só as folhas. Colunas: Item, Nível, Entrada, Saída, Cache lido, Cache criado, uma coluna **`Valor <moeda>`** por moeda (moedas diferentes não se somam) e Observação (`parcial: faltou preço` quando algum modelo ficou sem preço). Os avisos da leitura vêm no fim, um por linha, como `Aviso: ...`.
+- **Dados.** Uma **Tabela do Excel chamada `Custos`**, com uma linha por tarefa × agente × modelo × ferramenta (e por moeda, se houver mais de uma). Colunas: Módulo ou produto, Linguagem, Plano, Fase, Tarefa, Agente, Modelo, Ferramenta, Entrada, Saída, Cache lido, Cache criado, Valor, Moeda, Data. A coordenação medida (`--coordenacao`) entra como tarefa `(coordenação)` e agente `Coordenação`; a do plano todo fica na fase `(plano)`.
+- **Agente x Módulo.** A matriz calculada pelo script: agentes nas linhas, módulos nas colunas, com total por linha e por coluna, em um bloco **`Valor (<moeda>)`** por moeda e um bloco **`Saída (tokens)`**. No perfil `plataforma`, a linguagem Transversal vira uma coluna só, `Transversal`.
+
+### Hierarquia por perfil
+| Perfil | Níveis da aba Resumo |
+|---|---|
+| `host` | Produto → Plano → Fase → Tarefa → Agente |
+| `plataforma` | Linguagem → Módulo → Plano → Fase → Tarefa → Agente |
+
+O **agente** é o papel (`backend-java`, `qa`, `documentador`...). No `host`, todo o custo cai no produto (`--produto`). No `plataforma`, a linguagem e o módulo vêm do mapa abaixo; é o perfil de quem desenvolve a plataforma SeedGrid, com os planos num repositório de trabalho à parte. Exemplo (a partir da pasta desse repositório, `<trabalho>`; o `--project` padrão é a pasta atual, e é dela que se lê o `.ai/local/mapa-custo.json`; os caminhos podem ser relativos a essa pasta ou ao repositório do projeto, as duas formas valem):
+```
+seedgrid-ai custo consolidar --perfil plataforma --custos relatorios/custos --planos planos --planos arquivo/planos --saida relatorios/custos/resumo-custos.xlsx
+```
+
+### Módulo e linguagem: o `mapa-custo.json`
+No perfil `plataforma`, o módulo e a linguagem de cada linha de custo são **inferidos**, sem LLM e sem chute, pelo mapa `assets/mapa-custo.json` da skill (o padrão do toolkit) e pelo override do projeto, `.ai/local/mapa-custo.json`.
+
+Regras de inferência, na ordem:
+1. **Linguagem** vem do papel (`linguagemPorPapel`). Papel que não está no mapa vai para `Transversal`, com aviso.
+2. **Módulo** vem do `Custo-de:` da tarefa, se houver (vence tudo; veja abaixo). Senão, do **primeiro** caminho do `escreve` da tarefa que casa com o mapa.
+3. A fase `F0` (decisões) e a coordenação vão para a linguagem `Transversal`, módulo `(P<plano>)`.
+4. Se nenhum caminho casa (documentação pura: `escreve` "este plano", "nada" ou "relatório"; texto livre; caminho relativo sem repositório, como `src/` e `tests/`), a tarefa não achada no plano ou o plano fora das pastas de `--planos`, o módulo é `(sem módulo)`, com aviso. O comando nunca inventa módulo.
+
+Como um caminho vira módulo: entrada em `modulos` (vence o prefixo mais longo) → pasta de `naoCodigo` (vira o módulo `KB/Toolkit`) → repositório `seedgrid-*`. Um agrupador (`java/`, `rust/`, `front/`, `seedgrid-products/`) só dá módulo se o próximo segmento for um repositório `seedgrid-*`; o prefixo de nome (`seedgrid-quarkus-ext-`, `seedgrid-quarkus-lib-`, `seedgrid-rust-crate-`) é retirado (`java/seedgrid-quarkus-ext-audit/...` é o módulo `audit`); um repositório `seedgrid-*` fora disso vira módulo com o **nome inteiro**. Caminho absoluto vale a partir do primeiro segmento `seedgrid-*`.
+
+| Chave do mapa | Tipo | O que é |
+|---|---|---|
+| `linguagemPorPapel` | objeto | Papel → linguagem. Padrão: `extension-java` e `backend-java` → Java; `extension-rust` e `backend-rust` → Rust; `front-componentes` e `frontend-react` → React; `front-componentes-flutter` e `frontend-flutter` → Flutter; `documentador`, `revisor`, `qa`, `front-tester`, `publicador`, `arquiteto`, `ux`, `ux-design`, `toolkit`, `provador-de-spike`, `dados-migracao`, `a11y-i18n`, `seguranca`, `coordenacao` e `sessao-principal` → Transversal. |
+| `naoCodigo` | lista | Pastas que não são código: viram o módulo de `moduloNaoCodigo`. O mapa padrão do toolkit (`assets/mapa-custo.json`) traz essa lista; abra o arquivo para vê-la e, para mudá-la, substitua a lista inteira no override. |
+| `moduloNaoCodigo` | texto | Nome desse módulo. Padrão: `KB/Toolkit`. |
+| `agrupadores` | lista | Pastas que agrupam repositórios. Padrão: `java`, `rust`, `front`, `seedgrid-products`. |
+| `prefixosDeNome` | lista | Prefixos retirados do nome do repositório. Padrão: `seedgrid-quarkus-ext-`, `seedgrid-quarkus-lib-`, `seedgrid-rust-crate-`. |
+| `modulos` | objeto | Prefixo de caminho → nome do módulo; vence as demais regras. Padrão: vazio. |
+
+**Override do projeto** (`.ai/local/mapa-custo.json`, que fica na pasta de personalizações do projeto e não vem no toolkit): só as chaves que mudam. **Objetos** (`linguagemPorPapel`, `modulos`) **mesclam** entrada a entrada, e a do override vence; **listas** (`naoCodigo`, `agrupadores`, `prefixosDeNome`) e o texto `moduloNaoCodigo` **substituem a lista inteira** do padrão (repita no override o que quiser manter). JSON ilegível ou com a forma errada é **erro** (saída 1), nunca ignorado. Exemplo: a linguagem do `revisor` passa a Java e um repositório ganha nome curto, sem tocar no resto do padrão:
+```
+{
+  "linguagemPorPapel": { "revisor": "Java" },
+  "modulos": { "front/seedgrid-fe-components": "fe-components" }
+}
+```
+
+### `Custo-de:` e a regra de quebra de tarefa
+Tarefa que escreve em **mais de um módulo de código é quebrada, uma tarefa por módulo**. A exceção é o **bump em cascata** (a mesma mudança de versão em vários consumidores): fica numa tarefa só, com a linha `- Custo-de: <módulo de origem>` abaixo do cabeçalho, e o custo vai inteiro para esse módulo.
+```
+- [ ] **P50.F1.T2 Cascata na tenancy** (`depende-de`: P50.F1.T1; `escreve`: java/seedgrid-quarkus-ext-login-tenancy/pom.xml, java/seedgrid-quarkus-ext-subdomain-tenancy/pom.xml)
+  - Custo-de: seedgrid-quarkus-ext-audit
+```
+O `Custo-de:` vale só como linha de lista no corpo da tarefa (`- Custo-de: <valor>`), toma o primeiro termo do valor (crases são retiradas), pode ser o nome do repositório (`seedgrid-quarkus-ext-audit` vira o módulo `audit`) e **vence o `escreve`**; valor com `<` ou `>` (o placeholder do modelo) não conta, e valor que não é um módulo gera aviso e `(sem módulo)`.
+
+O `controle.mjs` (skill `sg-plan-goal`) aplica a regra com um **aviso, nunca um problema**: a saída do `checklist`, do `status` e do `proximas` ganha `[aviso]`/`AVISO` quando uma tarefa **aberta** (`[ ]`, `[~]` ou `[?]`) de um plano com `aidlc` 0.10.0 ou mais novo escreve em dois ou mais módulos de **código** e não tem `Custo-de:`; a documentação e a KB (`KB/Toolkit`) não contam como módulo de código, e o código de saída do comando não muda. O aviso lê o mapa acima (o padrão em `.ai/skills/sg-custo/assets/mapa-custo.json` e o override); sem a skill `sg-custo` instalada, ele fica desligado em silêncio, e um override quebrado gera um aviso dizendo isso.
+
+### Quando regravar
+- **A cada fase fechada**, depois do `fase <f> --curto`: rode `seedgrid-ai custo consolidar` (ou o `custo.mjs consolidar`). A planilha é regravada por inteiro, a mesma entrada dá o mesmo conteúdo, e o `.xlsx` vai para o git a cada regravação.
+- **No fim do plano**, depois do `resumo --curto` e antes de fechar a fase FIM.
+
+### Limites da planilha
+- **Sem tabela dinâmica.** O `.xlsx` não traz tabela dinâmica (o toolkit o escreve sem biblioteca). No lugar, a aba Dados é a Tabela `Custos`, pronta para servir de fonte de uma tabela dinâmica criada no Excel, e a aba **Agente x Módulo** traz a matriz já calculada.
+- **Sem dependência nova.** Como não há biblioteca de planilha, o pacote do toolkit não ganhou dependência nova; o arquivo é gravado sem compressão (maior que o de uma planilha salva pelo Excel) para que a mesma entrada gere sempre os mesmos bytes.
+- O toolkit só **gera** a planilha; ele não a abre no Excel. Se o Excel pedir para "reparar o arquivo", é defeito do toolkit: avise. Texto de célula acima de 32.767 caracteres (limite do Excel) faz o comando falhar com mensagem.
+- Valor sem preço fica em branco na aba Dados e a linha ganha `parcial: faltou preço` no Resumo, como no relatório.
+- Coordenação só entra na planilha quando foi medida com `--coordenacao` ao gerar o relatório da fase ou do plano.
+
 ## Limites
 - O valor é estimativa pela tabela local, não a fatura.
 - Codex: não há subagente com `description`; subagentes do Codex, se existirem, não são ligados a tarefa (a confirmar). O campo de escrita de cache (`cache_write_input_tokens`) foi sempre 0 na amostra e é lido como cache criado de 5 minutos. Ler as sessões é lento (cerca de 12 s para 465 arquivos).
 - Sessão que toca vários planos precisa de `--janela` por tarefa.
 - A coordenação só é medida com `--coordenacao`; sem janela, o custo da sessão principal não entra no plano.
 - Outras ferramentas só entram pelo arquivo genérico; o toolkit não lê o histórico de outras ferramentas.
+- A planilha `resumo-custos.xlsx` não tem tabela dinâmica e é escrita sem biblioteca de planilha; veja "Limites da planilha".

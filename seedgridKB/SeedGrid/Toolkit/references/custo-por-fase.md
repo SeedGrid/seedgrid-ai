@@ -9,6 +9,7 @@ O custo de um plano é medido **depois** do trabalho, pela skill `sg-custo`, a p
 - Ao fechar uma tarefa, uma fase e o plano: o coordenador roda o `sg-custo`, o `documentador` cola a linha ou o bloco no plano e o relatório é gravado.
 - Quando o dono perguntar quanto um plano ou uma fase custou.
 - Para achar tarefa fora do esperado (muito cache criado, muitas consultas ao fonte) antes de repetir o padrão no próximo plano.
+- Para ver o custo de todos os planos juntos, por agente e por módulo: a planilha `resumo-custos.xlsx` (seção "A planilha dos custos").
 
 ## Como pedir
 ```
@@ -70,6 +71,20 @@ Tarefa sem uso marcado leva `  - Custo: sem uso marcado`, que também vale. Deci
 (`AAAA-MM-DD` é a data da execução.) **No plano**, no fim da Fase FIM (`resumo --curto`), o mesmo bloco com o rótulo `**Custo do plano:**`; na fixture, tarefas US$ 7,00 + coordenação US$ 2,00 = US$ 9,00. A fase FIM recusa `--curto` (o custo do plano sai do `resumo`).
 
 O `controle.mjs` reprova tarefa `[x]` com id `T<n>` sem `Custo:`, fase fechada sem `**Custo da fase F<n>:**` e a FIM fechada sem `**Custo do plano:**`. O relatório completo fica na pasta de custos; a linha só aponta para ele.
+
+## A planilha dos custos
+Além do relatório de cada plano e fase, o `sg-custo` gera uma **planilha única**, `resumo-custos.xlsx`, que soma todos os planos e fases do projeto: aba **Resumo** (árvore recolhível com subtotais), aba **Dados** (Tabela `Custos`, uma linha por tarefa e agente) e aba **Agente x Módulo** (matriz calculada). Quem gera é o CLI, sem biblioteca de planilha:
+```
+seedgrid-ai custo consolidar
+node .ai/skills/sg-custo/scripts/custo.mjs consolidar
+```
+O segundo só repassa ao primeiro (sem o `seedgrid-ai` no PATH, ele imprime o comando e sai com 2). Sem opções valem os padrões do host: lê os `.json` de `docs/ai/custos` e grava `docs/ai/custos/resumo-custos.xlsx`, agrupando por produto (`--perfil host`). As opções (`--custos`, `--planos`, `--perfil`, `--produto`, `--saida`), as abas, o `mapa-custo.json` e o exemplo completo estão na skill `sg-custo`.
+
+- **De onde vêm os dados.** O `custo.mjs` grava, **ao lado de cada relatório `.md`**, o `P<plano>[-F<fase>]-custo-AAAA-MM-DD.json` (os mesmos dados do `--json`). A planilha lê só esses arquivos, o mais recente de cada plano e fase; não relê transcritos.
+- **Quando regravar.** A cada fase fechada, **depois** do `fase <f> --curto`, e no fim do plano, depois do `resumo --curto` e antes de fechar a fase FIM. A regravação é por inteiro; o `.xlsx` vai para o git. Com a planilha gravada, a linha `- Detalhe:` do `--curto` cita também o link da planilha.
+- **Módulo e linguagem (perfil `plataforma`).** Quem desenvolve a plataforma usa `--perfil plataforma` e `--planos`; o módulo vem do `Custo-de:` da tarefa ou do primeiro caminho do `escreve`, e a linguagem do papel, pelo `mapa-custo.json` do toolkit, que o projeto ajusta em `.ai/local/mapa-custo.json` (objetos mesclam, listas substituem). O que não casa vai para `(sem módulo)` ou `Transversal`, com aviso.
+- **Quebra de tarefa.** Tarefa que escreve em mais de um módulo de código é quebrada, uma por módulo; a exceção é o bump em cascata, com a linha `- Custo-de: <módulo de origem>`. O `controle.mjs` só **avisa** (nunca reprova) da tarefa aberta que descumpre a regra.
+- **Limitação.** Sem tabela dinâmica: a Tabela `Custos` serve de fonte para criar uma no Excel e a aba Agente x Módulo traz a matriz pronta. Não há limite de peso por dependência: o toolkit escreve o `.xlsx` sem biblioteca e sem dependência nova.
 
 ## Tabela de preços
 Desde o P231 (2026-12-09), o preço dos modelos Claude **vem do toolkit**: o `seedgrid-ai init`/`update` busca a tabela oficial (sempre em dólar) e grava `.ai/cache/precos-sugeridos.json` — sem precisar que ninguém copie nada à mão. O `sg-custo` busca por modelo em `.ai/local/precos-de-modelo.json` primeiro (se existir linha pra esse modelo, ela vence — é o lugar pra preço negociado, outra moeda, ou outra LLM que o toolkit não busca) e, sem ela, cai automaticamente para `.ai/cache/precos-sugeridos.json`. Moedas diferentes não se somam: o relatório mostra uma parcela por moeda. A fonte do preço (a página oficial do fornecedor) fica registrada no campo `fonte` de cada arquivo.
