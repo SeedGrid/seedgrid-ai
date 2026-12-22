@@ -3,6 +3,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parse as parseToml } from 'smol-toml';
 import { promisify } from 'node:util';
+import { removeCodexTrust, type CodexTrustOptions } from './codex-trust.js';
 import type { Target } from './types.js';
 
 const run = promisify(execFile);
@@ -427,8 +428,9 @@ export function linhasHookGit(e: HookGitEstado & { corrigido?: boolean }): strin
  * `remove`: tira de `.claude/settings.json` só o que o toolkit pôs (as permissões da lista e o hook de sessão, que apontaria para um
  * script removido) e apaga o arquivo se sobrar vazio. O que o dono acrescentou fica. Arquivo inválido não é tocado.
  */
-export async function removerGuardrails(projectRoot: string): Promise<GuardrailsSetup | null> {
-  const partes = [await removerClaude(projectRoot), await removerCodex(projectRoot)].filter((r): r is GuardrailsSetup => r !== null);
+export async function removerGuardrails(projectRoot: string, trust: CodexTrustOptions = {}): Promise<GuardrailsSetup | null> {
+  // P236.F9.T4b: tira também a confiança do projeto que o toolkit gravou em ~/.codex/config.toml (só a seção marcada por ele).
+  const partes = [await removerClaude(projectRoot), await removerCodex(projectRoot), await removeCodexTrust(projectRoot, trust)].filter((r): r is GuardrailsSetup => r !== null);
   if (partes.length === 0) return null;
   if (partes.length === 1) return partes[0]!;
   return {

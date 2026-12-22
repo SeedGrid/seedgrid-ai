@@ -3,6 +3,7 @@ import { ADAPTERS, buildDesiredState } from '../adapters/index.js';
 import { ApplyError, applyPlan, newOperationId } from '../core/apply.js';
 import { loadContent } from '../core/content.js';
 import { setupProductRepo } from '../core/git.js';
+import { setupCodexTrust, type CodexTrustResult } from '../core/codex-trust.js';
 import { garantirHookGit, linhasHookGit, setupGuardrails } from '../core/guardrails.js';
 import { setupMcp } from '../core/mcp.js';
 import { setupPricing } from '../core/pricing.js';
@@ -97,16 +98,18 @@ export async function runInstall(kind: 'init' | 'update', opts: CommandOptions):
   if (plan.changes === 0) {
     // P207: a lista de comandos perigosos e o hook de pre-commit são mantidos em dia mesmo sem mudança de conteúdo.
     const gr = await setupGuardrails(projectRoot, targets);
+    const trust = await setupCodexTrust(projectRoot, targets); // P236.F9.T4b: confiança do projeto no Codex, sem perguntar (D24).
     const hook = await garantirHookGit(projectRoot, true);
     const pricing = await setupPricing(projectRoot); // P231: preço dos modelos Claude, sempre atualizado, mesmo sem mudança de conteúdo.
     return {
       exitCode: EXIT_OK,
-      report: { ...report, applied: false, ...(gr.length ? { guardrails: gr } : {}), hookGit: hook, pricing },
+      report: { ...report, applied: false, ...(gr.length ? { guardrails: gr } : {}), ...(trust ? { codexTrust: trust } : {}), hookGit: hook, pricing },
       lines: [
         ...lines,
         '',
         'Nada a fazer: a instalação já está atualizada.',
         ...gr.filter((g) => g.status === 'added').map((g) => `Guardrails atualizados em ${g.file}: ${g.reason}.`),
+        ...linhasConfiancaCodex(trust),
         ...linhasHookGit(hook),
         `Preço de modelo (${pricing.file}): ${pricing.reason}.`,
       ],
@@ -125,11 +128,12 @@ export async function runInstall(kind: 'init' | 'update', opts: CommandOptions):
           )
         : null;
     const mcp = await setupMcp(projectRoot, targets);
+    const trust = await setupCodexTrust(projectRoot, targets); // P236.F9.T4b (D24)
     const hook = await garantirHookGit(projectRoot, true);
     const pricing = await setupPricing(projectRoot); // P231: preço dos modelos Claude, sempre em dólar, sem passo manual.
     return {
       exitCode: EXIT_OK,
-      report: { ...report, applied: true, operationId, result, ...(repo ? { git: repo } : {}), ...(mcp.length ? { mcp } : {}), ...(gr.length ? { guardrails: gr } : {}), hookGit: hook, pricing },
+      report: { ...report, applied: true, operationId, result, ...(repo ? { git: repo } : {}), ...(mcp.length ? { mcp } : {}), ...(gr.length ? { guardrails: gr } : {}), ...(trust ? { codexTrust: trust } : {}), hookGit: hook, pricing },
       lines: [
         ...lines,
         '',
@@ -137,7 +141,8 @@ export async function runInstall(kind: 'init' | 'update', opts: CommandOptions):
         ...(repo?.status === 'created' ? [`Repositório git criado: ${repo.branches?.join(' e ')} (atual: ${repo.branches?.at(-1)}).${repo.branches?.includes('develop') ? ' A branch de trabalho sai da develop.' : ''}`] : []),
         ...(repo?.status === 'failed' ? [`Aviso: ${repo.reason}. A instalação foi concluída; crie as branches main e develop manualmente.`] : []),
         ...mcp.filter((m) => m.status === 'added').map((m) => `MCP de componentes registrado em ${m.file}.`),
-        ...(mcp.some((m) => m.file === '.codex/config.toml' && m.status !== 'skipped') ? ['Codex: marque este projeto como confiável (trust_level = "trusted" em ~/.codex/config.toml ou ao abrir o projeto) para ele ler o .codex/config.toml.'] : []),
+        ...(mcp.some((m) => m.file === '.codex/config.toml' && m.status !== 'skipped') && !(trust && trust.status !== 'skipped') ? ['Codex: marque este projeto como confiável (trust_level = "trusted" em ~/.codex/config.toml ou ao abrir o projeto) para ele ler o .codex/config.toml.'] : []),
+        ...linhasConfiancaCodex(trust),
         ...mcp.filter((m) => m.status === 'skipped').map((m) => `Aviso: MCP de componentes não registrado em ${m.file}: ${m.reason}.`),
         ...gr.filter((g) => g.status === 'added').map((g) => `Guardrails (comandos perigosos e hook de sessão) em ${g.file}: ${g.reason}. Regra: .ai/rules/guardrails.md.`),
         ...gr.filter((g) => g.status === 'skipped').map((g) => `Aviso: guardrails não gravados em ${g.file}: ${g.reason}.`),
@@ -164,4 +169,12 @@ export async function runInstall(kind: 'init' | 'update', opts: CommandOptions):
     }
     throw err;
   }
+}
+
+/** Linhas do relatório da confiança do projeto no Codex (P236.F9.T4b). */
+function linhasConfiancaCodex(t: CodexTrustResult | null): string[] {
+  if (!t) return [];
+  if (t.status === 'added') return [`Codex: ${t.reason}`];
+  if (t.status === 'present') return [`Codex: ${t.reason}`];
+  return [`Aviso: confiança do projeto no Codex não gravada (${t.file}): ${t.reason}.`];
 }

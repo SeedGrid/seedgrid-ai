@@ -389,6 +389,42 @@ describe('instalação', () => {
     assert.ok(settings.hooks?.PreToolUse && settings.hooks?.SubagentStop, 'hooks do Claude sobram no shared');
   });
 
+  test('P236.F9.T4b: init e update gravam a confiança do projeto no Codex (CODEX_HOME de teste), idempotente; o remove tira só a seção do toolkit', async () => {
+    const project = await tempProject();
+    const home = await tempProject(); // pasta do Codex de teste (nunca o ~/.codex real)
+    const cfg = path.join(home, 'config.toml');
+    const dono = '# do dono\nmodel = "x"\n';
+    await writeFile(cfg, dono);
+    const anterior = process.env.CODEX_HOME;
+    const antesSkip = process.env.SEEDGRID_AI_SKIP_CODEX_TRUST;
+    process.env.CODEX_HOME = home;
+    delete process.env.SEEDGRID_AI_SKIP_CODEX_TRUST; // o helpers a liga; este teste grava de verdade, só em CODEX_HOME temporário
+    try {
+      const res = await initCommand({ project, target: 'both', mode: 'shared' });
+      assert.equal(res.exitCode, EXIT_OK, res.lines.join('\n'));
+      const trust = (res.report as unknown as { codexTrust?: { status: string; backup?: string } }).codexTrust;
+      assert.equal(trust?.status, 'added');
+      const txt = await readText(home, 'config.toml');
+      assert.ok(txt.startsWith(dono + '\n# seedgrid-ai:codex-trust'), 'o resto do arquivo do dono fica intacto');
+      const projetos = (parseToml(txt) as { projects: Record<string, { trust_level: string }> }).projects;
+      assert.equal(projetos[path.resolve(project)]?.trust_level, 'trusted');
+      assert.ok(res.lines.some((l) => l.startsWith('Codex: projeto marcado como confiável')), res.lines.join('\n'));
+      assert.equal(await readText(home, path.basename(trust!.backup!)), dono, 'cópia igual ao original');
+      // update repetido: nada muda e não há segunda cópia
+      const up = await updateCommand({ project });
+      assert.equal(up.exitCode, EXIT_OK);
+      assert.equal((up.report as unknown as { codexTrust?: { status: string } }).codexTrust?.status, 'present');
+      assert.equal(await readText(home, 'config.toml'), txt);
+      // remove: volta ao arquivo do dono
+      const rm1 = await removeCommand({ project });
+      assert.equal(rm1.exitCode, EXIT_OK, rm1.lines.join('\n'));
+      assert.equal(await readText(home, 'config.toml'), dono);
+    } finally {
+      if (anterior === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = anterior;
+      if (antesSkip === undefined) delete process.env.SEEDGRID_AI_SKIP_CODEX_TRUST; else process.env.SEEDGRID_AI_SKIP_CODEX_TRUST = antesSkip;
+    }
+  });
+
   test('target claude não instala skills do Codex', async () => {
     const project = await tempProject();
     await initCommand({ project, target: 'claude' });
