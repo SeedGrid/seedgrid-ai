@@ -96,7 +96,7 @@ Particularidades: no `SgInputCPFCNPJ`, mais de 11 dígitos são lidos como CNPJ 
 
 ## Campos validados: erro no blur e bloqueio do envio
 
-Vale para `SgInputCPF`, `SgInputCNPJ`, `SgInputCPFCNPJ`, `SgInputPhone`, `SgInputPostalCode` e `SgInputEmail`. **A partir da versão que trouxer estas mudanças (ainda não publicada).** Mudam o comportamento em produção; leia os dois itens antes de atualizar.
+Vale para `SgInputCPF`, `SgInputCNPJ`, `SgInputCPFCNPJ`, `SgInputPhone`, `SgInputPostalCode` e `SgInputEmail`. **A partir da versão 2026.12.3 de `@seedgrid/fe-components`.** Mudam o comportamento em produção; leia os dois itens antes de atualizar.
 
 1. **Erro novo só no blur.** Com `validateOnBlur` (padrão `true`), o erro novo (incompleto, inválido ou obrigatório) só aparece ao sair do campo; o leitor de tela fala o erro inserido no blur, e não o de cada tecla. Erro já visível continua se atualizando e some a cada tecla; `onValidation` continua saindo a cada tecla. `validateOnBlur={false}` devolve o comportamento antigo (erro a cada tecla). **Teste e2e** que lê o erro durante a digitação precisa sair do campo (blur) antes. Fora de um `<form>`, Enter sem sair do campo não mostra o erro: valide no envio ou use `validateOnBlur={false}`. Em CPF, CNPJ, CPF/CNPJ, telefone e CEP o `onValidation` deixa de receber o `null` espúrio do `SgInputText` interno.
 2. **Valor inválido bloqueia o envio.** Dentro de um `<form>` com react-hook-form, o campo com valor inválido, **incompleto inclusive** (CPF com 8 dígitos, CEP com 3, telefone com 7), não envia o formulário, nem por clique nem por Enter, inclusive com `<form noValidate>` (a validade entra no `rules.validate` do campo, junto da regra `validate` do consumidor, e o `handleSubmit` cai em `onInvalid`). Sem react-hook-form, o navegador bloqueia (`setCustomValidity`); com `noValidate` e sem react-hook-form, quem valida no envio é o consumidor. Ao tentar enviar, o erro do campo aparece (`role="alert"`, `aria-invalid`) e o foco vai ao primeiro campo inválido. **Campo desabilitado (`enabled={false}`), `readOnly` ou dentro de `<fieldset disabled>` não bloqueia.** `required` agora bloqueia o vazio também em CPF, CNPJ, CPF/CNPJ e CEP (telefone e e-mail já bloqueavam) e considera `onlyDigits` (valor sem dígitos, como "abc" no telefone, conta como vazio). A `validation` do consumidor também passa a bloquear. Consulta externa (`validateWithPublicaCnpj`, `validateWithViaCep`): enquanto a resposta não chega o campo não bloqueia (falha de rede também não); "não encontrado" bloqueia depois da resposta.
@@ -305,7 +305,7 @@ Fonte: `src/inputs/SgInputEmail.tsx`. Fixa `type="email"` e usa `textInputType` 
 | `requiredMessage` | `string` | i18n `components.inputs.required` | Não | Mensagem para campo obrigatório vazio. |
 | `iconButtons` | `ReactNode[]` | — | Não | Nós extras à direita. |
 | `validation` | `(value: string) => string \| null` | — | Não | Validador customizado; roda ANTES da checagem de formato. |
-| `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão que trouxer estas mudanças, ainda não publicada; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
+| `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão 2026.12.3 de `@seedgrid/fe-components`; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
 | `onValidation` | `(message: string \| null) => void` | — | Não | Recebe a mensagem de erro corrente ou `null` a cada validação. |
 | `error` | `string` | — | Não | Erro externo; precedência sobre o interno. |
 | `invalidMessage` | `string` | i18n `components.inputs.email.invalid` | Não | Mensagem de formato inválido (regex `/.+@.+\..+/`). |
@@ -456,7 +456,7 @@ Fonte: `src/inputs/SgInputPhone.tsx`. Aplica a máscara `maskPhone` a cada digit
 | `onExit` | `() => void` | — | Não | Chamado ao perder o foco (após a validação). |
 | `requiredMessage` | `string` | i18n `components.inputs.required` | Não | Mensagem para campo obrigatório vazio. |
 | `validation` | `(value: string) => string \| null` | — | Não | Validador customizado, roda antes da checagem de dígitos. |
-| `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão que trouxer estas mudanças, ainda não publicada; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
+| `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão 2026.12.3 de `@seedgrid/fe-components`; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
 | `onValidation` | `(message: string \| null) => void` | — | Não | Recebe a mensagem de erro corrente ou `null` a cada validação. |
 | `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>`; `inputMode` padrão `numeric`. `onChange`/`onBlur` são encadeados após a máscara/validação. |
 | `error` | `string` | — | Não | Erro externo; precedência sobre o interno. |
@@ -521,7 +521,7 @@ Fonte: `src/inputs/SgInputCPF.tsx`. Aplica `maskCpf`, exige 11 dígitos e valida
 | `onExit` | `() => void` | — | Não | Chamado ao perder o foco (após a validação). |
 | `requiredMessage` | `string` | i18n `components.inputs.required` | Não | Mensagem para campo obrigatório vazio. |
 | `validation` | `(value: string) => string \| null` | — | Não | Validador customizado, roda antes das checagens de tamanho/dígito. |
-| `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão que trouxer estas mudanças, ainda não publicada; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
+| `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão 2026.12.3 de `@seedgrid/fe-components`; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
 | `onValidation` | `(message: string \| null) => void` | — | Não | Recebe a mensagem de erro corrente ou `null` a cada validação. |
 | `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>`; `inputMode` padrão `numeric`. |
 | `error` | `string` | — | Não | Erro externo; precedência sobre o interno. |
@@ -582,7 +582,7 @@ Fonte: `src/inputs/SgInputCNPJ.tsx`. Aplica `maskCnpj` e aceita CNPJ **alfanumé
 | `onExit` | `() => void` | — | Não | Chamado ao perder o foco (após a validação). |
 | `requiredMessage` | `string` | i18n `components.inputs.required` | Não | Mensagem para campo obrigatório vazio. |
 | `validation` | `(value: string) => string \| null` | — | Não | Validador customizado, roda antes das checagens. |
-| `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão que trouxer estas mudanças, ainda não publicada; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
+| `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão 2026.12.3 de `@seedgrid/fe-components`; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
 | `onValidation` | `(message: string \| null) => void` | — | Não | Recebe a mensagem de erro corrente ou `null` a cada validação. |
 | `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>`; `inputMode` padrão `text` (CNPJ alfanumérico). |
 | `error` | `string` | — | Não | Erro externo; precedência sobre o interno. |
@@ -651,7 +651,7 @@ Fonte: `src/inputs/SgInputCPFCNPJ.tsx`. Aplica `maskCpfCnpj`. Trata o valor como
 | `onExit` | `() => void` | — | Não | Chamado ao perder o foco (após a validação). |
 | `requiredMessage` | `string` | i18n `components.inputs.required` | Não | Mensagem para campo obrigatório vazio. |
 | `validation` | `(value: string) => string \| null` | — | Não | Validador customizado, roda antes das checagens. |
-| `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão que trouxer estas mudanças, ainda não publicada; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
+| `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão 2026.12.3 de `@seedgrid/fe-components`; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
 | `onValidation` | `(message: string \| null) => void` | — | Não | Recebe a mensagem de erro corrente ou `null` a cada validação. |
 | `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>`; `inputMode` padrão `text`. |
 | `error` | `string` | — | Não | Erro externo; precedência sobre o interno. |
@@ -727,7 +727,7 @@ Fonte: `src/inputs/SgInputPostalCode.tsx` → `COUNTRY_CONFIGS`. A máscara, o t
 | `onExit` | `() => void` | — | Não | Chamado ao perder o foco (após a validação). |
 | `requiredMessage` | `string` | i18n `components.inputs.required` | Não | Mensagem para campo obrigatório vazio. |
 | `validation` | `(value: string) => string \| null` | — | Não | Validador customizado, roda antes da checagem de tamanho. |
-| `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão que trouxer estas mudanças, ainda não publicada; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
+| `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão 2026.12.3 de `@seedgrid/fe-components`; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
 | `onValidation` | `(message: string \| null) => void` | — | Não | Recebe a mensagem de erro corrente ou `null` a cada validação. |
 | `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>`; `inputMode` padrão por país. |
 | `error` | `string` | — | Não | Erro externo; precedência sobre o interno. |
@@ -1084,7 +1084,7 @@ Fonte: `src/inputs/SgInputOTP.tsx`. Usa um `<input>` por slot e um `<input type=
 | `required` | `boolean` | `false` | Não | Valida vazio e injeta `required` nas rules RHF. |
 | `requiredMessage` | `string` | i18n `components.inputs.required` | Não | Mensagem para campo obrigatório vazio. |
 | `validation` | `((rawValue: string, maskedValue: string) => string \| null)` | — | Não | `(rawValue, maskedValue) => string \| null`. |
-| `autoFocus` | `boolean` | `false` | Não | A partir da versão que trouxer estas mudanças (ainda não publicada): ao montar, foca o primeiro slot vazio (o último, se já completo); não foca se estiver desabilitado ou `readOnly`. O foco é decidido uma vez, na montagem: valor controlado que chega depois não o reposiciona. Quem usava `inputProps.autoFocus` passa a cair no primeiro slot vazio (antes, no slot 0). |
+| `autoFocus` | `boolean` | `false` | Não | A partir da versão 2026.12.3 de `@seedgrid/fe-components`: ao montar, foca o primeiro slot vazio (o último, se já completo); não foca se estiver desabilitado ou `readOnly`. O foco é decidido uma vez, na montagem: valor controlado que chega depois não o reposiciona. Quem usava `inputProps.autoFocus` passa a cair no primeiro slot vazio (antes, no slot 0). |
 | `validateOnBlur` | `boolean` | `true` | Não | `true`: valida ao sair do grupo; `false`: valida a cada alteração. |
 | `onValidation` | `((message: string \| null) => void)` | — | Não | Recebe a mensagem de erro corrente ou `null` a cada validação. |
 | `onChange` | `((maskedValue: string) => void)` | — | Não | Valor MASCARADO a cada alteração (ex.: `"AB1-2C3-45"`). |
@@ -1110,7 +1110,7 @@ Fonte: `src/inputs/SgInputOTP.tsx`. Usa um `<input>` por slot e um `<input type=
   - O teste `tests/inputs-i18n.test.mjs` cobre os rótulos traduzidos.
   - A partir da próxima versão publicada após a 2026.12.2: o grupo ganha `aria-describedby` para a dica (`<id>-hint`) e o erro (`<id>-error`, agora com `role="alert"`); uma região `aria-live="polite"` não verbosa anuncia "código completo" ao completar e "faltam N" apenas na primeira interação e ao sair do campo incompleto (nada a cada tecla nem no carregamento). Chaves i18n novas `components.inputs.otp.remaining` e `components.inputs.otp.complete` (5 idiomas).
 - **Comportamento:** colar distribui os caracteres aceitos a partir do slot atual. Caracteres que não combinam com o tipo do slot são ignorados.
-- **`autoFocus`** (a partir da versão que trouxer estas mudanças, ainda não publicada): use na tela cujo único propósito é digitar o código (por exemplo, a verificação em dois fatores), para o usuário não precisar clicar. Não use em tela com outros campos antes do código (cadastro, entrada por código de convite). O scaffold de 2FA do `seedgrid-fe-security` já usa `autoFocus`; sai na versão que trouxer estas mudanças (ainda não publicada). As telas de cadastro e de entrada com código não usam.
+- **`autoFocus`** (a partir da versão 2026.12.3 de `@seedgrid/fe-components`): use na tela cujo único propósito é digitar o código (por exemplo, a verificação em dois fatores), para o usuário não precisar clicar. Não use em tela com outros campos antes do código (cadastro, entrada por código de convite). O scaffold de 2FA do `seedgrid-fe-security` já usa `autoFocus`; sai na versão 2026.12.3 de `@seedgrid/fe-components`. As telas de cadastro e de entrada com código não usam.
 
 **Confirmado**.
 

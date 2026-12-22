@@ -534,7 +534,7 @@ Lista ordenavel para reordenacao manual de itens com selecao e controles de movi
 
 **Acessibilidade e teclado:** cada item é um `ListEntryTile` com `Semantics(container, selected, button, enabled, label: item.label)` e foco próprio; Espaço/Enter selecionam; **Ctrl/Meta + ↑/↓/Home/End** movem os itens selecionados para cima, baixo, topo e fim (`_onKey`). Os botões de mover têm `Tooltip` e `Semantics(button, label)` (`ListControlButton`).
 
-**Divergência com o React (a partir da versão do React que trouxer as listas com roving tabindex, ainda não publicada):** no React, `SgOrderList` e `SgPickList` passam a ter um só Tab stop por lista, setas ↑/↓, Home e End entre os itens e, em `single`, seleção que acompanha o foco. O Flutter **não** tem roving tabindex nem seleção acompanhando o foco: cada item continua com foco próprio e Espaço/Enter selecionam. Espelhar ou não está a confirmar.
+**Divergência com o React (a partir da versão 2026.12.3 do React, que trouxe as listas com roving tabindex):** no React, `SgOrderList` e `SgPickList` passam a ter um só Tab stop por lista, setas ↑/↓, Home e End entre os itens e, em `single`, seleção que acompanha o foco. O Flutter **não** tem roving tabindex nem seleção acompanhando o foco: cada item continua com foco próprio e Espaço/Enter selecionam. Espelhar ou não está a confirmar.
 
 ## SgPickList
 
