@@ -1,5 +1,6 @@
 ---
 numero: 0
+sessoes-coordenacao: []   # preenchido sozinho pela trava de sessão (uma sessão de coordenação por plano); não preencha à mão
 aidlc: 0.0.0   # contentVersion de .ai/toolkit-lock.json (regra documentos)
 titulo: "<assunto, uma frase>"
 status: proposto
@@ -25,6 +26,8 @@ Ordem das fases, série e paralelo vêm da seção "Ordem de execução" abaixo:
 **Regra de decisão:** Todas as decisões do dono saem **antes** de a execução começar. Toda escolha que o executor teria de fazer (produto, custo, dependência nova, algo irreversível, nome ou id novo, flag extra, rigor, padrão) vira uma tarefa `P<plano>.F0.D<n>` com `Pergunta:` e `Recomendacao:`, e o plano só executa com `controle.mjs <plano> portao` fechado. Dúvida que o planejamento não podia prever (surge no meio) é dúvida nova: **não decida sozinho**; marque a tarefa `[?]` com `Pergunta:` e `Recomendacao:`, siga com o que não depende dela e **pergunte todas no fim**; se ela parar tudo (nem back, nem front, nem documentação avançam), **pergunte na hora**. Dúvida que dava para prever e ficou para depois é falha de planejamento.
 
 **Regra de pendência:** tarefa ou item que não terminou ganha `Pendencia:` com **Motivo**, **Quem resolve** e **Desde**. Sem `Pendencia:`, o item não terminou por esquecimento e **volta ao ciclo** na conferência final.
+
+**Sessão de coordenação:** uma só sessão de coordenação por plano (mais uma sessão "geral" para perguntas transversais e planos novos). O campo `sessoes-coordenacao` do cabeçalho é **preenchido sozinho** (o primeiro subagente marcado `P<n>.` ou a primeira escrita no plano registra a sessão); toda `description` de subagente começa com `P<n>.F<f>.T<t>`. A regra completa, a trava e o que vale no Codex estão no passo 7e de `.ai/rules/coordenacao.md`.
 
 (O `/goal` do plano inteiro está **no quadro do topo, no campo `goal` logo abaixo de `origem`**.)
 
