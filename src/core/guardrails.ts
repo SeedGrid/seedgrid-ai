@@ -147,7 +147,7 @@ function comScript(e: HookEntry, script: string): boolean {
 export const CODEX_FILE = '.codex/config.toml';
 export const CODEX_BEGIN = '# seedgrid-ai:p236-hooks begin';
 export const CODEX_END = '# seedgrid-ai:p236-hooks end';
-export const CODEX_TRAVA_MATCHER = 'Bash|apply_patch|Agent';
+export const CODEX_TRAVA_MATCHER = 'Bash|apply_patch|collaborationspawn_agent';
 export const CODEX_TRAVA_COMMAND = `${TRAVA_COMMAND} --codex`;
 
 /** Bloco textual (TOML) dos hooks do Codex entre marcadores de comentário; `eol` é o do arquivo do dono. Strings literais (aspas simples): sem escapes. */
@@ -341,13 +341,14 @@ async function claudeSettings(projectRoot: string, opts: GuardrailsOptions = {})
  * Impõe a lista de comandos perigosos onde a ferramenta oferece permissão por código. Hoje: Claude Code.
  * Codex e as demais ficam com a regra escrita (.ai/rules/guardrails.md, referenciada no AGENTS.md) até haver adaptador.
  * Hooks de plano (P236.F9.T4): trava de sessão (PreToolUse) e fila (SubagentStop) no Claude (`.claude/settings.json`) e no Codex (`.codex/config.toml`).
- * Limites do Codex (doc oficial https://learn.chatgpt.com/docs/hooks.md, lida por resumo; nada disso foi provado numa sessão real):
+ * Limites do Codex (doc oficial https://learn.chatgpt.com/docs/hooks.md, lida por resumo; só os nomes de ferramenta abaixo foram provados em sessão real, o resto não):
  * - o hook novo fica INATIVO até o dono rodar `/hooks` e confiar nele (hash); hook de projeto exige projeto confiável;
  * - `ask` não existe no Codex; a trava NEGA nos dois (D21) e `--codex` só troca a mensagem ("peça a liberação ao dono");
- * - o nome da ferramenta de subagente no Codex NÃO está provado: o matcher usa `Agent`, mas o nome real pode ser `spawn_agent`; só um hook
- *   real mostra `tool_name` e `tool_input` (não ajustado);
- * - o `tool_input` do `apply_patch` não traz o caminho do arquivo: a trava no Codex só cobre `Agent` (spawn_agent) com marca de outro plano e
- *   `gerar-indice.mjs --proximo`; escrita no plano por `apply_patch` NÃO é coberta;
+ * - nomes de ferramenta provados em sessão real do Codex 0.179.0 em 2026-12-21: `Bash`, `apply_patch`, `collaborationspawn_agent`
+ *   (o matcher é regex sensível a maiúsculas; `collaborationwait_agent` não entra, só a criação interessa à trava); o `message` do
+ *   subagente chega cifrado (só `task_name` legível);
+ * - o hook dispara nesses nomes; o que a trava decide sobre eles é da F9.T3c, não há bloqueio garantido antes dela;
+ * - o patch do `apply_patch` chega em `tool_input.command` (com `*** Add File: <caminho>`), não em `file_path`;
  * - o formato de saída do SubagentStop (`additionalContext`) no Codex NÃO foi provado (falha segura: sem saída);
  * - o shell que executa o comando no Windows não foi provado; `command_windows` não é usado (formato não provado), e a sintaxe
  *   `SEEDGRID_WORK="..." node ...` é de shell POSIX;
