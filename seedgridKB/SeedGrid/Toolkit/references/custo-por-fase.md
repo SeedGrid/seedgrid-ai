@@ -17,7 +17,7 @@ node .ai/skills/sg-custo/scripts/custo.mjs <plano> resumo
 node .ai/skills/sg-custo/scripts/custo.mjs <plano> fase <fase>
 node .ai/skills/sg-custo/scripts/custo.mjs <plano> tarefa <P<plano>.F<fase>.T<n>>
 ```
-O relatório é gravado em `docs/ai/custos/P<plano>[-F<fase>]-custo-AAAA-MM-DD.md` (`--gravar` não é mais necessário). `--destino <pasta>` grava o relatório e o `INDEX.md` em outra pasta; `--sem-gravar` só imprime e vence o `--destino`. As demais opções (`--fonte`, `--transcritos`, `--sessao`, `--janela`, `--coordenacao`, `--curto`, `--precos`, `--json`) estão na skill `sg-custo`.
+O relatório é gravado em `docs/ai/custos/P<plano>[-F<fase>]-custo-AAAA-MM-DD.md` (`--gravar` não é mais necessário). `--destino <pasta>` grava o relatório e o `INDEX.md` em outra pasta; `--sem-gravar` só imprime e vence o `--destino`. As demais opções (`--fonte`, `--transcritos`, `--sessao`, `--janela`, `--coordenacao`, `--planos`, `--por-resposta`, `--curto`, `--precos`, `--json`) estão na skill `sg-custo`.
 
 Ao fechar a tarefa e a fase, use `--curto`: ele imprime só o texto que vai no plano (formatos na seção "O que vai no plano").
 
@@ -29,7 +29,7 @@ O script liga o uso à tarefa pela marca `P<plano>.F<fase>.T<tarefa>` no **nome*
 | Claude Code, subagente | No começo do `description` do Agent (exemplo: `P163.F1.T4 ux-design: especificação da tela de pedidos`). |
 | Codex | No título da sessão, em qualquer posição. |
 | Outra LLM ou API | Coluna `tarefa` do arquivo JSON ou CSV. |
-| Claude Code, sessão principal | Não há campo: use `--janela` (tarefa) ou `--coordenacao` (coordenação), com `--sessao`. |
+| Claude Code, sessão principal | Não há campo na conversa: a coordenação vem do `sessoes-coordenacao` do plano (caminho principal) ou, como recurso, de `--coordenacao` e `--por-resposta`; para uma tarefa, `--janela` com `--sessao`. |
 
 - A fase da marca pode ser número (`F1`), subfase (`F2b`), `F0` (reconhecimento e decisões) ou `FIM`; o final é `T<n>` (tarefa, `T0` inclusive) ou `D<n>` (decisão do dono).
 - **A marca vale para todo papel, o `documentador` inclusive.** Subagente do documentador sem marca fica em "Subagentes sem marca" e **sai da soma**: o custo da tarefa e da fase fica menor que o real.
@@ -48,7 +48,15 @@ O script liga o uso à tarefa pela marca `P<plano>.F<fase>.T<tarefa>` no **nome*
 | Valor | Tokens vezes o preço do modelo. Sem preço, fica `— (sem preço)` e o total é marcado **parcial**. |
 | Consultas ao fonte (por fase) | Quantas demandas `docs/ai/demands/P<plano>.F<fase>.DEM*` a fase abriu (HO-08). Muitas indicam lacuna da KB. |
 
-A seção **Por papel** está sempre no relatório: o custo de cada papel por fase e no total, mais a linha **Coordenação**. A coordenação é a sessão principal (o uso sem marca e fora de subagente) e só é medida quando você informa a janela com `--coordenacao P<plano>[.F<fase>]=<início>,<fim>` (repetível). O total do plano é **tarefas + coordenação**; sem janela, a linha diz `Coordenação: não medida` e o total é só o das tarefas.
+A seção **Por papel** está sempre no relatório: o custo de cada papel por fase e no total, mais a linha **Coordenação**. A coordenação é a sessão principal (o uso sem marca e fora de subagente). O caminho principal é o campo **`sessoes-coordenacao`** do cabeçalho do plano: todo o uso das sessões listadas nele vira a coordenação do plano, sem `--sessao` e sem janela (veja "A coordenação do plano"). Para sessão antiga, sem o campo, há o recurso `--coordenacao P<plano>[.F<fase>]=<início>,<fim>` (repetível) e o `--por-resposta`. O total do plano é **tarefas + coordenação**; sem coordenação medida, a linha diz `Coordenação: não medida` e o total é só o das tarefas.
+
+## A coordenação do plano
+- **Campo.** O plano tem `sessoes-coordenacao: [<id>, ...]` no cabeçalho, preenchido pela trava de sessão na primeira ação da sessão no plano (ou por `sessao-plano.mjs registrar`). O `custo.mjs` o lê e põe todo o uso dessas sessões, fora de subagente marcado, na coordenação do plano.
+- **Onde ler os planos.** `--planos <pasta>` (repetível). **O padrão é só `docs/ai/plans`**. Na plataforma, passe `--planos <work>/planos --planos <work>/arquivo/planos`; sem isso o campo não é lido e a coordenação fica `não medida`.
+- **Plano todo, não fase.** A coordenação do campo aparece no `resumo`; o `fase <f>` continua `coordenação não medida`, a menos que você passe `--coordenacao P<plano>.F<fase>=...`.
+- **Sessão mista.** Sessão que o dono liberou para outro plano (`sessoes-liberadas`) ou listada em mais de um plano não entra inteira em nenhum plano; usa o recurso (`--coordenacao` por horário e `--por-resposta`).
+- **Coordenação geral.** O uso da sessão principal que não é de tarefa, de plano nem de janela fica visível como **Coordenação geral**, sem rateio e **fora do total**; só aparece com coordenação medida.
+- Detalhes, opções e um exemplo que roda numa pasta de teste: skill `sg-custo`, seção "Coordenação do plano".
 
 ## O que vai no plano
 A partir do `aidlc` 0.10.0 no cabeçalho do plano, o `controle.mjs` **cobra** as linhas abaixo (plano com `aidlc` menor, ou sem `aidlc`, não é cobrado). Elas saem prontas do `custo.mjs ... --curto`; não escreva à mão.
@@ -84,6 +92,7 @@ O segundo só repassa ao primeiro (sem o `seedgrid-ai` no PATH, ele imprime o co
 - **Quando regravar.** A cada fase fechada, **depois** do `fase <f> --curto`, e no fim do plano, depois do `resumo --curto` e antes de fechar a fase FIM. A regravação é por inteiro; o `.xlsx` vai para o git. Com a planilha gravada, a linha `- Detalhe:` do `--curto` cita também o link da planilha.
 - **Módulo e linguagem (perfil `plataforma`).** Quem desenvolve a plataforma usa `--perfil plataforma` e `--planos`; o módulo vem do `Custo-de:` da tarefa ou do primeiro caminho do `escreve`, e a linguagem do papel, pelo `mapa-custo.json` do toolkit, que o projeto ajusta em `.ai/local/mapa-custo.json` (objetos mesclam, listas substituem). O que não casa vai para `(sem módulo)` ou `Transversal`, com aviso.
 - **Quebra de tarefa.** Tarefa que escreve em mais de um módulo de código é quebrada, uma por módulo; a exceção é o bump em cascata, com a linha `- Custo-de: <módulo de origem>`. O `controle.mjs` só **avisa** (nunca reprova) da tarefa aberta que descumpre a regra.
+- **Coordenação geral na planilha.** Ela aparece à parte no Resumo (`fora do total`, `Não somada`) e vem de **um único JSON**, o `resumo` mais recente. Antes de consolidar, rode o `resumo` de todos os planos com as **mesmas** opções `--coordenacao`, `--por-resposta` e `--planos`; se divergirem, o `consolidar` avisa.
 - **Limitação.** Sem tabela dinâmica: a Tabela `Custos` serve de fonte para criar uma no Excel e a aba Agente x Módulo traz a matriz pronta. Não há limite de peso por dependência: o toolkit escreve o `.xlsx` sem biblioteca e sem dependência nova.
 
 ## Tabela de preços
@@ -93,7 +102,7 @@ Desde o P231 (2026-12-09), o preço dos modelos Claude **vem do toolkit**: o `se
 
 ## O que o número não é
 - É **estimativa** pela tabela local, não a fatura do fornecedor.
-- Uma sessão que toca vários planos ou várias tarefas precisa de `--janela` por tarefa; sem isso, o uso fica sem tarefa. A coordenação só entra no total com `--coordenacao`.
+- Uma sessão que toca vários planos ou várias tarefas precisa de `--janela` por tarefa; sem isso, o uso fica sem tarefa. A coordenação só entra no total quando o plano tem `sessoes-coordenacao` (e `--planos` aponta para os planos) ou com `--coordenacao` / `--por-resposta`.
 - Subagentes do Codex, se existirem, não são ligados à tarefa (a confirmar). A escrita de cache do Codex foi sempre zero na amostra.
 - O relatório lê só os **campos de uso** (modelo, data e tokens); nunca lê nem grava conteúdo de conversa.
 
