@@ -28,6 +28,14 @@
 //   --coordenacao P1[.F1]=<inicio>,<fim>   (repetivel) atribui a coordenacao do plano (ou da fase) o uso SEM MARCA fora de
 //                           subagente nessa janela; preenche a linha "Coordenacao" de "## Por papel" (sempre presente; sem
 //                           coordenacao medida diz "nao medida"), que entra no total como parcela separada. O que sobra sem tarefa e sem janela e a "Coordenacao geral"
+//   --planos <pasta>        (repetivel) pasta de planos (recursiva, inclusive arquivo/) de onde ler os campos `sessoes-coordenacao` e
+//                           `sessoes-liberadas` do cabecalho (P236.F9.T2). Padrao: docs/ai/plans (host). Na plataforma passe o work
+//                           (<work>/planos e <work>/arquivo/planos). Todo o uso das sessoes listadas num plano, fora de subagente marcado, vira a
+//                           coordenacao desse plano, sem --sessao. Sessao com liberacao do dono (ou em mais de um plano) e "mista": nao entra
+//                           inteira; usa o recurso (--coordenacao por horario e a atribuicao por resposta). Sem o campo, nada muda
+//   --por-resposta          recurso para sessoes antigas, sem o campo: a resposta da sessao principal (Claude Code) que acionou um agente
+//                           marcado P<n>.F<f>.T<t> vai para a coordenacao do plano n (so a resposta que acionou o agente). Nas sessoes mistas
+//                           vale sem a opcao. Vem depois de --coordenacao (o horario explicito vence) e do campo
 //   --gravar                aceito por compatibilidade; gravar em docs/ai/custos/ (com INDEX.md) e' o padrao desde o P231
 //   --destino <pasta>       grava o relatorio e o INDEX.md nessa pasta (relativa a pasta atual); sem a opcao, docs/ai/custos/
 //   --sem-gravar            so imprime, nao grava nada (vence --gravar e --destino)
@@ -44,10 +52,10 @@
 // (ou .D<n> para decisao do dono; fase 0, 1, 2b, ..., FIM); Codex: a marca esta no
 // titulo da sessao; generico: coluna `tarefa`. Uso deduplicado (Claude: message.id; Codex: diferenca entre totais acumulados).
 import { spawnSync } from 'node:child_process';
-import { accessSync, constants, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { delimiter, extname, join, resolve } from 'node:path';
+import { accessSync, constants, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { basename, delimiter, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { TIPOS, zero, coletarClaude, coletarCodex, coletarGenerico, pastaDeTranscritos, pastaDoCodex, tokensDoUso, lerRequisicoes, usoDoRollout, lerCsv, chaveFase, valorFase, rotuloFase, compararFase } from './leitores.mjs';
+import { MARCA, TIPOS, zero, coletarClaude, coletarCodex, coletarGenerico, pastaDeTranscritos, pastaDoCodex, tokensDoUso, lerRequisicoes, usoDoRollout, lerCsv, chaveFase, valorFase, rotuloFase, compararFase } from './leitores.mjs';
 
 export { TIPOS, zero, tokensDoUso, lerRequisicoes, pastaDeTranscritos, chaveFase, valorFase, rotuloFase, compararFase };
 /** Compatibilidade: leitor do Claude Code. */
@@ -92,6 +100,186 @@ export function aplicarCoordenacao(regs, janelas) {
     if (j) r.coordenacao = { plano: j.plano, fase: j.fase };
   }
   return regs;
+}
+
+// ───────────── Sessoes de coordenacao (P236.F9.T2; D3, D14, D16) ─────────────
+
+/** "[a, b]" -> ['a','b'] (lista em linha do cabecalho); qualquer outra forma = lista vazia. */
+function listaEmLinha(valor) {
+  const m = /^\[\s*(.*?)\s*\](?:\s+#.*)?$/.exec(String(valor).trim());
+  if (!m || m[1] === '') return [];
+  return m[1].split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
+}
+
+/** Campos `sessoes-coordenacao` e `sessoes-liberadas` (`id@AAAA-MM-DD`) do cabecalho de um plano. So le o cabecalho; nunca o corpo. */
+export function lerCamposDeSessao(texto) {
+  const ls = String(texto).replace(/^\uFEFF/, '').split(/\r?\n/);
+  const out = { coordenacao: [], liberadas: [] };
+  if (ls[0] !== '---') return out;
+  for (let i = 1; i < ls.length && ls[i] !== '---'; i++) {
+    const m = /^(sessoes-coordenacao|sessoes-liberadas):\s*(.*)$/.exec(ls[i]);
+    if (!m) continue;
+    if (m[1] === 'sessoes-coordenacao') out.coordenacao.push(...listaEmLinha(m[2]));
+    else out.liberadas.push(...listaEmLinha(m[2]).map((x) => x.split('@')[0]));
+  }
+  return out;
+}
+
+const IGNORA_PASTA = new Set(['node_modules', '.git']);
+function planosEm(dir, acc) {
+  for (const nome of readdirSync(dir).sort()) {
+    if (IGNORA_PASTA.has(nome)) continue;
+    const arq = join(dir, nome);
+    let st; try { st = statSync(arq); } catch { continue; }
+    if (st.isDirectory()) planosEm(arq, acc);
+    else if (/^P\d+[-.].*\.md$/i.test(nome)) acc.push(arq);
+  }
+}
+
+/**
+ * Le os planos das pastas (recursivo, inclusive arquivo/: o custo de plano fechado tambem conta) e junta, por numero de plano,
+ * as sessoes de coordenacao e as liberadas. Devolve { planos: Map<numero, { coordenacao:Set, liberadas:Set }>, avisos }.
+ * `obrigatorias`: pasta pedida com --planos que nao existe vira aviso (a padrao ausente e normal).
+ */
+export function lerSessoesDosPlanos(pastas, obrigatorias = []) {
+  const planos = new Map(); const avisos = [];
+  for (const pasta of pastas) {
+    if (!existsSync(pasta) || !statSync(pasta).isDirectory()) { if (obrigatorias.includes(pasta)) avisos.push(`pasta de --planos nao existe: ${pasta}`); continue; }
+    const arquivos = []; planosEm(pasta, arquivos);
+    for (const arq of arquivos.sort()) {
+      let texto; try { texto = readFileSync(arq, 'utf8'); } catch { avisos.push(`plano ilegivel, ignorado: ${arq}`); continue; }
+      const c = lerCamposDeSessao(texto);
+      if (!c.coordenacao.length && !c.liberadas.length) continue;
+      const n = Number(/^P(\d+)/i.exec(basename(arq))[1]);
+      if (!planos.has(n)) planos.set(n, { coordenacao: new Set(), liberadas: new Set() });
+      for (const id of c.coordenacao) planos.get(n).coordenacao.add(id);
+      for (const id of c.liberadas) planos.get(n).liberadas.add(id);
+    }
+  }
+  return { planos, avisos };
+}
+
+/**
+ * Classifica as sessoes: dono (plano que a lista em `sessoes-coordenacao`) e "mista" (liberacao do dono em algum plano, ou listada em mais de
+ * um plano). Sessao mista nunca entra inteira num plano: usa o recurso. Devolve { donos: Map<sessao, numero[]>, mistas: Set<sessao> }.
+ */
+export function classificarSessoes(planos) {
+  const donos = new Map(); const mistas = new Set();
+  for (const [n, p] of [...planos.entries()].sort((a, b) => a[0] - b[0])) {
+    for (const id of p.coordenacao) donos.set(id, [...(donos.get(id) || []), n]);
+    for (const id of p.liberadas) mistas.add(id);
+  }
+  for (const [id, ns] of donos) if (ns.length > 1) mistas.add(id);
+  return { donos, mistas };
+}
+
+/**
+ * Desempate da mensagem copiada entre sessoes (o leitor traz `copias`, as sessoes onde ela apareceu, ordenadas): ela fica com a sessao
+ * DONA (pelo campo `sessoes-coordenacao`) do plano da marca; sem marca, com a primeira sessao dona, nao mista, em ordem de id; sem dona, com a de
+ * menor id (a que o leitor ja escolheu). Deterministico: nao depende da ordem de leitura nem de readdir.
+ */
+export function escolherSessaoDona(regs, { donos, mistas }) {
+  for (const r of regs) {
+    if (!r.copias) continue;
+    const donaDe = (s) => donos.get(s) || [];
+    let escolhida;
+    if (r.plano !== null && r.plano !== undefined) escolhida = r.copias.find((s) => donaDe(s).includes(r.plano) && !mistas.has(s));
+    if (!escolhida) escolhida = r.copias.find((s) => donaDe(s).length === 1 && !mistas.has(s));
+    if (escolhida) r.sessao = escolhida;
+  }
+  return regs;
+}
+
+/**
+ * Atribui a coordenacao do plano dono todo o uso das sessoes do campo, fora de subagente marcado (inclui subagente sem marca da sessao).
+ * Nao desfaz o que o horario (--coordenacao) ja atribuiu. Marca `coordenacao.origem = 'sessao'`. Sessao mista fica de fora.
+ */
+export function aplicarSessoes(regs, { donos, mistas }) {
+  for (const r of regs) {
+    if (r.tarefa || r.coordenacao || !r.sessao) continue;
+    const ns = donos.get(String(r.sessao));
+    if (!ns || ns.length !== 1 || mistas.has(String(r.sessao))) continue;
+    r.coordenacao = { plano: ns[0], fase: null, origem: 'sessao' };
+  }
+  return regs;
+}
+
+/**
+ * Respostas da sessao principal que acionaram um agente marcado (Agent/Task com description P<n>.F<f>.T<t>): Map<timestamp, plano>.
+ * A resposta do transcrito e uma linha por bloco, todas com o mesmo message.id e instantes proximos; o registro de uso guarda o
+ * instante de uma delas, entao o mapa cobre TODOS os instantes do mesmo id (deduplicado por id de mensagem). Varios agentes na mesma
+ * resposta: vale o primeiro marcado. Le so o nome da ferramenta e a marca do description; nunca o texto da conversa.
+ */
+export function respostasComMarca(arquivo) {
+  let texto; try { texto = readFileSync(arquivo, 'utf8'); } catch { return new Map(); }
+  const msgs = new Map();
+  for (const linha of texto.split('\n')) {
+    if (!linha.includes('"assistant"')) continue;
+    let o; try { o = JSON.parse(linha); } catch { continue; }
+    if (o?.type !== 'assistant' || !o.message) continue;
+    const id = o.message.id || o.requestId || o.uuid;
+    if (!id) continue;
+    if (!msgs.has(id)) msgs.set(id, { plano: null, tempos: new Set(), tokens: tokensDoUso(o.message.usage) });
+    const m = msgs.get(id);
+    m.tempos.add(String(o.timestamp || ''));
+    if (m.plano === null && Array.isArray(o.message.content)) {
+      for (const b of o.message.content) {
+        if (b?.type !== 'tool_use' || !['Agent', 'Task'].includes(b.name)) continue;
+        const x = MARCA.exec(String(b.input?.description || ''));
+        if (x) { m.plano = Number(x[1]); break; }
+      }
+    }
+  }
+  // Chave = instante + tokens (o registro de uso nao guarda o id). Duas respostas na mesma chave com marcas diferentes (ou uma sem marca)
+  // sao ambiguas: nenhuma e atribuida (nunca uma sobrescreve a outra).
+  const porChave = new Map();
+  for (const m of msgs.values()) {
+    if (!m.tokens) continue;
+    for (const t of m.tempos) {
+      const k = chaveResposta(t, m.tokens);
+      if (!porChave.has(k)) porChave.set(k, new Set());
+      porChave.get(k).add(m.plano);
+    }
+  }
+  const out = new Map();
+  for (const [k, planos] of porChave) if (planos.size === 1 && !planos.has(null)) out.set(k, [...planos][0]);
+  return out;
+}
+
+/** Chave de uma resposta no mapa de `respostasComMarca`: instante + os cinco tipos de token. */
+export function chaveResposta(timestamp, tokens) {
+  return `${timestamp}|${TIPOS.map((t) => tokens[t]).join(',')}`;
+}
+
+/**
+ * Atribuicao por resposta (recurso): a resposta da sessao principal do Claude Code que acionou agente marcado P<n>... vai para a
+ * coordenacao do plano n. So registros ainda sem tarefa, sem coordenacao e fora de subagente; `elegivel(sessao)` diz em quais sessoes vale.
+ * `pastas`: pastas de transcritos onde procurar <sessao>.jsonl. Marca `coordenacao.origem = 'resposta'`.
+ */
+export function aplicarPorResposta(regs, { pastas, elegivel }) {
+  const cache = new Map();
+  const marcasDe = (sessao) => {
+    if (!cache.has(sessao)) {
+      const arq = pastas.map((p) => join(p, `${sessao}.jsonl`)).find((a) => existsSync(a));
+      cache.set(sessao, arq ? respostasComMarca(arq) : new Map());
+    }
+    return cache.get(sessao);
+  };
+  for (const r of regs) {
+    if (r.tarefa || r.subagente || r.coordenacao || r.ferramenta !== 'claude-code' || !r.sessao || !elegivel(String(r.sessao))) continue;
+    const plano = marcasDe(String(r.sessao)).get(chaveResposta(r.timestamp, r.tokens));
+    if (plano !== undefined) r.coordenacao = { plano, fase: null, origem: 'resposta' };
+  }
+  return regs;
+}
+
+/** Sessoes do plano para o relatorio: { campo: ids da lista nao mistos, mistas: ids mistos do plano }. null se o plano nao tem nenhuma. */
+export function sessoesDoPlano(plano, planos, { mistas }) {
+  const p = planos.get(plano);
+  if (!p) return null;
+  const campo = [...p.coordenacao].filter((id) => !mistas.has(id)).sort();
+  const mi = [...new Set([...p.coordenacao, ...p.liberadas])].filter((id) => mistas.has(id)).sort();
+  return campo.length || mi.length ? { campo, mistas: mi } : null;
 }
 
 /**
@@ -163,7 +351,7 @@ export function agregar(regs, tabela, plano, fase = null, { papel = false } = {}
   for (const r of regs) {
     const doPlano = r.plano === plano && (faseK === null || chaveFase(r.fase) === faseK);
     const { valor, moeda, aviso } = precificar(r, tabela);
-    if (papel && !r.tarefa && !r.subagente && r.coordenacao && r.coordenacao.plano === plano) {
+    if (papel && !r.tarefa && (!r.subagente || r.coordenacao?.origem === 'sessao') && r.coordenacao && r.coordenacao.plano === plano) {
       const cf = r.coordenacao.fase;
       if (faseK === null || (cf !== null && chaveFase(cf) === faseK)) {
         const k = cf === null ? '' : chaveFase(cf);
@@ -175,7 +363,8 @@ export function agregar(regs, tabela, plano, fase = null, { papel = false } = {}
     }
     if (aviso && doPlano) { if (!semPreco.has(r.modelo)) semPreco.set(r.modelo, new Set()); semPreco.get(r.modelo).add(r.timestamp.slice(0, 10) || 'data desconhecida'); }
     if (!doPlano) {
-      if (r.plano === null && fase === null) somarEm(r.subagente ? semTarefa.subagentes : semTarefa.principal, r.tokens, valor, moeda);
+      const alheia = r.coordenacao && r.coordenacao.plano !== plano; // coordenacao de OUTRO plano (campo, resposta ou horario): nao e "geral"
+      if (r.plano === null && fase === null && !alheia) somarEm(r.subagente ? semTarefa.subagentes : semTarefa.principal, r.tokens, valor, moeda);
       continue;
     }
     const chave = `${r.tarefa}|${r.ferramenta}|${r.papel}|${r.modelo}`;
@@ -267,6 +456,11 @@ export function relatorio(ag, { plano, fase, raiz = '.', data = '' }) {
   }
   L.push('', `**Total do plano:** entrada ${fmtTokens(ag.total.tokens.entrada)} · saída ${fmtTokens(ag.total.tokens.saida)} · cache lido ${fmtTokens(ag.total.tokens.cache_lido)} · cache criado ${fmtTokens(criado(ag.total))} · valor ${fmtValor(ag.total)}${ag.total.parcial ? ' — total PARCIAL: faltou preço' : ''}`);
   if (ag.porPapel) L.push('', ag.coordenacao.total.requisicoes > 0 ? `Tarefas: ${fmtValor(ag.totalTarefas)} + coordenação: ${fmtValor(ag.coordenacao.total)} = ${fmtValor(ag.total)}.` : `Tarefas: ${fmtValor(ag.totalTarefas)} + coordenação: não medida.`);
+  if (ag.coordenacao?.sessoes) {
+    const s = ag.coordenacao.sessoes;
+    if (s.campo.length) L.push('', `Sessões de coordenação do plano (campo sessoes-coordenacao): ${s.campo.join(', ')}.`);
+    if (s.mistas.length) L.push('', `Sessões mistas (liberação do dono; coordenação só por horário e por resposta): ${s.mistas.join(', ')}.`);
+  }
   if (ag.coordenacao?.geral && ag.coordenacao.geral.requisicoes > 0 && ag.coordenacao.total.requisicoes > 0) L.push('', `Coordenação geral (fora do total): ${ag.coordenacao.geral.requisicoes} requisições, entrada ${fmtTokens(ag.coordenacao.geral.tokens.entrada)}, saída ${fmtTokens(ag.coordenacao.geral.tokens.saida)}, valor ${fmtValor(ag.coordenacao.geral)}.`);
   const resto = (g) => `${g.requisicoes} requisições, saída ${fmtTokens(g.tokens.saida)}, cache lido ${fmtTokens(g.tokens.cache_lido)}`;
   if (ag.semTarefa.principal.requisicoes > 0) L.push('', `Uso sem tarefa atribuída, fora de subagente (fora das somas acima; use --janela e --sessao, ou a marca no título da sessão do Codex): ${resto(ag.semTarefa.principal)}.`);
@@ -312,7 +506,7 @@ export function blocoCusto(ag, { fase, janelas = [], plano, detalhe = null, plan
   const L = [`${rotulo} ${fmtCurto(ag.total)} (tarefas ${fmtCurto(ag.totalTarefas)} · coordenação ${medida ? fmtCurto(ag.coordenacao.total) : 'não medida'})`];
   L.push(`- Por papel: ${ag.porPapel.length ? ag.porPapel.map((p) => `${p.papel} ${fmtCurto(p)}`).join(' · ') : 'sem uso marcado'}`);
   const j = medida ? textoJanela(janelas, plano, fase === null ? null : chaveFase(fase)) : '';
-  L.push(medida ? `- Coordenação: ${fmtCurto(ag.coordenacao.total)} (sessão principal${j ? `; janela ${j}` : ''})` : '- Coordenação: não medida');
+  L.push(medida ? `- Coordenação: ${fmtCurto(ag.coordenacao.total)} (sessão principal${ag.coordenacao.sessoes?.campo.length ? `; sessões ${ag.coordenacao.sessoes.campo.map((x) => x.slice(0, 8)).join(', ')}` : ''}${j ? `; janela ${j}` : ''})` : '- Coordenação: não medida');
   if (detalhe) L.push(`- Detalhe: [${detalhe.nome}](${detalhe.href})${planilha ? ` · planilha: [${planilha.nome}](${planilha.href})` : ''}`);
   return L.join('\n') + '\n';
 }
@@ -399,12 +593,12 @@ export function coletarFontes(opt, cwd, home = undefined) {
 
 export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) => process.stdout.write(s), erro = (s) => process.stderr.write(s), executar = executarCli, localizar = acharCli } = {}) {
   if (argv[0] === 'consolidar') return repassarConsolidar(argv.slice(1), { executar, localizar, cwd, erro });
-  const pos = []; const opt = { transcritos: [], janela: [], fonte: [], projeto: [], coordenacao: [] };
+  const pos = []; const opt = { transcritos: [], janela: [], fonte: [], projeto: [], coordenacao: [], planos: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--json' || a === '--gravar' || a === '--sem-gravar' || a === '--curto') opt[a.slice(2)] = true;
+    if (a === '--json' || a === '--gravar' || a === '--sem-gravar' || a === '--curto' || a === '--por-resposta') opt[a.slice(2)] = true;
     else if (['--precos', '--sessao', '--codex', '--destino'].includes(a)) opt[a.slice(2)] = argv[++i];
-    else if (['--transcritos', '--janela', '--fonte', '--projeto', '--coordenacao'].includes(a)) opt[a.slice(2)].push(argv[++i]);
+    else if (['--transcritos', '--janela', '--fonte', '--projeto', '--coordenacao', '--planos'].includes(a)) opt[a.slice(2)].push(argv[++i]);
     else pos.push(a);
   }
   const plano = pos[0] ? planoNumero(pos[0]) : null;
@@ -413,24 +607,36 @@ export function main(argv, { cwd = process.cwd(), home = undefined, saida = (s) 
   const mt = modo === 'tarefa' && pos[2] ? /^P(\d+)\.(FIM|F\d+[a-zA-Z]?)\.([TD])(\d+)$/.exec(pos[2]) : null;
   const tarefaId = mt && Number(mt[1]) === plano ? `P${mt[1]}.${rotuloFase(mt[2])}.${mt[3]}${mt[4]}` : null;
   if (plano === null || !['resumo', 'fase', 'tarefa'].includes(modo) || (modo === 'fase' && fase === null) || (modo === 'tarefa' && tarefaId === null)) {
-    erro('uso: custo.mjs <plano> resumo | <plano> fase <fase: 1, F1, 3b, FIM> | <plano> tarefa <P1.F1.T1> [--curto] [--fonte claude-code|codex|json:arq|csv:arq] [--transcritos pasta (repetivel)] [--codex pasta] [--projeto pasta] [--precos arquivo] [--sessao id] [--janela P1.F1.T1=ini,fim (ou P1.FIM.T1, P1.F0.D2)] [--coordenacao P1[.F1]=ini,fim] [--destino pasta] [--sem-gravar] [--curto] [--json]\n');
+    erro('uso: custo.mjs <plano> resumo | <plano> fase <fase: 1, F1, 3b, FIM> | <plano> tarefa <P1.F1.T1> [--curto] [--fonte claude-code|codex|json:arq|csv:arq] [--transcritos pasta (repetivel)] [--codex pasta] [--projeto pasta] [--precos arquivo] [--sessao id] [--janela P1.F1.T1=ini,fim (ou P1.FIM.T1, P1.F0.D2)] [--coordenacao P1[.F1]=ini,fim] [--planos pasta (repetivel)] [--por-resposta] [--destino pasta] [--sem-gravar] [--curto] [--json]\n');
     return 2;
   }
   if (opt.curto && modo === 'fase' && chaveFase(fase) === 'FIM') {
     erro('o custo do plano sai com `resumo --curto`; a fase FIM não tem custo próprio\n');
     return 2;
   }
-  let regs; let avisosLeitura;
+  let regs; let avisosLeitura; let sessoes = null; let infoSessoes = null; let avisosSessoes = [];
   try {
     ({ regs, avisos: avisosLeitura } = coletarFontes(opt, cwd, home));
     if (opt.sessao) regs = regs.filter((r) => String(r.sessao).startsWith(opt.sessao));
     regs = aplicarJanelas(regs, opt.janela.map(lerJanela));
     regs = aplicarCoordenacao(regs, opt.coordenacao.map(lerCoordenacao));
+    const pastasPlanos = opt.planos.length ? opt.planos.map((p) => resolve(cwd, p)) : [join(cwd, 'docs', 'ai', 'plans')];
+    const lidos = lerSessoesDosPlanos(pastasPlanos, opt.planos.map((p) => resolve(cwd, p)));
+    avisosSessoes = lidos.avisos;
+    if (lidos.planos.size > 0) {
+      infoSessoes = classificarSessoes(lidos.planos);
+      regs = aplicarSessoes(escolherSessaoDona(regs, infoSessoes), infoSessoes);
+      const pastasTranscritos = (opt.transcritos.length ? opt.transcritos : [pastaDeTranscritos(cwd, home)]).map((p) => resolve(p));
+      regs = aplicarPorResposta(regs, { pastas: pastasTranscritos, elegivel: (s) => infoSessoes.mistas.has(s) });
+      sessoes = sessoesDoPlano(plano, lidos.planos, infoSessoes);
+    }
+    if (opt['por-resposta']) regs = aplicarPorResposta(regs, { pastas: (opt.transcritos.length ? opt.transcritos : [pastaDeTranscritos(cwd, home)]).map((p) => resolve(p)), elegivel: () => true });
   } catch (e) { erro(`${e.message}\n`); return 2; }
   const tabela = opt.precos ? lerTabelaDePrecos(opt.precos) : lerTabelaCombinada(cwd);
   const ag = agregar(regs, tabela, plano, fase, { papel: true });
   if (!tabela) ag.avisos.unshift(`tabela de preços ausente ou ilegível (${opt.precos || '.ai/local/precos-de-modelo.json e .ai/cache/precos-sugeridos.json'}); mostrando só tokens`);
-  ag.avisos.unshift(...avisosLeitura);
+  ag.avisos.unshift(...avisosLeitura, ...avisosSessoes);
+  if (sessoes) ag.coordenacao.sessoes = sessoes;
   const data = new Date().toISOString().slice(0, 10);
   if (modo === 'tarefa') { saida(linhaCustoTarefa(ag, tarefaId) + '\n'); return 0; } // uma linha para o plano: nao grava relatorio
   const texto = relatorio(ag, { plano, fase, raiz: cwd, data });

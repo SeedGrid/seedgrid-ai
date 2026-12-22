@@ -66,8 +66,11 @@ export function tokensDoUso(u) {
   return { entrada: n(u.input_tokens), saida: n(u.output_tokens), cache_lido: n(u.cache_read_input_tokens), cache_criado_5m: c5, cache_criado_1h: c1 };
 }
 
-/** Le um .jsonl do Claude Code e devolve requisicoes deduplicadas por message.id: so modelo, instante e tokens. */
-export function lerRequisicoes(arquivo, globais = null) {
+/**
+ * Le um .jsonl do Claude Code e devolve requisicoes deduplicadas por message.id: id, modelo, instante e tokens.
+ * `aoRepetir(id)` (opcional) e chamado quando o id ja estava em `globais` (copia em outro arquivo ou linha repetida do mesmo).
+ */
+export function lerRequisicoes(arquivo, globais = null, aoRepetir = null) {
   const vistos = new Map();
   let texto;
   try { texto = readFileSync(arquivo, 'utf8'); } catch { return []; }
@@ -80,8 +83,8 @@ export function lerRequisicoes(arquivo, globais = null) {
     if (!tokens) continue;
     const id = o.message.id || o.requestId || o.uuid;
     if (!id) continue;
-    if (globais) { if (globais.has(id)) continue; globais.add(id); } // sessao retomada repete respostas em outro arquivo
-    vistos.set(id, { modelo: String(o.message.model || 'desconhecido'), timestamp: String(o.timestamp || ''), tokens });
+    if (globais) { if (globais.has(id)) { if (aoRepetir) aoRepetir(id); continue; } globais.add(id); } // sessao retomada repete respostas em outro arquivo
+    vistos.set(id, { id, modelo: String(o.message.model || 'desconhecido'), timestamp: String(o.timestamp || ''), tokens });
   }
   return [...vistos.values()];
 }
@@ -94,24 +97,30 @@ export function pastaDeTranscritos(cwd, home = homedir()) {
 /**
  * Percorre sessoes e subagentes do Claude Code e devolve os registros (sem preco).
  * Aceita uma pasta ou uma lista; o Set de ids e compartilhado entre elas (a mesma resposta em duas pastas conta uma vez).
+ * Leitura em ordem DETERMINISTICA (pastas, sessoes e subagentes ordenados por nome): a copia que fica e a da sessao de menor id.
+ * Registro cuja mensagem apareceu em mais de uma sessao traz `copias`: as sessoes (ordenadas) onde apareceu; o chamador pode escolher
+ * outra dona (o custo.mjs escolhe a sessao dona do plano, pelo campo `sessoes-coordenacao`). Sem copia em outra sessao, nao ha o campo.
  */
 export function coletarClaude(pastas, globais = new Set()) {
   const regs = [];
   // Ordem estavel: caminho resolvido, sem repeticao; a ordem na linha de comando nao muda total nem a copia que ganha.
   const existentes = [...new Set((Array.isArray(pastas) ? pastas : [pastas]).map((p) => resolve(p)))].sort().filter((p) => existsSync(p));
-  const nomesDe = new Map(existentes.map((p) => [p, readdirSync(p)]));
+  const nomesDe = new Map(existentes.map((p) => [p, readdirSync(p).sort()]));
+  const copias = new Map(); // message.id -> Set de sessoes onde a mensagem apareceu
+  const viu = (id, sessao) => { if (!copias.has(id)) copias.set(id, new Set()); copias.get(id).add(sessao); };
   // Subagentes primeiro (em todas as pastas): se a mesma resposta aparece no pai e no subagente, fica com a tarefa.
   for (const pasta of existentes) {
     for (const nome of nomesDe.get(pasta)) {
       const sub = join(pasta, nome, 'subagents');
       if (nome.endsWith('.jsonl') || !existsSync(sub)) continue;
-      for (const f of readdirSync(sub)) {
+      for (const f of readdirSync(sub).sort()) {
         if (!f.endsWith('.jsonl')) continue;
         const agente = basename(f, '.jsonl');
         let meta = {};
         try { meta = JSON.parse(readFileSync(join(sub, `${agente}.meta.json`), 'utf8')); } catch { /* subagente sem meta: fica sem tarefa */ }
         const marca = marcaDe(MARCA.exec(String(meta.description || '')));
-        for (const r of lerRequisicoes(join(sub, f), globais)) {
+        for (const r of lerRequisicoes(join(sub, f), globais, (id) => viu(id, nome))) {
+          viu(r.id, nome);
           regs.push({ ferramenta: 'claude-code', ...r, ...marca, papel: String(meta.agentType || 'subagente'), subagente: true, origem: agente, sessao: nome });
         }
       }
@@ -121,10 +130,16 @@ export function coletarClaude(pastas, globais = new Set()) {
     for (const nome of nomesDe.get(pasta)) {
       if (!nome.endsWith('.jsonl')) continue;
       const sessao = basename(nome, '.jsonl');
-      for (const r of lerRequisicoes(join(pasta, nome), globais)) {
+      for (const r of lerRequisicoes(join(pasta, nome), globais, (id) => viu(id, sessao))) {
+        viu(r.id, sessao);
         regs.push({ ferramenta: 'claude-code', ...r, ...semMarca(), papel: 'sessao-principal', subagente: false, origem: sessao, sessao });
       }
     }
+  }
+  for (const r of regs) {
+    const c = copias.get(r.id);
+    if (c && c.size > 1) r.copias = [...c].sort();
+    delete r.id;
   }
   return regs;
 }

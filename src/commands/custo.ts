@@ -29,7 +29,7 @@ interface NoResumo extends Grupo {
 interface LinhaDados {
   modulo: string;
   linguagem: string;
-  plano: number;
+  plano: number | null;
   fase: string;
   tarefa: string;
   agente: string;
@@ -53,6 +53,8 @@ export interface ModeloCusto {
   dados: LinhaDados[];
   resumo: NoResumo[];
   total: Grupo;
+  /** Coordenação geral (D3): fora do total e da árvore; a planilha a mostra à parte. */
+  geral?: { linhas: LinhaDados[]; grupo: Grupo; plano: number; data: string } | null;
   matriz: { agentes: string[]; colunas: string[]; valor: Record<string, Record<string, Record<string, number>>>; saida: Record<string, Record<string, number>> };
   fontes: { plano: number; fase: string | null; data: string; arquivo: string }[];
   avisos: string[];
@@ -118,6 +120,16 @@ function abaResumo(m: ModeloCusto): Aba {
     linhas.push({ c, outline: no.nivel });
   });
   linhas.push(null);
+  if (m.geral) {
+    // Bloco SEPARADO, depois da árvore e do total: valores fixos (sem SUBTOTAL), fora do intervalo que o Total geral soma.
+    const g = m.geral.grupo;
+    const c: Celula[] = [negrito('Coordenação geral (fora do total)'), negrito('Não somada')];
+    for (let k = 0; k < nNumeros; k++) { const v = valorDe(g, k); c.push(v === undefined ? { v: null } : { v, e: { fmt: fmt(k) } }); }
+    if (g.parcial) c[colObs] = { v: 'parcial: faltou preço' };
+    linhas.push({ c });
+    linhas.push({ c: [{ v: `Origem da Coordenação geral: uso da sessão principal sem plano e sem tarefa, lido do JSON de custo do P${m.geral.plano} (${m.geral.data}); não é somado ao Total geral nem a nenhum plano.` }] });
+    linhas.push(null);
+  }
   for (const a of m.avisos) linhas.push({ c: [{ v: `Aviso: ${a}` }] });
   return { nome: ABA_RESUMO, linhas, larguras: [46, 12, 16, 16, 16, 16, ...moedas.map(() => 16), 28], congelarPrimeiraLinha: true };
 }

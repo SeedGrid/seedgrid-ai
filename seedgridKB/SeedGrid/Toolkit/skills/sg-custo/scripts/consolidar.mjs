@@ -18,6 +18,7 @@ export const COLUNAS_DADOS = ['Módulo ou produto', 'Linguagem', 'Plano', 'Fase'
 export const TRANSVERSAL = 'Transversal';
 export const COORDENACAO = 'Coordenação';
 const SEM_PLANO = '(plano)';
+export const COORDENACAO_GERAL = 'Coordenação geral';
 
 const ARQUIVO = /^P(\d+)(?:-(FIM|F\d+[a-zA-Z]?))?-custo-(\d{4}-\d{2}-\d{2})\.json$/;
 const r8 = (n) => Math.round(n * 1e8) / 1e8;
@@ -259,21 +260,24 @@ export function criarResolvedor({ mapa, planos }) {
   };
 }
 
+/** Empilha em `out` as linhas de Dados de um grupo: uma por moeda (os tokens só na primeira). */
+function empilhar(out, base, grupo, data) {
+  const t = tokensDe(grupo.tokens);
+  const moedas = Object.keys(grupo.valores || {}).sort();
+  const v = moedas.length ? moedas : [null];
+  v.forEach((m, i) => out.push({
+    ...base,
+    entrada: i === 0 ? t.entrada : 0, saida: i === 0 ? t.saida : 0, cache_lido: i === 0 ? t.cache_lido : 0, cache_criado: i === 0 ? t.cache_criado : 0,
+    valor: m === null ? null : r8(grupo.valores[m]), moeda: m === null ? '' : m,
+    parcial: Boolean(grupo.parcial), data,
+  }));
+}
+
 /** Uma linha de Dados por tarefa x agente x modelo x ferramenta (e por moeda, se houver mais de uma). */
 function linhasDeDados(fonte, { perfil, produto, resolver, avisos }) {
   const out = [];
   const plano = fonte.plano;
-  const empilha = (base, grupo) => {
-    const t = tokensDe(grupo.tokens);
-    const moedas = Object.keys(grupo.valores || {}).sort();
-    const v = moedas.length ? moedas : [null];
-    v.forEach((m, i) => out.push({
-      ...base,
-      entrada: i === 0 ? t.entrada : 0, saida: i === 0 ? t.saida : 0, cache_lido: i === 0 ? t.cache_lido : 0, cache_criado: i === 0 ? t.cache_criado : 0,
-      valor: m === null ? null : r8(grupo.valores[m]), moeda: m === null ? '' : m,
-      parcial: Boolean(grupo.parcial), data: fonte.data,
-    }));
-  };
+  const empilha = (base, grupo) => empilhar(out, base, grupo, fonte.data);
   const local = (linha, ehCoord) => {
     if (perfil === 'host') return { modulo: produto, linguagem: '' };
     if (ehCoord || chaveFase(linha.fase) === '0') return { modulo: `(P${plano})`, linguagem: TRANSVERSAL };
@@ -292,6 +296,33 @@ function linhasDeDados(fonte, { perfil, produto, resolver, avisos }) {
     if (!c.requisicoes) continue;
     empilha({ ...local({ fase: c.fase }, true), plano, fase: c.fase === null ? SEM_PLANO : rotuloFase(c.fase), tarefa: '(coordenação)', agente: COORDENACAO, modelo: '', ferramenta: '' }, c);
   }
+  return out;
+}
+
+/**
+ * "Coordenação geral" (P236.F9.T2, D3): o uso da sessão principal que não é de nenhum plano nem de nenhuma tarefa, visível e sem rateio.
+ * FICA FORA do total e da árvore da planilha (o guardião da F8.T1 exige total = soma dos `resumo`); o modelo a expõe em `geral`.
+ * Vem do campo `coordenacao.geral` do JSON do plano todo (`resumo`), só quando a coordenação foi medida (sem coordenação medida, o
+ * JSON antigo não ganha linha nova). Como cada JSON de plano repete a mesma sobra, entra UMA só vez: a do JSON mais recente
+ * (empate: o último pelo caminho); JSON que traz valor diferente vira aviso. Devolve { grupo, data, plano } ou null.
+ */
+function escolherGeral(entradas, avisos) {
+  const candidatos = maisRecentes(entradas)
+    .filter((e) => e.fase === null && (e.json.coordenacao?.total?.requisicoes || 0) > 0 && (e.json.coordenacao?.geral?.requisicoes || 0) > 0)
+    .sort((a, b) => cmp(a.data, b.data) || cmp(a.arquivo, b.arquivo));
+  if (!candidatos.length) return null;
+  const e = candidatos[candidatos.length - 1];
+  const g = e.json.coordenacao.geral;
+  const chave = (x) => `${x.requisicoes}|${JSON.stringify(x.tokens)}`;
+  const outros = candidatos.slice(0, -1).filter((c) => chave(c.json.coordenacao.geral) !== chave(g));
+  if (outros.length) avisos.push(`${COORDENACAO_GERAL} lida só do P${e.plano} (${e.data}); os JSON de ${outros.map((c) => `P${c.plano}`).join(', ')} trazem valor diferente e foram ignorados nesta parcela`);
+  return { grupo: g, data: e.data, plano: e.plano };
+}
+
+function linhasDeGeral(geral, { perfil, produto }) {
+  const out = [];
+  const local = perfil === 'host' ? { modulo: produto, linguagem: '' } : { modulo: COORDENACAO_GERAL, linguagem: TRANSVERSAL };
+  empilhar(out, { ...local, plano: null, fase: SEM_PLANO, tarefa: '(coordenação geral)', agente: COORDENACAO, modelo: '', ferramenta: '' }, geral.grupo, geral.data);
   return out;
 }
 
@@ -355,13 +386,15 @@ function montarMatriz(dados, moedas) {
 /**
  * Monta o modelo da planilha. `entradas`: saida de lerCustos. `perfil`: host | plataforma. `produto`: nome do produto (perfil host).
  * `resolver({plano, fase, tarefa, papel}) -> {linguagem, modulo, aviso?}` (perfil plataforma; padrao: resolverPadrao).
- * Total = tarefas + coordenacao (como o `resumo` do custo.mjs); uso sem tarefa e coordenacao geral ficam de fora.
+ * Total = tarefas + coordenacao (como o `resumo` do custo.mjs); uso sem tarefa e a "Coordenacao geral" ficam FORA do total e da arvore
+ * (o total da planilha bate com a soma dos `resumo`; guardiao da F8.T1): a geral sai a parte em `geral` ({ linhas, grupo, plano, data } ou null; a planilha a desenha como bloco depois da arvore, sem somar).
  */
 export function consolidar(entradas, { perfil = 'host', produto = 'produto', resolver = resolverPadrao } = {}) {
   if (!PERFIS.includes(perfil)) throw new Error(`perfil invalido: ${perfil} (host ou plataforma)`);
   const fontes = escolherFontes(entradas);
   const avisos = [];
   const dados = fontes.flatMap((f) => linhasDeDados(f, { perfil, produto, resolver, avisos }));
+  const sobra = escolherGeral(entradas, avisos);
   const niveis = NIVEIS[perfil];
   const ord = (a, b) => {
     for (const n of niveis) { const c = COMPARADORES[n](valorDoNivel(a, n), valorDoNivel(b, n)); if (c) return c; }
@@ -373,7 +406,7 @@ export function consolidar(entradas, { perfil = 'host', produto = 'produto', res
   const total = somaGrupo(dados);
   return {
     perfil, produto, niveis, moedas, colunasDados: COLUNAS_DADOS,
-    dados, resumo: montarResumo(dados, niveis), total, matriz: montarMatriz(dados, moedas),
+    dados, resumo: montarResumo(dados, niveis), total, matriz: montarMatriz(dados, moedas), geral: sobra ? { linhas: linhasDeGeral(sobra, { perfil, produto }), grupo: { tokens: tokensDe(sobra.grupo.tokens), valores: sobra.grupo.valores || {}, parcial: Boolean(sobra.grupo.parcial) }, plano: sobra.plano, data: sobra.data } : null,
     fontes: fontes.map((f) => ({ plano: f.plano, fase: f.fase === null ? null : rotuloFase(f.fase), data: f.data, arquivo: basename(f.arquivo) })),
     avisos: avisos.sort(cmp),
   };
