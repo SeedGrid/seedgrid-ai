@@ -39,6 +39,10 @@
 // Quebra por modulo (P236.F8.T3; aviso, nunca problema; o codigo de saida nao muda): com aidlc >= VERSAO_CUSTO, `checklist`, `status` e `proximas` avisam da tarefa
 // aberta cujo `escreve` tem dois ou mais modulos de codigo pelo mapa do sg-custo (assets/mapa-custo.json + .ai/local/mapa-custo.json; KB/Toolkit nao conta)
 // e que nao tem a linha `- Custo-de:`. Sem o mapa (ou sem a skill sg-custo), o aviso fica desligado em silencio.
+// Uma sessao por plano (P236.F9.T6; D14 (e), D16; aviso, nunca problema; o codigo de saida nao muda): `status`, `checklist` e `proximas` avisam quando o mesmo id
+// de sessao esta no `sessoes-coordenacao` deste plano e de outro plano aberto da mesma pasta de planos (`planos/` do work ou `docs/ai/plans/` do host, com
+// subpastas, fora de arquivo/), salvo sessao "geral" (`scripts/sessoes-gerais.json` na raiz do work; so lido se existir) ou com liberacao
+// (`sessoes-liberadas: [id@data]` em qualquer dos planos). Plano sem o campo nao avisa. Leitura propria do cabecalho (o sessao-plano.mjs importa este arquivo).
 // Marcas de estado (D17; a partir do aidlc VERSAO_CUSTO OU em qualquer plano em que alguma tarefa ja traga uma das linhas): toda tarefa
 // [x] (decisao D<n> nunca e cobrada) precisa das 3 linhas "- Dev:", "- Revisor:" e "- QA:", cada uma "[x] <agente> <evidencia>" ou
 // "n/a <motivo>" ([ ] e [~] = ainda nao feita = problema no [x]); o agente do Revisor tem de ser diferente do agente do Dev (comparado
@@ -69,8 +73,8 @@
 //                                                          ou `node --test <arquivo relativo em tests/ ou build-test/ que exista>`).
 //                                                          --substituir nao troca marca n/a nem marca com outra posterior ja fechada.
 import { randomBytes } from 'node:crypto';
-import { closeSync, existsSync, linkSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
-import { relative, resolve } from 'node:path';
+import { closeSync, existsSync, linkSync, openSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // Aviso de quebra por modulo (P236.F8.T3): reaproveita lerMapa, caminhosDoEscreve e moduloDoCaminho do consolidar.mjs (sg-custo). A importacao
@@ -292,6 +296,88 @@ export function avisosDeModulos(plano, { ids = null, leitura = null } = {}) {
     if (temCustoDe(t.corpo)) continue;
     const mods = modulosDeCodigo(t, l.mapa);
     if (mods.length >= 2) avisos.push(`${t.id}: escreve em ${mods.length} modulos de codigo (${mods.join(', ')}); quebre em uma tarefa por modulo, ou, se for bump em cascata, acrescente "- Custo-de: <modulo de origem>"`);
+  }
+  return avisos;
+}
+
+/** Lista em linha do cabecalho do plano (`chave: [a, b]`); [] se ausente ou fora do formato em linha. Cabecalho = entre os dois `---` iniciais. */
+export function listaDoCabecalho(texto, chave) {
+  const m = /^﻿?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(texto);
+  if (!m) return { itens: [], status: '', numero: null };
+  const cab = m[1];
+  const campo = (k) => new RegExp('^' + k + ':[ \\t]*(.*?)[ \\t]*$', 'm').exec(cab)?.[1] ?? null;
+  const l = campo(chave);
+  const lm = l === null ? null : /^\[\s*(.*?)\s*\](?:\s+#.*)?$/.exec(l);
+  const itens = lm && lm[1] !== '' ? lm[1].split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean) : [];
+  const status = (campo('status') ?? '').replace(/^"(.*)"$/, '$1').replace(/\s+#.*$/, '').trim();
+  const n = campo('numero');
+  return { itens, status, numero: n && /^\d+$/.test(n) ? Number(n) : null };
+}
+
+/** Pasta de planos do arquivo (ancestral `planos` ou `plans`) e a raiz do work/host (onde fica scripts/sessoes-gerais.json). Sem ancestral: a pasta do plano. */
+function pastaDePlanos(arquivo) {
+  let d = dirname(resolve(arquivo));
+  for (let atual = d; ; atual = dirname(atual)) {
+    const nome = basename(atual);
+    if (nome === 'planos' || nome === 'plans') {
+      const pai = dirname(atual);
+      const raiz = nome === 'plans' && basename(pai) === 'ai' && basename(dirname(pai)) === 'docs' ? dirname(dirname(pai)) : pai;
+      return { pasta: atual, raiz, recursivo: true };
+    }
+    if (dirname(atual) === atual) return { pasta: d, raiz: null, recursivo: false };
+  }
+}
+
+function planosDaPasta(dir, recursivo, out = []) {
+  let es; try { es = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  es.sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0)); // ordem estavel em qualquer sistema de arquivos
+  for (const e of es) {
+    if (e.isDirectory()) { if (recursivo && e.name !== 'arquivo') planosDaPasta(join(dir, e.name), true, out); }
+    else if (e.name.endsWith('.md')) out.push(join(dir, e.name));
+  }
+  return out;
+}
+
+const rotuloDePlano = (arq, numero) => (numero !== null ? `P${numero} (${basename(arq)})` : basename(arq));
+
+/**
+ * Avisos (nunca problemas) de sessao de coordenacao em dois planos abertos da mesma pasta (regra: uma sessao de coordenacao por plano).
+ * `gerais` injetavel (teste: lista de ids); o padrao le `scripts/sessoes-gerais.json` da raiz so se o arquivo existir ({"sessoes":["<id>"]} ou lista).
+ */
+export function avisosDeSessoes(arquivo, texto, { gerais = null } = {}) {
+  const eu = listaDoCabecalho(texto, 'sessoes-coordenacao');
+  if (!eu.itens.length) return [];
+  const { pasta, raiz, recursivo } = pastaDePlanos(arquivo);
+  const meu = resolve(arquivo);
+  let ids = gerais;
+  if (!ids) {
+    ids = [];
+    const g = raiz ? join(raiz, 'scripts', 'sessoes-gerais.json') : null;
+    if (g && existsSync(g)) {
+      try {
+        const j = JSON.parse(readFileSync(g, 'utf8').replace(/^﻿/, ''));
+        const l = Array.isArray(j) ? j : Array.isArray(j?.sessoes) ? j.sessoes : [];
+        ids = l.map((x) => (typeof x === 'string' ? x : x?.id)).filter(Boolean);
+      } catch { ids = []; }
+    }
+  }
+  const meusLib = listaDoCabecalho(texto, 'sessoes-liberadas').itens;
+  const outros = [];
+  for (const a of planosDaPasta(pasta, recursivo)) {
+    if (resolve(a) === meu) continue;
+    let t; try { t = readFileSync(a, 'utf8'); } catch { continue; }
+    const c = listaDoCabecalho(t, 'sessoes-coordenacao');
+    if (!c.itens.length || ['concluido', 'abandonado'].includes(c.status)) continue;
+    outros.push({ arq: a, numero: c.numero, coord: c.itens, lib: listaDoCabecalho(t, 'sessoes-liberadas').itens });
+  }
+  const liberada = (id, lib) => lib.some((x) => x.startsWith(id + '@'));
+  const avisos = [];
+  for (const id of eu.itens) {
+    if (ids.includes(id)) continue;
+    const com = outros.filter((o) => o.coord.includes(id));
+    if (!com.length) continue;
+    if (liberada(id, meusLib) || com.some((o) => liberada(id, o.lib))) continue;
+    avisos.push(`sessao ${id} esta no sessoes-coordenacao de dois planos: ${rotuloDePlano(arquivo, eu.numero)} e ${com.map((o) => rotuloDePlano(o.arq, o.numero)).join(', ')}; vale uma sessao de coordenacao por plano (abra outra sessao, ou peca ao dono a liberacao com \`trava-sessao.mjs --liberar\` / marque a sessao como geral em scripts/sessoes-gerais.json)`);
   }
   return avisos;
 }
@@ -989,6 +1075,7 @@ function main(argv) {
     const aDefinir = plano.todas.filter((t) => /<definir/i.test(t.cabecalho + '\n' + t.corpo.join('\n'))).map((t) => t.id);
     if (aDefinir.length) console.error(`[aviso] ${aDefinir.length} tarefa(s) com "<definir>" ainda por preencher (leia o plano e preencha antes de apresentar): ${aDefinir.slice(0, 12).join(', ')}${aDefinir.length > 12 ? ', ...' : ''}`);
     for (const a of avisosDeModulos(plano)) console.error('[aviso] ' + a);
+    for (const a of avisosDeSessoes(arquivo, texto)) console.error('[aviso] ' + a);
     const pt = portao(plano);
     if (pt.abertas.length) console.error(`[aviso] PORTAO DE DECISOES ABERTO: ${pt.abertas.length} decisao(oes) do dono sem resposta (${pt.abertas.slice(0, 12).join(', ')}). A execucao nao pode comecar: pergunte tudo ao dono agora.`);
     if (pt.surgidas.length) console.error(`[aviso] duvida nova fora da Fase 0 (${pt.surgidas.join(', ')}): siga com o que nao depende dela e pergunte no fim.`);
@@ -1005,6 +1092,7 @@ function main(argv) {
     if (!chave) { console.error('informe a fase'); return 2; }
     const r = checklist(plano, chave, resto.includes('--completa'), resto.includes('--exceto-decisoes'));
     for (const a of r.avisos || []) console.error('[aviso] ' + a);
+    for (const a of avisosDeSessoes(arquivo, texto)) console.error('[aviso] ' + a);
     for (const e of r.erros) console.error('  ' + e);
     console.log(`[controle] fase ${chave}: ${r.erros.length} problema(s).`);
     return r.erros.length ? 1 : 0;
@@ -1060,6 +1148,7 @@ function main(argv) {
       r.paralelo = [];
     }
     r.avisos = avisosDeModulos(plano, { ids: new Set([...r.paralelo, ...r.espera.map((e) => e.id)]) });
+    r.avisos.push(...avisosDeSessoes(arquivo, texto));
     if (resto.includes('--json')) { console.log(JSON.stringify(r, null, 2)); return 0; }
     if (pt.paradaTotal.length) console.log(`PARADA TOTAL: so restam tarefas esperando a duvida ${pt.paradaTotal.join(', ')}. Pergunte ao dono agora.`);
     if (r.portaoAberto) console.log(`PORTAO DE DECISOES ABERTO (${r.portaoAberto.join(', ')}): nada e liberado. Pergunte as decisoes ao dono antes de executar (--sem-portao so para consultar).`);
