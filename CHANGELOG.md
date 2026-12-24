@@ -5,7 +5,7 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 ## [Não lançado]
 
 ### Adicionado
-- **`sg-custo`: o `INDEX.md` de custos lista a planilha.** Quando `resumo-custos.xlsx` existe na pasta dos relatórios, o índice ganha, depois da tabela, a seção `## Planilha` com o link `./resumo-custos.xlsx`. Sem o arquivo o índice fica idêntico ao anterior. O `consolidar` não regrava o índice: o link aparece na próxima gravação de relatório.
+- **`sg-custo`: o `INDEX.md` de custos lista a planilha.** Quando `resumo-custos.xlsx` existe na pasta dos relatórios, o índice ganha, depois da tabela, a seção `## Planilha` com o link `./resumo-custos.xlsx`. Sem o arquivo o índice fica idêntico ao anterior. O `seedgrid-ai custo consolidar` também regrava o `INDEX.md` quando grava a planilha dentro de uma pasta de `--custos` (reusa a mesma função do `custo.mjs`); com `--saida` fora dessa pasta o índice não é tocado.
 
 ## [0.10.0] — 2026-12-22
 

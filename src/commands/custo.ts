@@ -190,6 +190,14 @@ export async function escreverXlsx(m: ModeloCusto, arquivo: string): Promise<voi
   await writeFile(arquivo, bytes);
 }
 
+/** O custo.mjs é a fonte única do índice (F8.T7): o consolidar o reaproveita em vez de reescrever a lista (zero duplicação, mesmo bytes). */
+async function carregarRegenerarIndice(): Promise<(dir: string) => void> {
+  const arquivo = path.join(bundledContentDir(), 'SeedGrid', 'Toolkit', 'skills', 'sg-custo', 'scripts', 'custo.mjs');
+  return ((await import(pathToFileURL(arquivo).href)) as { regenerarIndiceCustos: (dir: string) => void }).regenerarIndiceCustos;
+}
+
+const mesmaPasta = (a: string, b: string): boolean => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+
 async function nomeDoProduto(project: string): Promise<string> {
   try {
     const pkg = JSON.parse(await readFile(path.join(project, 'package.json'), 'utf8')) as { name?: unknown };
@@ -232,10 +240,15 @@ export async function custoCommand(opts: CustoOptions): Promise<CommandResult> {
   }
   const modelo = mod.consolidar(lidos.entradas, { perfil, produto, ...(resolvedor ? { resolver: resolvedor } : {}) });
   await escreverXlsx(modelo, saida);
+  // F8.T8: planilha gravada dentro de uma pasta de custos (--custos) => regrava o INDEX.md dela; fora dela, não mexe.
+  const pastaSaida = path.dirname(saida);
+  const pastaIndice = path.basename(saida) === 'resumo-custos.xlsx' ? custos.find((c) => mesmaPasta(c, pastaSaida)) : undefined;
+  if (pastaIndice) (await carregarRegenerarIndice())(pastaIndice);
   const avisos = [...lidos.avisos, ...(lidosPlanos?.avisos ?? []), ...modelo.avisos];
   const moedas = modelo.moedas.map((m) => `${m} ${(modelo.total.valores[m] ?? 0).toFixed(2)}`).join(' + ') || 'sem preço';
   const lines = [
     `Planilha gravada: ${saida}`,
+    ...(pastaIndice ? [`Índice regravado: ${path.join(pastaIndice, 'INDEX.md')}`] : []),
     `Perfil: ${perfil}${perfil === 'host' ? ` (produto ${produto})` : ''}; fontes: ${modelo.fontes.length} (plano/fase); linhas em Dados: ${modelo.dados.length}`,
     `Total: ${moedas}; saída ${modelo.total.tokens.saida} tokens${modelo.total.parcial ? ' (PARCIAL: faltou preço)' : ''}`,
     ...(lidosPlanos ? [`Planos (${planos.length} pasta(s)): ${lidosPlanos.planos.size} plano(s) e ${lidosPlanos.tarefas.size} tarefa(s) lidos para inferir módulo e linguagem`] : opts.planos && opts.planos.length > 0 ? ['Planos: o perfil host agrupa por produto e não usa --planos'] : []),
@@ -243,7 +256,7 @@ export async function custoCommand(opts: CustoOptions): Promise<CommandResult> {
   ];
   return {
     exitCode: EXIT_OK,
-    report: { command: 'custo consolidar', saida, perfil, produto, fontes: modelo.fontes, linhasDados: modelo.dados.length, total: modelo.total, avisos },
+    report: { command: 'custo consolidar', saida, indice: pastaIndice ? path.join(pastaIndice, 'INDEX.md') : null, perfil, produto, fontes: modelo.fontes, linhasDados: modelo.dados.length, total: modelo.total, avisos },
     lines,
   };
 }

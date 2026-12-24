@@ -1,7 +1,7 @@
 // P236.F8.T1: consolidar (consolidar.mjs + `seedgrid-ai custo consolidar`) e o repasse do custo.mjs. Fixture em
 // tests/fixtures/custo-consolidar/custos (somas conferidas a mao, abaixo); os testes reabrem o .xlsx gerado com o leitor de teste (tests/xlsx-leitor.ts).
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -398,4 +398,47 @@ test('repasse real: o falso do cwd NAO executa; o falso de fora, no PATH, execut
     assert.equal(custo.repassarConsolidar([], { cwd, env: { ...semPath(), ...pathCom(join(raiz, 'vazio')) }, erro }), 2);
     assert.match(erros.at(-1)!, /Rode: seedgrid-ai custo consolidar\n/);
   } finally { rmSync(raiz, { recursive: true, force: true }); }
+});
+
+test('consolidar regrava o INDEX.md quando a planilha fica na pasta de custos (F8.T8): dentro, fora, sem relatorios e idempotencia', async () => {
+  const log = console.log; const err = console.error;
+  console.log = () => {}; console.error = () => {};
+  const proj = tmp();
+  try {
+    const montar = (nome: string): string => {
+      const d = join(proj, nome); mkdirSync(d, { recursive: true });
+      for (const f of readdirSync(FIXTURE)) copyFileSync(join(FIXTURE, f), join(d, f));
+      writeFileSync(join(d, 'P10-F1-custo-2026-12-11.md'), '# relatorio\n');
+      return d;
+    };
+    const rodar = (custos: string, extra: string[] = []) => cliMain(['custo', 'consolidar', '--project', proj, '--custos', custos, '--produto', 'demo', ...extra]);
+    // dentro: --saida default de --custos explicito aqui e a propria pasta
+    const dentro = montar('dentro');
+    assert.equal(await rodar(dentro, ['--saida', join(dentro, 'resumo-custos.xlsx')]), 0);
+    const idx = readFileSync(join(dentro, 'INDEX.md'), 'utf8');
+    assert.match(idx, /\[P10-F1-custo-2026-12-11\.md\]/);
+    assert.match(idx, /## Planilha\n\n- \[resumo-custos\.xlsx\]\(\.\/resumo-custos\.xlsx\)\n$/);
+    // byte a byte igual ao do custo.mjs
+    const ref = join(proj, 'ref'); mkdirSync(ref); copyFileSync(join(dentro, 'P10-F1-custo-2026-12-11.md'), join(ref, 'P10-F1-custo-2026-12-11.md')); copyFileSync(join(dentro, 'resumo-custos.xlsx'), join(ref, 'resumo-custos.xlsx'));
+    const mjs = (await import(pathToFileURL(join(SKILL, 'custo.mjs')).href)) as { regenerarIndiceCustos: (d: string) => void };
+    mjs.regenerarIndiceCustos(ref);
+    assert.deepEqual(readFileSync(join(ref, 'INDEX.md')), readFileSync(join(dentro, 'INDEX.md')));
+    // idempotente
+    assert.equal(await rodar(dentro, ['--saida', join(dentro, 'resumo-custos.xlsx')]), 0);
+    assert.deepEqual(readFileSync(join(dentro, 'INDEX.md')), readFileSync(join(ref, 'INDEX.md')));
+    // fora: --saida em outra pasta nao cria nem altera o indice
+    const fora = montar('fora');
+    assert.equal(await rodar(fora, ['--saida', join(proj, 'saida', 'resumo-custos.xlsx')]), 0);
+    assert.equal(existsSync(join(fora, 'INDEX.md')), false);
+    mjs.regenerarIndiceCustos(fora);
+    const antes = readFileSync(join(fora, 'INDEX.md'));
+    assert.equal(await rodar(fora, ['--saida', join(proj, 'saida', 'resumo-custos.xlsx')]), 0);
+    assert.deepEqual(readFileSync(join(fora, 'INDEX.md')), antes);
+    assert.doesNotMatch(antes.toString('utf8'), /Planilha/);
+    // sem relatorios (sem JSON): erro, nada gravado
+    const vazia = join(proj, 'vazia'); mkdirSync(vazia);
+    assert.equal(await rodar(vazia, ['--saida', join(vazia, 'resumo-custos.xlsx')]), 1);
+    assert.equal(existsSync(join(vazia, 'INDEX.md')), false);
+    assert.equal(existsSync(join(vazia, 'resumo-custos.xlsx')), false);
+  } finally { console.log = log; console.error = err; rmSync(proj, { recursive: true, force: true }); }
 });
