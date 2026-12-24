@@ -64,7 +64,8 @@ Fonte: `src/inputs/SgAutocomplete.tsx`. É um componente genérico, `SgAutocompl
 
 | Prop | Tipo | Padrão | Obrigatória | Descrição |
 |---|---|---|---|---|
-| `value` | `string` | — | Não | Texto exibido (controlado). |
+| `value` | `string` | — | Não | Texto exibido (controlado); vence o `inputProps.defaultValue`. Um `value` novo que vem de fora (por exemplo `form.setValue`) é aplicado ao texto mesmo com o campo ativo (entre `onEnter` e `onExit`); só o eco do próprio `onChange` é ignorado (a partir da versão 2026.12.4; ver "Valor externo com o campo ativo"). |
+| `defaultValue` | `string \| number` | — | Não | Texto inicial (prop direta, a partir da versão 2026.12.4): mesma semântica do `inputProps.defaultValue` (inicial, tardio enquanto o campo está intocado, valor já aceito no primeiro `onExit`, nunca chama `onChange`). **Se vierem os dois, o `defaultValue` direto VENCE o `inputProps.defaultValue`** (`defaultValue=""` direto deixa o campo vazio mesmo com `inputProps.defaultValue="IP"`): precedência **oposta** à dos 14 campos de texto, onde `inputProps.defaultValue` vence. `value` controlado e `control`/`Controller` mandam. |
 | `onChange` | `((value: string) => void)` | — | Não | Texto confirmado: label (ou `formatSelection`) ao selecionar; durante digitação emite `""` (ou o texto, se `allowCustomValue`). |
 | `source` | `SgAutocompleteSource<T>` | — | Sim | `(query) => T[] \| Promise<T[]>`. |
 | `mapItem` | `((raw: T) => SgAutocompleteItem)` | identidade | Não | Converte o item cru `T` em `SgAutocompleteItem` (`{id, label, value?, group?, enabled?, data?}`). |
@@ -150,6 +151,9 @@ Fonte: `src/inputs/SgAutocomplete.tsx`. É um componente genérico, `SgAutocompl
   - `register`: repassa `name`/`register`/`rules` ao `SgInputText`, que registra o input de texto.
   - O teste `tests/rhf-components-contract.test.mjs` cobre os dois caminhos.
 - **`openOnFocus` abre a lista ao focar** (a partir da versão 2026.12.3). Antes, o `SgInputText` sobrescrevia o `inputProps.onFocus` e a opção não abria nada ao focar (clique ou Tab). Agora o `SgInputText` chama o `inputProps.onFocus` do chamador antes de seguir com o seu próprio tratamento; a mesma correção vale para `SgCombobox`, `SgPeriodSelector`, `SgYearPartSelector` e `SgMenu` (busca) e faz o `onEnter` do `SgMultiSelect` disparar ao focar. **Mudança de comportamento:** lista com `openOnFocus` já ligado passa a abrir ao focar.
+- **`defaultValue` (texto inicial)** (a partir da versão 2026.12.4): `defaultValue="Curitiba"` direto (texto ou número; é o jeito recomendado) ou `inputProps={{ defaultValue: "Curitiba" }}` define o texto inicial; **se vierem os dois, o direto vence** (no resto dos campos de texto é o `inputProps` que vence). O texto inicial e já conta como valor aceito: o primeiro `onExit` sem edição não limpa o campo nem chama `onChange("")`. Um `value` explícito vence. O campo é sempre controlado pelo componente, por isso o `defaultValue` não é repassado ao `<input>` (antes o campo aparecia vazio). **Com `control`/`Controller` o valor do formulário manda:** sem valor inicial nele, `field.value ?? ""` vence o `defaultValue` e o campo fica vazio; ponha o valor inicial em `defaultValues` do `useForm`.
+- **`source` com texto solto** (a partir da versão 2026.12.4): `source={(q) => ["Alfa", "Beta"]}` funciona sem `mapItem` (ver a prop `mapItem`); a opção mostra o texto e o console não mostra aviso de `key`. **Mudança de comportamento:** antes, texto, número ou objeto sem `id`+`label` geravam opções sem texto e o aviso de `key`; quem passava `mapItem` não muda.
+- **Valor externo com o campo ativo** (a partir da versão 2026.12.4): um `value` que chega de fora (por exemplo `form.setValue("campo", "Gama")`) é aplicado ao texto mesmo entre `onEnter` e `onExit`; antes era ignorado e o campo ficava diferente do formulário. O componente guarda o que ele próprio emitiu pelo `onChange` e ignora só esse eco, para não sobrescrever o que o usuário digita. **Limites aceitos:** (i) com o campo ativo, um valor que o pai normaliza (`trim`, caixa alta, máscara) é aplicado, porque o componente nunca o emitiu (vale para normalização síncrona; a posição do cursor não foi medida); (ii) pai assíncrono que devolve ecos fora de ordem (a, ab, a) faz o eco "ab" tardio ser aplicado como externo (o texto pisca ou o cursor se move); com pai síncrono, como o react-hook-form, não acontece; (iii) eco que chega depois do `onExit` é aplicado como externo.
 - **Teclado** (padrão WAI-ARIA APG "Editable Combobox With List Autocomplete"; a partir da versão 2026.12.3):
   - Com a lista **fechada**: ↓ abre e destaca a primeira opção habilitada; ↑ abre e destaca a última habilitada; Alt+↓ abre sem destacar. Só abre com o texto no `minLengthForSearch` ou acima (abaixo dele a tecla segue nativa e a `source` não é chamada); o botão dropdown continua abrindo abaixo do mínimo. Com `source` assíncrona, o destaque entra quando os itens chegam.
   - Com a lista **aberta**: ↓/↑ movem o destaque, Enter seleciona, Esc fecha. Em `grouped`, as setas seguem a **ordem exibida** (por grupo na tela), não a ordem do array de dados (dados fora da ordem dos grupos não fazem a seta pular entre grupos). As setas **alcançam itens desabilitados** (`enabled === false`), mas Enter nesses itens **não seleciona**; nas pontas a seta não circula.
@@ -251,7 +255,7 @@ Fonte: `src/inputs/SgCombobox.tsx`. É um componente genérico, `SgCombobox<T = 
 
   **Confirmado**.
 - **Acessibilidade** (a partir da versão 2026.12.3; padrão APG "Select-Only Combobox"):
-  - O `<input>` (somente leitura) é `role="combobox"` com `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls` (só com a lista aberta; aponta para `<id>-listbox`, que existe no DOM mesmo em portal) e `aria-activedescendant` (opção destacada).
+  - O `<input>` (somente leitura) é `role="combobox"` com `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls` (só com a lista aberta; aponta para `<id>-listbox`, que existe no DOM mesmo em portal) e `aria-activedescendant` (opção destacada). O botão de abrir a lista também tem `aria-expanded` (a partir da versão 2026.12.4).
   - O popup é `role="listbox"` com nome igual ao do campo; cada item é `role="option"` com id `<id>-option-<índice>`, `aria-selected` (a destacada) e `aria-disabled` quando `enabled === false`; em `grouped`, cada grupo é `role="group"` rotulado pelo cabeçalho (`<id>-group-<n>`). "Carregando" e "vazio" vão numa região `role="status"`/`aria-live="polite"`.
   - Teclado: Home/End com a lista aberta destacam a primeira/última opção; setas, Enter, Espaço, Esc, Tab e a busca por prefixo não mudaram. Itens desabilitados são alcançados pelas setas, mas não são selecionáveis por clique nem por Enter. `openOnFocus` abre a lista ao focar (ver o `SgAutocomplete`).
   - `SgPeriodSelector` e `SgYearPartSelector` herdam tudo isto (usam o `SgCombobox`).
@@ -346,6 +350,7 @@ Fonte: `src/inputs/SgMultiSelect.tsx`, `useSgMultiSelect.ts` e `SgMultiSelectDro
 | `onExit` | `() => void` | — | Não | Disparado no blur, exceto quando o foco vai para o dropdown/wrapper. |
 | `options` | `SgMultiSelectOption[]` | — | Sim | `{label, value, chipLabel?, enabled?}`. |
 | `value` | `SgMultiSelectOptionValue[]` | — | Não | Valores selecionados (controlado). |
+| `ariaDescribedBy` | `string` | — | Não | Id de outro elemento que descreve o campo (a partir da versão 2026.12.4; prop nova, não é `aria-describedby`): o valor chega ao campo combinado com o id do erro, sem repetir id. |
 | `onChange` | `((value: SgMultiSelectOptionValue[]) => void)` | — | Não | Recebe o array de valores selecionados. |
 | `searchable` | `boolean` | `false` | Não | Campo de busca no dropdown. |
 | `searchPlaceholder` | `string` | — | Não | Placeholder da busca. |
@@ -402,6 +407,7 @@ Fonte: `src/inputs/SgMultiSelect.tsx`, `useSgMultiSelect.ts` e `SgMultiSelectDro
   - O `onEnter` agora dispara ao focar o campo (a partir da versão 2026.12.3; antes era sobrescrito e nunca disparava).
 - **Acessibilidade:**
   - Gatilho com `role="combobox"`, `aria-expanded`, `aria-haspopup="listbox"`.
+  - O botão de abrir a lista tem `aria-expanded` (`true`/`false` conforme a lista; a partir da versão 2026.12.4).
   - Dropdown com `role="listbox"` e `aria-multiselectable`; opções com `role="option"` e `aria-selected`.
   - A partir da versão 2026.12.3: o gatilho ganha `aria-controls` (só com a lista aberta, apontando para o listbox no portal) e `aria-activedescendant` (opção destacada pelas setas; com `searchable`, quem carrega os dois é a caixa de busca); as opções têm `id` e `aria-disabled` quando desabilitadas ou ao atingir `maxSelected`; o listbox tem nome acessível: `aria-labelledby` para o rótulo visível (`<id>-label`) ou, sem rótulo, `aria-label` com o `placeholder`/`hintText`.
 - **Testes DOM:**
@@ -448,6 +454,7 @@ Fonte: `src/inputs/SgMultiSelectChips.tsx`. Mesma lógica e dropdown do `SgMulti
 
 - **Acessibilidade:**
   - Gatilho com `role="combobox"`, `aria-expanded`, `aria-haspopup="listbox"`.
+  - O botão de abrir a lista tem `aria-expanded` (`true`/`false` conforme a lista; a partir da versão 2026.12.4).
   - Remover chip tem `aria-label` = i18n `components.inputs.multiSelect.removeChip`.
   - A partir da versão 2026.12.3, valem as mesmas melhorias do `SgMultiSelect` (`aria-controls` só aberto, `aria-activedescendant`, ids e `aria-disabled` nas opções, listbox nomeado); o `<label>` visível do Chips ganha o id `<id>-label`.
   - Limpar e abrir usam as chaves `components.actions.*`.
@@ -719,7 +726,7 @@ Fonte: `src/inputs/SgSlider.tsx`. É um `<input type="range">` nativo.
 | `className` | `string` | — | Não | Classes do `<input>`. |
 | `width` | `string \| number` | — | Não | Largura do wrapper. |
 | `error` | `string` | — | Não | Erro (`aria-invalid`). |
-| `inputProps` | `SliderInputProps` | — | Não | Atributos do `<input>` (sem `type/id/min/max/step/value/defaultValue/disabled/aria-label`). Espalhados por último: um `onChange` aqui SUBSTITUI o handler interno (Inferência; afeta o caminho `register`). |
+| `inputProps` | `SliderInputProps` | — | Não | Atributos do `<input>` (sem `type/id/min/max/step/value/defaultValue/disabled/aria-label`). O `onChange` daqui é **composto** com o handler interno: os dois são chamados (a partir da versão 2026.12.4; antes o do consumidor substituía o interno). |
 | `name` | `string` | — | Não | Nome do campo no react-hook-form. Só tem efeito junto com `control` ou `register` (ver contrato RHF). |
 | `control` | `any` | — | Não | `Control` do `useForm()`; com `name`, envolve o componente em `<Controller>`. |
 | `register` | `UseFormRegister<any>` | — | Não | `register` do `useForm()`; com `name`, registra o elemento nativo. |
@@ -727,10 +734,7 @@ Fonte: `src/inputs/SgSlider.tsx`. É um `<input type="range">` nativo.
 | `enabled` | `boolean` | — | Não | — |
 
 - **RHF:** `register` ou `control`, sem `mergeRequiredRule` (o tipo não tem `required`). Com `control`, `value = field.value`, convertido para número.
-- **Possível defeito (Inferência pela ordem do JSX):** `{...inputProps}` vem depois do `onChange` interno.
-  - No caminho `register`, o `inputProps.onChange` (que chama `reg.onChange`) substitui o handler interno.
-  - Nesse caso o estado interno e a prop `onChange` deixam de ser atualizados, e o range controlado pode não se mover.
-  - Não verificado em runtime.
+- **`inputProps.onChange` compõe com o interno** (a partir da versão 2026.12.4): o `onChange` do consumidor (inclusive o do `register`) é chamado junto com o handler interno, que continua atualizando o estado e a prop `onChange`.
 - **Acessibilidade:** `aria-label` via `ariaLabel`, `aria-invalid` com erro. A partir da versão 2026.12.3, o texto de erro tem `id` e `role="alert"` e é ligado ao `<input>` por `aria-describedby`.
 
 ## SgStepperInput
@@ -752,7 +756,7 @@ Fonte: `src/inputs/SgStepperInput.tsx`. Usa `<input type="number">` e dois botõ
 | `inputClassName` | `string` | — | Não | Classes do `<input>`. |
 | `width` | `string \| number` | — | Não | Largura. |
 | `error` | `string` | — | Não | Erro (`aria-invalid`, borda vermelha). |
-| `inputProps` | `StepperInputProps` | — | Não | Atributos do `<input>`; espalhados por último (um `onChange` aqui substitui o interno — Inferência). |
+| `inputProps` | `StepperInputProps` | — | Não | Atributos do `<input>`; espalhados por último (o `onChange` daqui é composto com o interno: os dois são chamados). |
 | `name` | `string` | — | Não | Nome do campo no react-hook-form. Só tem efeito junto com `control` ou `register` (ver contrato RHF). |
 | `control` | `any` | — | Não | `Control` do `useForm()`; com `name`, envolve o componente em `<Controller>`. |
 | `register` | `UseFormRegister<any>` | — | Não | `register` do `useForm()`; com `name`, registra o elemento nativo. |

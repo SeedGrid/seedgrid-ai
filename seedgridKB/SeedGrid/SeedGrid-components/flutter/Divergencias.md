@@ -72,8 +72,8 @@ Decisões do dono de 2026-11-12 (plano P155.F3.T6), implementadas nos dois lados
 
 Diferenças que **permanecem** (confirmadas no código):
 
-- `initialValue` existe no Flutter (`SgInputNumber`/`SgInputCurrency`) e não no React (lá é `inputProps.defaultValue`). Dentro de formulário o Flutter registra o `initialValue` como **texto** (`numeric_field.dart:229`), o que contradiz "o valor do formulário é sempre número" até a primeira edição; em CRUD use `reset`/`defaultValues` com número.
-- `SgInputDateTime` não tem `initialValue` em nenhum dos lados (use `defaultValue`).
+- `SgInputNumber`/`SgInputCurrency` têm `defaultValue` nos dois lados (no Flutter o nome antigo `initialValue` foi removido a partir da `main` `b8c9a52` do repositório Flutter, consumida por git, sem número de versão pub; no React `defaultValue` é prop direta e também vem por `inputProps.defaultValue`). Dentro de formulário o Flutter registra o `defaultValue` como **texto** (`numeric_field.dart:229`), o que contradiz "o valor do formulário é sempre número" até a primeira edição; em CRUD use `reset`/`defaultValues` com número.
+- `SgInputDateTime` tem `defaultValue` nos dois lados (aceita texto ou `DateTime`).
 - Sem `register` no Flutter (ADR 49): o aviso do React "com `register`, `utc`/`offset` convertem só o digitado" não se aplica; `name` + `control`/`SgForm` seguem o `valueMode` em todos os caminhos.
 - Máscaras (CPF, CNPJ, CPFCNPJ, Telefone, CEP): o contrato de valor é o mesmo nos dois lados e está em [[SeedGrid/SeedGrid-components/flutter/inputs-texto/API#Campos com máscara: contrato de valor|API (Flutter)]]; a única diferença é o `register`, que só existe no React.
 

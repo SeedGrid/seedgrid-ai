@@ -72,7 +72,7 @@ Campo textual de uso geral com suporte a react-hook-form, validacao, contador de
 | `validation` | `String? Function(String value)?` | — | não | React | Tipo no React: `((value: string) => string)`. |
 | `width` | `Object?` | — | não | React | Numero (px) ou texto 'N%'. Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `initialValue` | `String?` | — | não | Flutter | Valor inicial quando nao ha `control` (no React, `inputProps.defaultValue`). |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`), com os afixos (`prefixText`/`suffixText`), como o `onChange` os entrega. Nulo = nao controlado (Dart nao distingue null de indefinido). Controlado: o campo sempre mostra `value`; se o pai nao atualizar `value` apos o `onChange`, o texto volta ao valor anterior. Trocar `value` por fora atualiza o texto. Com `name` + formulario (ou `control`), o valor do formulario manda e `value` e ignorado (igual ao React, onde o Controller sobrescreve `inputProps.value`). |
 | `inputFormatters` | `List<TextInputFormatter>?` | — | não | Flutter | Lista fechada que substitui `inputProps` do React (ADR 50): formatadores de entrada (mascaras). |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
@@ -111,7 +111,9 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 **Controller, formulário e estado**
 - Não há controller próprio. `focusNode` externo é opcional (sem ele o widget cria e descarta o seu).
 - Formulário: o campo fica ligado quando `name != null` e existe um `SgFormController` (`control` ou o `SgForm` mais próximo, `SgForm.maybeOf`). Ele chama `registerField(name, validator: _formValidate, required: requiredMessageFor(required, requiredMessage ?? mensagem i18n), initialValue:)`: o `required` vira a mensagem de obrigatório do formulário e o validador próprio cobre os demais props (`maxLength`, `minLength`, `minNumberOfWords`, `validation`). Não existe mais `rules`/`SgRules` no Flutter (removido na P153); a validação é por props diretas. O validador roda em `trigger`/`handleSubmit`; campo desabilitado nunca falha e vazio opcional não falha. Cada digitação faz `setValue(name, textoCompleto, shouldValidate: erro visível || submitCount > 0)`; ao sair do campo faz `markTouched` e `trigger([name])`.
-- Valor: `initialValue` (sem formulário) e `value` controlado (se o pai não atualizar `value` depois do `onChange`, o texto volta ao anterior). Mudança por fora revalida um erro já visível; `reset` limpa o erro.
+- **Rótulo uma só vez na semântica (a partir da próxima versão):** `SgInputText` e os herdeiros (data, data/hora, e-mail, CPF, telefone, senha, número, moeda, área de texto) expõem o rótulo uma vez na árvore de semântica (antes `top`/`left` repetiam o texto e `float` aninhava dois nós). Paridade com o React, que passou a ter um só `<label for>`.
+- **`defaultValue` preenche sempre (a partir da próxima versão):** o valor do primeiro build e o que chega ou muda depois da montagem entram no campo enquanto o usuário não o editou (digitar, colar, limpar, setas ou botões contam como edição); depois da edição não sobrescreve. Reenviar o mesmo valor não reaplica e nunca dispara `onChange`; `defaultValue: null` num campo intocado volta ao vazio. Com `value` controlado ou o formulário (`name` + `control`/`SgForm`) mandando, o default tardio fica desligado (`setValue`/`reset` não contam como toque). Vale para `SgInputText` e herdeiros, `SgInputPassword`, `SgInputTextArea`, `SgInputDate`/`SgInputBirthDate`, `SgInputDateTime`, `SgInputNumber` e `SgInputCurrency`.
+- Valor: `defaultValue` (sem formulário) e `value` controlado (se o pai não atualizar `value` depois do `onChange`, o texto volta ao anterior). Mudança por fora revalida um erro já visível; `reset` limpa o erro.
 - Etapas de `SgWizard`: o widget implementa `SgSelfValidating` (`validateNow`) para campos fora de formulário.
 - Parâmetros marcados como internos no código (`onValueSet`, `onExitText`, `externalValueNormalizer`, `formValidator`) existem para os derivados (CPF, e-mail, telefone etc.); não os use em código de aplicação.
 
@@ -172,7 +174,7 @@ Campo textual multi-linha para descricoes, observacoes e conteudos longos com su
 | `validation` | `String? Function(String value)?` | — | não | React | Tipo no React: `((value: string) => string)`. |
 | `width` | `Object?` | — | não | React | Numero (px) ou 'N%'. Padrao: largura toda. Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `initialValue` | `String?` | — | não | Flutter | — |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `textareaProps.value`): sem formulario, o campo mostra sempre `value`; trocar por fora atualiza o texto (se o pai nao atualizar apos o `onChange`, o texto volta ao valor anterior). |
 | `readOnly` | `bool?` | — | não | Flutter | — |
 | `autofocus` | `bool` | `false` | não | Flutter | — |
@@ -186,7 +188,7 @@ Campo textual multi-linha para descricoes, observacoes e conteudos longos com su
 
 Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flutter; itens marcados como confirmados no código foram conferidos no widget.
 
-- **Não portado:** `textareaProps` (atributos do `<textarea>`): aceito e ignorado; use `initialValue`, `value`, `readOnly`, `autofocus`, `inputFormatters` e `focusNode`. Não existem `className`, `style` e `register` (3 props omitidas de propósito).
+- **Não portado:** `textareaProps` (atributos do `<textarea>`): aceito e ignorado; use `defaultValue`, `value`, `readOnly`, `autofocus`, `inputFormatters` e `focusNode`. Não existem `className`, `style` e `register` (3 props omitidas de propósito).
 - `value` faz o papel do `textareaProps.value` do React: sem formulário o campo mostra sempre `value`; se o pai não o atualizar após o `onChange`, o texto volta ao anterior.
 - Os validadores do componente rodam também em `handleSubmit` e `trigger` (decisão do dono; ver [[SeedGrid/SeedGrid-components/flutter/Divergencias|Divergências]]).
 - Limitações de teste registradas: golden com a fonte de teste do Flutter e sem teste em IME nem em dispositivo.
@@ -201,7 +203,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 
 **Controller, formulário e estado**
 - Sem controller próprio; `focusNode` externo opcional. Liga-se ao formulário como o `SgInputText` (`name` + `control` ou `SgForm` acima; `registerField` com validador próprio e mensagem de obrigatório `components.inputs.textarea.required`). O valor do formulário troca `\r\n` por `\n`.
-- `value` controlado e `initialValue` como no `SgInputText`. Implementa `SgSelfValidating` (`validateNow`) para o `SgWizard`.
+- `value` controlado e `defaultValue` como no `SgInputText`. Implementa `SgSelfValidating` (`validateNow`) para o `SgWizard`.
 
 **Acessibilidade**
 - `Semantics(label: labelText ?? label, textField: true, multiline: true)` em volta do campo. O botão de limpar tem `tooltip` do i18n (`components.actions.clear`). O erro é um `Text` abaixo do campo, sem `liveRegion` explícito. **Não confirmado** o que o `TextField` anuncia por conta própria.
@@ -265,7 +267,7 @@ Campo de busca que embrulha o SgInputText com debounce sem dependencia externa: 
 | `validation` | `String? Function(String value)?` | — | não | React | Tipo no React: `((value: string) => string)`. |
 | `width` | `Object?` | — | não | React | Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `initialValue` | `String?` | — | não | Flutter | — |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `inputFormatters` | `List<TextInputFormatter>?` | — | não | Flutter | — |
 | `autofocus` | `bool` | `false` | não | Flutter | — |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | — |
@@ -280,7 +282,7 @@ Campo de busca que embrulha o SgInputText com debounce sem dependencia externa: 
 
 Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flutter; itens marcados como confirmados no código foram conferidos no widget.
 
-- **Não portado:** `inputProps` (aceito e ignorado) e `className`/`style`/`register` (3 props omitidas de propósito). A prop `value` (texto controlado) não existe neste widget; use `initialValue`.
+- **Não portado:** `inputProps` (aceito e ignorado) e `className`/`style`/`register` (3 props omitidas de propósito). A prop `value` (texto controlado) não existe neste widget; use `defaultValue`.
 - Os validadores do componente rodam também em `handleSubmit` e `trigger` (decisão do dono), herdados do `SgInputText` interno.
 - Limitações de teste registradas: golden com a fonte de teste do Flutter e sem teste em IME nem em dispositivo.
 
@@ -292,7 +294,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 - `onChange: ValueChanged<String>`: imediato a cada digitação, com o valor cru completo (com prefixo/sufixo). Os demais callbacks (`onEnter`, `onExit`, `onClear`, `onValidation`, `onSubmitted`) são repassados ao `SgInputText`.
 
 **Controller, formulário e estado**
-- Compõe um `SgInputText`: `name` + `control`/`SgForm`, `required`/`requiredMessage`, validações e `focusNode` funcionam como descrito em `SgInputText`. Não repassa `value`; use `initialValue`.
+- Compõe um `SgInputText`: `name` + `control`/`SgForm`, `required`/`requiredMessage`, validações e `focusNode` funcionam como descrito em `SgInputText`. Não repassa `value`; use `defaultValue`.
 
 **Acessibilidade**
 - Herdada do `SgInputText` (`Semantics(label, textField: true)`); o widget não acrescenta semântica própria (nenhum `Semantics` encontrado em `inputs/text/sg_input_text_search.dart`).
@@ -355,7 +357,7 @@ Campo especializado para email com validacao de formato, bloqueio opcional de do
 | `validation` | `String? Function(String value)?` | — | não | React | Tipo no React: `(((value: string) => string) & ((value: string) => string))`. |
 | `width` | `Object?` | — | não | React | Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `initialValue` | `String?` | — | não | Flutter | — |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`); trocar por fora atualiza o campo. |
 | `inputFormatters` | `List<TextInputFormatter>?` | — | não | Flutter | — |
 | `autofocus` | `bool` | `false` | não | Flutter | — |
@@ -458,7 +460,7 @@ Campo especializado para senha com validacoes de politica, alternancia de visibi
 | `validation` | `String? Function(String value)?` | — | não | React | Tipo no React: `((value: string) => string)`. |
 | `width` | `Object?` | — | não | React | Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `initialValue` | `String?` | — | não | Flutter | — |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`); trocar por fora atualiza o campo. |
 | `inputFormatters` | `List<TextInputFormatter>?` | — | não | Flutter | — |
 | `autofocus` | `bool` | `false` | não | Flutter | — |
@@ -489,10 +491,10 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 - `createNewPasswordButton` (padrão `false`) mostra um botão que gera uma senha forte com `Random.secure`, respeitando os requisitos ligados, `newPasswordLength`/`minSize` e o teto de `maxLength`.
 
 **Controller, formulário e estado**
-- Compõe `SgInputText`; `hidePassword` (omitido = oculta) controla o botão de mostrar/ocultar (`type: 'password'` ou `'text'`). Liga-se ao formulário por `name` + `control`/`SgForm`; o validador `_evaluate` é entregue como `formValidator`. `value` controlado e `initialValue` como no `SgInputText`.
+- Compõe `SgInputText`; `hidePassword` (omitido = oculta) controla o botão de mostrar/ocultar (`type: 'password'` ou `'text'`). Liga-se ao formulário por `name` + `control`/`SgForm`; o validador `_evaluate` é entregue como `formValidator`. `value` controlado e `defaultValue` como no `SgInputText`.
 
 **Acessibilidade**
-- O botão de mostrar/ocultar usa `Semantics(label: i18n components.password.show/hide, button: true)`; o botão de gerar senha tem `tooltip` do i18n (`components.password.generate`). A barra de força e a lista de requisitos não têm `Semantics` próprio (só `ValueKey`); **não confirmado** se leitores de tela leem a lista, que é um `Text` comum.
+- **Botões do campo (a partir da próxima versão):** o botão de **mostrar/ocultar** fica fora do foco de teclado e fora da árvore de semântica (`ExcludeFocus` + `ExcludeSemantics`): o Tab pula o botão e o leitor de tela não o anuncia, e a senha não é falada; só mouse ou toque o alcançam (mesmo desenho do React, `tabIndex={-1}` + `aria-hidden`). As chaves i18n `components.password.show`/`hide` ficam mantidas por decisão do dono, mas **sem uso no Flutter** (o React ainda as usa). O botão de **gerar senha** é o contrário: alcançável por Tab, Enter e Espaço geram a senha, e tem rótulo na semântica (`Semantics(label: i18n components.password.generate)`, "Gerar senha" em pt-BR) e `tooltip` com o mesmo texto. A barra de força e a lista de requisitos não têm `Semantics` próprio (só `ValueKey`); **não confirmado** se leitores de tela leem a lista, que é um `Text` comum.
 
 ## Campos com máscara: contrato de valor
 
@@ -500,7 +502,7 @@ Vale para `SgInputCPF`, `SgInputCNPJ`, `SgInputCPFCNPJ`, `SgInputPhone` e `SgInp
 
 1. **O valor do formulário é SEMPRE o mascarado**: em uso avulso (`onChange`), com `name` + `control` e com `name` dentro de um `SgForm` (o equivalente do `register` do React, que não existe no Flutter). Se o formulário guarda outra forma do mesmo valor, o campo regrava o mascarado sem marcá-lo como alterado.
 2. **A entrada pode ser crua (só dígitos) ou mascarada**: `'52998224725'` e `'529.982.247-25'` resultam em `529.982.247-25`.
-3. **Valor que chega por código maior que a máscara é CORTADO na máscara**, igual a colar e a digitar. Vale para `initialValue`, `defaultValues`, `setValue`, `reset` e `value` controlado:
+3. **Valor que chega por código maior que a máscara é CORTADO na máscara**, igual a colar e a digitar. Vale para `defaultValue`, `defaultValues`, `setValue`, `reset` e `value` controlado:
 
 | Campo | Valor posto por código | Resultado |
 |---|---|---|
@@ -583,7 +585,7 @@ Campo especializado para telefone com mascara, validacao de comprimento e integr
 | `withBorder` | `bool?` | — | não | React | — |
 | `invalidMessage` | `String?` | — | não | React | Mensagem para telefone invalido. |
 | `lengthMessage` | `String?` | — | não | React | Mensagem para telefone com tamanho invalido. |
-| `initialValue` | `String?` | — | não | Flutter | Valor inicial quando nao ha `control` (no React, `inputProps.defaultValue`). |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`); aparece mascarado e trocar por fora atualiza o campo. |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | `autoComplete` do <input>. |
@@ -611,7 +613,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 
 **Controller, formulário e estado**
 - `StatelessWidget` que usa `SgMaskedInput` (um `SgInputText` com `SgMaskFormatter`, que preserva o cursor). `maxLength` padrão 18; teclado numérico por padrão. Repassa `required`/`requiredMessage` ao `SgInputText` (`forwardRequired: true`).
-- Formulário: `name` + `control`/`SgForm`; o mesmo validador roda em `trigger`/`handleSubmit`. `value` controlado (aparece mascarado) e `initialValue`; mudar por fora revalida um erro já visível, `reset` limpa. `focusNode` externo opcional.
+- Formulário: `name` + `control`/`SgForm`; o mesmo validador roda em `trigger`/`handleSubmit`. `value` controlado (aparece mascarado) e `defaultValue`; mudar por fora revalida um erro já visível, `reset` limpa. `focusNode` externo opcional.
 
 **Acessibilidade**
 - Herdada do `SgInputText` (`Semantics(label, textField: true)`); nenhum `Semantics` próprio no arquivo. Sem `autofillHints` padrão.
@@ -674,7 +676,7 @@ Campo especializado para CPF com mascara, validacao de digitos e integracao com 
 | `withBorder` | `bool?` | — | não | React | — |
 | `invalidMessage` | `String?` | — | não | React | Mensagem para CPF invalido. |
 | `lengthMessage` | `String?` | — | não | React | Mensagem para tamanho invalido. |
-| `initialValue` | `String?` | — | não | Flutter | Valor inicial quando nao ha `control` (no React, `inputProps.defaultValue`). |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`); aparece mascarado e trocar por fora atualiza o campo. |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | `autoComplete` do <input>. |
@@ -690,7 +692,7 @@ Campo especializado para CPF com mascara, validacao de digitos e integracao com 
 Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flutter; itens marcados como confirmados no código foram conferidos no widget.
 
 - Nenhuma ressalva registrada na tabela de paridade.
-- **Confirmado no código:** não repassa `required` ao `SgInputText` (como no React: o rótulo não ganha `*`; a validação própria trata o obrigatório). Valor inicial, `value`, `setValue` e `reset` aparecem sempre mascarados, e valor maior que a máscara é cortado (`'529982247251234'` vira `529.982.247-25`; ver [[#Campos com máscara: contrato de valor]] e [[SeedGrid/SeedGrid-components/flutter/Divergencias|Divergências]]).
+- **Confirmado no código:** não repassa `required` ao `SgInputText`: o rótulo não ganha `*` e a validação própria trata o obrigatório. **Diverge do React**, que passou a repassar `required`/`requiredMessage` em CPF, CNPJ, CPF/CNPJ, CEP e data de nascimento (asterisco, `aria-required` e regra `required` no react-hook-form); no Flutter não há `*` nesses campos. Valor inicial, `value`, `setValue` e `reset` aparecem sempre mascarados, e valor maior que a máscara é cortado (`'529982247251234'` vira `529.982.247-25`; ver [[#Campos com máscara: contrato de valor]] e [[SeedGrid/SeedGrid-components/flutter/Divergencias|Divergências]]).
 - Os validadores do componente rodam também em `handleSubmit` e `trigger` (decisão do dono, aceita como paridade): um CPF inválido não passa no envio.
 
 ### Eventos, controllers e acessibilidade
@@ -701,7 +703,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 - `onValidation`, `onClear`, `onEnter`, `onExit`, `onSubmitted` como no `SgInputText`.
 
 **Controller, formulário e estado**
-- `StatelessWidget` sobre `SgMaskedInput`; `maxLength` padrão 18; teclado numérico por padrão. `name` + `control`/`SgForm` ligam ao formulário; o validador roda também em `trigger`/`handleSubmit`. `value`/`initialValue` como no `SgInputPhone`.
+- `StatelessWidget` sobre `SgMaskedInput`; `maxLength` padrão 18; teclado numérico por padrão. `name` + `control`/`SgForm` ligam ao formulário; o validador roda também em `trigger`/`handleSubmit`. `value`/`defaultValue` como no `SgInputPhone`.
 
 **Acessibilidade**
 - Herdada do `SgInputText`; nenhum `Semantics` próprio no arquivo. Sem `autofillHints` padrão.
@@ -769,7 +771,7 @@ Campo especializado para CNPJ com mascara, validacao de digitos e suporte opcion
 | `publicaCnpjFetch` | `Future<Object?> Function(String cnpj)?` | — | não | React | Consulta injetavel (testes sem rede). Padrao: https://publica.cnpj.ws. Tipo no React: `((cnpj: string) => Promise<unknown>)`. |
 | `onPublicaCnpjResult` | `ValueChanged<Object?>?` | — | não | React | Tipo no React: `((data: unknown) => void)`. |
 | `onPublicaCnpjError` | `ValueChanged<Object>?` | — | não | React | Tipo no React: `((error: unknown) => void)`. |
-| `initialValue` | `String?` | — | não | Flutter | Valor inicial quando nao ha `control` (no React, `inputProps.defaultValue`). |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`); aparece mascarado e trocar por fora atualiza o campo. |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | `autoComplete` do <input>. |
@@ -799,7 +801,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 - Cliente injetável: `publicaCnpjFetch: Future<Object?> Function(String cnpj)` (testes sem rede). Padrão `sgDefaultPublicaCnpjFetch`: `GET https://publica.cnpj.ws/cnpj/<14 dígitos>`; 4xx (menos 429) vira `null` (não achou).
 
 **Controller, formulário e estado**
-- `StatelessWidget` sobre `SgMaskedInput`; `maxLength` padrão 18; teclado de texto por padrão (aceita letras). Formulário e `value`/`initialValue` como no `SgInputCPF`. Não repassa `required` ao `SgInputText`.
+- `StatelessWidget` sobre `SgMaskedInput`; `maxLength` padrão 18; teclado de texto por padrão (aceita letras). Formulário e `value`/`defaultValue` como no `SgInputCPF`. Não repassa `required` ao `SgInputText`.
 
 **Acessibilidade**
 - Herdada do `SgInputText`; nenhum `Semantics` próprio no arquivo. Sem `autofillHints` padrão.
@@ -867,7 +869,7 @@ Campo hibrido para CPF ou CNPJ com mascara e validacao automatica conforme o doc
 | `publicaCnpjFetch` | `Future<Object?> Function(String cnpj)?` | — | não | React | Consulta injetavel (padrao publica.cnpj.ws). Tipo no React: `((cnpj: string) => Promise<unknown>)`. |
 | `onPublicaCnpjResult` | `ValueChanged<Object?>?` | — | não | React | Recebe o resultado da consulta. Tipo no React: `((data: unknown) => void)`. |
 | `onPublicaCnpjError` | `ValueChanged<Object>?` | — | não | React | Chamado quando a consulta falha. Tipo no React: `((error: unknown) => void)`. |
-| `initialValue` | `String?` | — | não | Flutter | Valor inicial quando nao ha `control` (no React, `inputProps.defaultValue`). |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`); aparece mascarado e trocar por fora atualiza o campo. |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | `autoComplete` do <input>. |
@@ -894,7 +896,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 - Consulta pública do CNPJ: igual ao `SgInputCNPJ` (`validateWithPublicaCnpj`, `publicaCnpjErrorMessage`, `publicaCnpjFetch`, `onPublicaCnpjResult`, `onPublicaCnpjError`).
 
 **Controller, formulário e estado**
-- `StatelessWidget` sobre `SgMaskedInput`; `maxLength` padrão 18; teclado de texto. Formulário, `value` e `initialValue` como no `SgInputCPF`.
+- `StatelessWidget` sobre `SgMaskedInput`; `maxLength` padrão 18; teclado de texto. Formulário, `value` e `defaultValue` como no `SgInputCPF`.
 
 **Acessibilidade**
 - Herdada do `SgInputText`; nenhum `Semantics` próprio no arquivo.
@@ -963,7 +965,7 @@ Campo especializado para CEP e codigos postais com suporte a multiplos paises, m
 | `viaCepFetch` | `Future<SgViaCepResult> Function(String cep)?` | — | não | React | Consulta injetavel (testes sem rede). Padrao: https://viacep.com.br. Tipo no React: `((cep: string) => Promise<ViaCepResponse>)`. |
 | `onViaCepResult` | `ValueChanged<SgViaCepResult>?` | — | não | React | Callback com resposta da consulta ViaCEP. Tipo no React: `((data: ViaCepResponse) => void)`. |
 | `onViaCepError` | `ValueChanged<Object>?` | — | não | React | Tipo no React: `((error: unknown) => void)`. |
-| `initialValue` | `String?` | — | não | Flutter | Valor inicial quando nao ha `control` (no React, `inputProps.defaultValue`). |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`); aparece mascarado e trocar por fora atualiza o campo. |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | `autoComplete` do <input>. |
@@ -992,7 +994,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 - Cliente injetável: `viaCepFetch: Future<SgViaCepResult> Function(String cep)`. Padrão `sgDefaultViaCepFetch`: usa `buscarCep` de `seedgrid_commons`; "CEP não encontrado." vira `SgViaCepResult(erro: true)`, outras falhas propagam.
 
 **Controller, formulário e estado**
-- `StatelessWidget` sobre `SgMaskedInput`; `maxLength` e teclado numérico vêm do país. Formulário, `value` e `initialValue` como no `SgInputCPF`. Não repassa `required` ao `SgInputText`.
+- `StatelessWidget` sobre `SgMaskedInput`; `maxLength` e teclado numérico vêm do país. Formulário, `value` e `defaultValue` como no `SgInputCPF`. Não repassa `required` ao `SgInputText`.
 
 **Acessibilidade**
 - Herdada do `SgInputText`; nenhum `Semantics` próprio no arquivo.
@@ -1055,7 +1057,7 @@ Campo de data com validacao de intervalo e suporte a selecao temporal para event
 | `alwaysFloat` | `bool?` | — | não | React | Sem efeito: o rotulo do campo de data e sempre estatico (igual ao React, que ignora a prop). |
 | `maxDate` | `Object?` | — | não | React | Data maxima permitida. Tipo no React: `string \| Date`. |
 | `minDate` | `Object?` | — | não | React | Data minima permitida. Tipo no React: `string \| Date`. |
-| `initialValue` | `String?` | — | não | Flutter | Valor inicial quando nao ha `control` (no React, `inputProps.defaultValue`). |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`): data ISO `yyyy-MM-dd` (ver [sgNormalizeDateValue] para os outros formatos aceitos). Trocar por fora atualiza o campo. Com `name` + formulario, o formulario manda. |
 | `onValueSet` | `void Function(String iso, bool reset)?` | — | não | Flutter | Interno do SgInputBirthDate: chamado quando o valor muda por fora, com a data ISO ('' se nao e data). |
 | `onExitIso` | `ValueChanged<String>?` | — | não | Flutter | Interno do SgInputBirthDate: chamado na perda de foco, com a data ISO do campo ('' se incompleta). |
@@ -1088,7 +1090,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 - O calendário (`showSgDatePicker`, exportado) devolve a data escolhida ou `null`; o botão some se o campo está desabilitado (`enabled: false`) ou `readOnly`.
 
 **Controller, formulário e estado**
-- Liga-se ao formulário por `name` + `control`/`SgForm`, guardando a data ISO; o validador (`_formValidate`) roda em `trigger`/`handleSubmit`. `value` (`String` com a data ISO) e `initialValue` controlam; trocar por fora atualiza o texto, revalida um erro visível, e `reset` limpa o erro. Ganchos internos para o `SgInputBirthDate`: `onValueSet`, `onExitIso`, `formValidator`.
+- Liga-se ao formulário por `name` + `control`/`SgForm`, guardando a data ISO; o validador (`_formValidate`) roda em `trigger`/`handleSubmit`. `value` (`String` com a data ISO) e `defaultValue` controlam; trocar por fora atualiza o texto, revalida um erro visível, e `reset` limpa o erro. Ganchos internos para o `SgInputBirthDate`: `onValueSet`, `onExitIso`, `formValidator`.
 
 **Acessibilidade**
 - O texto é um `SgInputText` (`Semantics(label, textField: true)`). O botão do calendário é um `IconButton` sem `tooltip` nem `Semantics` próprio, e nenhum `Semantics`/`Tooltip` foi encontrado em `sg_date_picker.dart`. **Não confirmado** o que o diálogo do calendário anuncia a leitores de tela. O `placeholder` padrão é `dd/mm/aaaa` (ou `mm/dd/yyyy` em `en-US`).
@@ -1153,7 +1155,7 @@ Campo especializado para data de nascimento com validacao de idade minima e maxi
 | `maxDate` | `Object?` | — | não | React | Data maxima permitida. Tipo no React: `string \| Date`. |
 | `minAge` | `num?` | — | não | React | Idade minima permitida. |
 | `minDate` | `Object?` | — | não | React | Data minima permitida. Tipo no React: `string \| Date`. |
-| `initialValue` | `String?` | — | não | Flutter | Valor inicial quando nao ha `control` (no React, `inputProps.defaultValue`). |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`): data ISO `yyyy-MM-dd`. Trocar por fora atualiza o campo. |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | `autoComplete` do <input>. |
@@ -1180,7 +1182,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 - Idade: `minAge` e `maxAge` (anos, `num`) derivam `maxDate` (hoje menos `minAge` anos) e `minDate` (hoje menos `maxAge` anos); `maxDate` explícito vence a derivação e, sem nenhum, o teto é hoje. A mensagem vem de `validateBirthDateMessage` com `BirthDatePolicy(minAge, maxAge)` (`i18n/validator_messages.dart`); vazio obrigatório usa `components.inputs.birthdate.required`. Pelo comentário do arquivo, sem `minAge` nem `maxAge` a validação devolve a mensagem de configuração inválida para qualquer data preenchida (igual ao React); **não confirmado** executando.
 
 **Controller, formulário e estado**
-- Compõe `SgInputDate` (mesmos `name`, `control`, `value`, `initialValue`, `focusNode`); entrega a validação de idade como `formValidator`, então roda em `trigger`/`handleSubmit`. Não repassa `required` ao campo interno.
+- Compõe `SgInputDate` (mesmos `name`, `control`, `value`, `defaultValue`, `focusNode`); entrega a validação de idade como `formValidator`, então roda em `trigger`/`handleSubmit`. Não repassa `required` ao campo interno.
 
 **Acessibilidade**
 - Igual ao `SgInputDate`: texto com `Semantics` do `SgInputText`; botão de calendário sem `tooltip`/`Semantics` próprio.
@@ -1213,7 +1215,7 @@ Campo numerico com suporte a valores inteiros e decimais, validacao de limites e
 | `filled` | `bool?` | — | não | React | — |
 | `hintText` | `String?` | — | não | React | — |
 | `iconButtons` | `List<Widget>?` | — | não | React | Tipo no React: `React.ReactNode[]`. |
-| `inputProps` | `Object?` | — | não | React | Sem equivalente (atributos do `<input>`); ignorado. Use `initialValue`/`value`. Tipo no React: `(React.InputHTMLAttributes<HTMLInputElement> & { ref?: React.Ref<HTMLInputElement>; })`. |
+| `inputProps` | `Object?` | — | não | React | Sem equivalente (atributos do `<input>`); ignorado. Use `defaultValue`/`value`. Tipo no React: `(React.InputHTMLAttributes<HTMLInputElement> & { ref?: React.Ref<HTMLInputElement>; })`. |
 | `label` | `String?` | — | não | React | Rotulo principal exibido ao usuario. |
 | `labelAlign` | `SgInputNumberLabelAlign?` | — | não | React | Valores: `start`, `center`, `end`. |
 | `labelPosition` | `SgInputNumberLabelPosition?` | — | não | React | Valores: `float`, `top`, `left`. |
@@ -1222,6 +1224,8 @@ Campo numerico com suporte a valores inteiros e decimais, validacao de limites e
 | `maxValue` | `num?` | — | não | React | — |
 | `maxValueMessage` | `String?` | — | não | React | — |
 | `minValue` | `num?` | — | não | React | — |
+| `required` | `bool?` | `false` † | não | React | Marca o campo como obrigatório: asterisco no rótulo, `Semantics(isRequired)` e erro ao sair do campo vazio (`onExit`); o `0` é válido; o vazio só existe com `emptyValueIsNull` (sem ele só marca o asterisco). |
+| `requiredMessage` | `String?` | — | não | React | Mensagem do obrigatório; omitida, usa o texto i18n `components.inputs.required`. |
 | `minValueMessage` | `String?` | — | não | React | — |
 | `name` | `String?` | — | não | React | Nome do campo para formularios. |
 | `onChange` | `ValueChanged<num?>?` | — | não | React | Recebe o valor como número (`double`; `null` somente com `emptyValueIsNull`). Tipo no React: `((value: number \| null) => void)`. |
@@ -1240,7 +1244,7 @@ Campo numerico com suporte a valores inteiros e decimais, validacao de limites e
 | `validation` | `String? Function(num? value)?` | — | não | React | Recebe o mesmo número do `onChange`; roda também com o campo vazio (`0`, ou `null` com `emptyValueIsNull`). Devolve a mensagem de erro ou `null`. Tipo no React: `((value: number \| null) => string \| null)`. |
 | `width` | `Object?` | — | não | React | Numero (px) ou texto ('50%'). Padrao: largura toda. Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `initialValue` | `Object?` | — | não | Flutter | Valor inicial sem formulário (no React, `inputProps.defaultValue`): número ou texto (`1234.5` ou `"12,5"`). Com `name` + `control`, vale só se o campo ainda não existe no formulário, e o formulário guarda o valor como **texto** (`'${initialValue}'`) até a primeira edição (`numeric_field.dart`); prefira `defaultValues`/`reset` com número. |
+| `defaultValue` | `Object?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `Object?` | — | não | Flutter | Valor controlado de fora (no React, `inputProps.value`): número ou texto; mudar atualiza o campo (`numeric_field.dart`). |
 | `enabled` | `bool?` | — | não | React | — |
 
@@ -1252,7 +1256,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 
 - **Diferença de plataforma:** sem `Intl` no Dart. Separadores vêm de uma tabela gerada a partir do Node (30 locales latinos); fora da tabela cai no idioma e depois em `en-US`. O React trata cada tecla e o Flutter recebe a diferença de texto (um formatador a converte); as regras de teclas, edição no meio e colar são as **mesmas** do React (sem divergência de comportamento).
 - **Não portado:** `inputProps` (aceito e ignorado), `className`/`style`/`register` (3 props omitidas de propósito). `type` não tem efeito. Não há `focusNode` nem `autofocus` neste widget.
-- O valor (em `onChange` e no formulário, quando o usuário digita) é um **número** (`double`), como no React (`_commit` em `numeric_field.dart`); `null` somente com `emptyValueIsNull`. O campo mostra o número formatado pelo idioma do `SgComponentsI18nProvider`. O que o host **atribui** (`defaultValues`, `reset`, `setValue`, `initialValue`) fica no formulário como foi atribuído (número ou texto) até a primeira edição.
+- O valor (em `onChange` e no formulário, quando o usuário digita) é um **número** (`double`), como no React (`_commit` em `numeric_field.dart`); `null` somente com `emptyValueIsNull`. O campo mostra o número formatado pelo idioma do `SgComponentsI18nProvider`. O que o host **atribui** (`defaultValues`, `reset`, `setValue`, `defaultValue`) fica no formulário como foi atribuído (número ou texto) até a primeira edição.
 - Os validadores do componente (`minValue`, `maxValue`, `validation`) rodam também em `handleSubmit` e `trigger` (decisão do dono).
 - Limitações de teste registradas: golden com a fonte de teste do Flutter e sem teste em IME nem em dispositivo.
 
@@ -1260,7 +1264,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 
 **Eventos e callbacks** (`inputs/number/sg_input_number.dart`, motor em `inputs/number/numeric_field.dart`)
 - `onChange: ValueChanged<num?>`: o número (`1234.5`) a cada edição do usuário; também dentro de formulário. `onClear` (o botão limpar volta a `0`, ou a vazio/`null` com `emptyValueIsNull`), `onEnter` (foco), `onExit`, `onValidation: ValueChanged<String?>`.
-- Validação (`_messageFor` em `numeric_field.dart`): o vazio de verdade (`null`, com `emptyValueIsNull`) chama `validation` com `null`, então a `validation` serve de "obrigatório"; o zero conta como valor (P168.F1.T6): `minValue` e `maxValue` devolvem `minValueMessage`/`maxValueMessage` (padrão `components.inputs.number.min/max`) e por fim vem `validation(numero)`. Roda na saída (`validateOnBlur ?? true` ou após interação) e a cada edição se `validateOnBlur == false`.
+- Validação (`_messageFor` em `numeric_field.dart`): `required` (e `requiredMessage`, ou o texto i18n `components.inputs.required`) roda primeiro e vence `minValue`/`maxValue`/`validation`: vazio de verdade (`null`, só com `emptyValueIsNull`) dá o erro de obrigatório ao sair do campo; sem `emptyValueIsNull` o vazio vale `0` (válido) e `required` só marca o asterisco; o erro some ao digitar. O vazio de verdade também chama `validation` com `null`; o zero conta como valor: `minValue` e `maxValue` devolvem `minValueMessage`/`maxValueMessage` (padrão `components.inputs.number.min/max`) e por fim vem `validation(numero)`. Roda na saída (`validateOnBlur ?? true` ou após interação) e a cada edição se `validateOnBlur == false`.
 - Padrões: `decimals` 2, `allowNegative` `true`, `emptyValueIsNull` `false` (vazio vale `0` e o campo mostra 0,00; com `true` começa vazio e vale `null`), `elevation` `sm`, `textInputType` `decimal`.
 
 **Teclas, edição no meio e colar** (`_NumberFormatter` e a máquina de teclas em `inputs/number/`; mesmas regras do React, inclusive no teclado virtual)
@@ -1270,10 +1274,10 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 - Uma edição que **não muda o valor** (caractere não numérico no meio, apagar o milhar) não dispara `onChange` nem marca o campo como interagido.
 - Editar no meio (um caractere inserido ou apagado, ou trecho trocado por no máximo 1 caractere) é lido **estritamente pelo idioma**: em pt-BR `.` é milhar e `,` é decimal (en-US espelhado). Campo `1.234` com `decimals: 0`, apagar o `2` dá `134`.
 - Colar, colar sobre a seleção (selecionar tudo + colar) e trocar o texto inteiro (autopreenchimento) seguem a regra de colar: o último separador é o decimal quando há `.` e `,`; com um só tipo, ele é milhar se for o milhar do idioma e todos os grupos depois do primeiro tiverem 3 dígitos, senão é decimal. pt-BR: `1234.98` e `1.234,98` dão `1.234,98`; en-US: `1234,98` e `1,234.98` dão `1,234.98`. Com `decimals: 0` a parte decimal é descartada sem arredondar.
-- Ler o valor atribuído (`initialValue`, `value`, `defaultValues`, `reset`): a forma canônica usa ponto decimal e não tem milhar (`1234.5` mostra `1.234,50` em pt-BR e `1,234.50` em en-US).
+- Ler o valor atribuído (`defaultValue`, `value`, `defaultValues`, `reset`): a forma canônica usa ponto decimal e não tem milhar (`1234.5` mostra `1.234,50` em pt-BR e `1,234.50` em en-US).
 
 **Controller, formulário e estado**
-- Sem controller. Formulário: `name` + `control`/`SgForm`; `registerField(validator: _formValidate)` roda em `trigger`/`handleSubmit`. `initialValue`/`value` são `Object?` (`1234.5`, `"12,5"`, números ou texto); `value` nulo sem formulário mantém o estado interno. **Carregar da API e editar:** `controller.reset({...})` ou `setValue(name, 12.5)` atualizam o campo (`_syncFromForm` em `numeric_field.dart`); exemplo completo em [[SeedGrid/SeedGrid-components/flutter/inputs-texto/Exemplos#CRUD com valores da API (número, moeda e data/hora)|CRUD com valores da API]]. O campo tem `FocusNode` interno, não exposto.
+- Sem controller. Formulário: `name` + `control`/`SgForm`; `registerField(validator: _formValidate)` roda em `trigger`/`handleSubmit`. `defaultValue`/`value` são `Object?` (`1234.5`, `"12,5"`, números ou texto); `value` nulo sem formulário mantém o estado interno. **Carregar da API e editar:** `controller.reset({...})` ou `setValue(name, 12.5)` atualizam o campo (`_syncFromForm` em `numeric_field.dart`); exemplo completo em [[SeedGrid/SeedGrid-components/flutter/inputs-texto/Exemplos#CRUD com valores da API (número, moeda e data/hora)|CRUD com valores da API]]. O campo tem `FocusNode` interno, não exposto.
 - Implementa `SgSelfValidating` (`validateNow`) para o `SgWizard`.
 
 **Acessibilidade**
@@ -1310,13 +1314,15 @@ Campo monetario com formatacao de moeda, simbolo e validacao para precos, valore
 | `filled` | `bool?` | — | não | React | — |
 | `hintText` | `String?` | — | não | React | — |
 | `iconButtons` | `List<Widget>?` | — | não | React | Tipo no React: `React.ReactNode[]`. |
-| `inputProps` | `Object?` | — | não | React | Sem equivalente (atributos do `<input>`); ignorado. Use `initialValue`/`value`. Tipo no React: `(React.InputHTMLAttributes<HTMLInputElement> & { ref?: React.Ref<HTMLInputElement>; })`. |
+| `inputProps` | `Object?` | — | não | React | Sem equivalente (atributos do `<input>`); ignorado. Use `defaultValue`/`value`. Tipo no React: `(React.InputHTMLAttributes<HTMLInputElement> & { ref?: React.Ref<HTMLInputElement>; })`. |
 | `label` | `String?` | — | não | React | Rotulo principal exibido ao usuario. |
 | `labelText` | `String?` | — | não | React | — |
 | `locale` | `String?` | — | não | React | Padrao: o idioma do SgComponentsI18nProvider. |
 | `maxValue` | `num?` | — | não | React | — |
 | `maxValueMessage` | `String?` | — | não | React | — |
 | `minValue` | `num?` | — | não | React | — |
+| `required` | `bool?` | `false` † | não | React | Marca o campo como obrigatório: asterisco no rótulo, `Semantics(isRequired)` e erro ao sair do campo vazio (`onExit`); o `0` é válido; o vazio só existe com `emptyValueIsNull` (sem ele só marca o asterisco). |
+| `requiredMessage` | `String?` | — | não | React | Mensagem do obrigatório; omitida, usa o texto i18n `components.inputs.required`. |
 | `minValueMessage` | `String?` | — | não | React | — |
 | `name` | `String?` | — | não | React | Nome do campo para formularios. |
 | `onChange` | `ValueChanged<num?>?` | — | não | React | Recebe o valor como número (`double`; `null` somente com `emptyValueIsNull`). Tipo no React: `((value: number \| null) => void)`. |
@@ -1337,7 +1343,7 @@ Campo monetario com formatacao de moeda, simbolo e validacao para precos, valore
 | `validation` | `String? Function(num? value)?` | — | não | React | Recebe o mesmo número do `onChange`; roda também com o campo vazio (`0`, ou `null` com `emptyValueIsNull`). Devolve a mensagem de erro ou `null`. Tipo no React: `((value: number \| null) => string \| null)`. |
 | `width` | `Object?` | — | não | React | Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `initialValue` | `Object?` | — | não | Flutter | Valor inicial sem formulário (no React, `inputProps.defaultValue`): número ou texto (`1234.56` ou `"1234,56"`). Com `name` + `control`, vale só se o campo ainda não existe no formulário, e o formulário guarda o valor como **texto** (`'${initialValue}'`) até a primeira edição (`numeric_field.dart`); prefira `defaultValues`/`reset` com número. |
+| `defaultValue` | `Object?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `Object?` | — | não | Flutter | Valor controlado de fora (no React, `inputProps.value`): número ou texto; mudar atualiza o campo (`numeric_field.dart`). |
 | `enabled` | `bool?` | — | não | React | — |
 
@@ -1360,7 +1366,7 @@ Fonte: `docs/PARIDADE.md` e `docs/DIVERGENCIAS_DO_REACT.md` do repositório Flut
 - Moeda: `currency` (ISO 4217, padrão `BRL`), `locale` (padrão: o do `SgComponentsI18nProvider`), `currencyDisplay` (padrão `symbol`), `currencySymbolOverride`, `currencySymbolPlacement` (padrão `auto`), `showCurrencySymbol` (padrão `true`), `useGrouping` (padrão `true`). O símbolo vira prefixo ou sufixo, combinado com `prefixText`/`suffixText` (`combineAffix`). `decimals` omitido usa as casas da moeda (`meta.minorUnit`).
 
 **Controller, formulário e estado**
-- Igual ao `SgInputNumber` (mesmo `NumericField`), inclusive teclas, edição no meio e colar (`_`, `-`, Backspace/Delete sem efeito nas pontas, edição sem mudança de valor sem `onChange`): `name` + `control`/`SgForm`, `initialValue`/`value` como `Object?` (número ou texto), `FocusNode` interno não exposto, `SgSelfValidating` para o `SgWizard`.
+- Igual ao `SgInputNumber` (mesmo `NumericField`), inclusive teclas, edição no meio e colar (`_`, `-`, Backspace/Delete sem efeito nas pontas, edição sem mudança de valor sem `onChange`): `name` + `control`/`SgForm`, `defaultValue`/`value` como `Object?` (número ou texto), `FocusNode` interno não exposto, `SgSelfValidating` para o `SgWizard`.
 
 **Acessibilidade**
 - Igual ao `SgInputNumber`: `Semantics(label, textField: true)` e botão de limpar com `Tooltip` do i18n.

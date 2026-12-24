@@ -466,7 +466,7 @@ Column(
       child: SgInputText(
         id: 'demo-disabled',
         labelText: 'Desabilitado',
-        initialValue: 'Não editável',
+        defaultValue: 'Não editável',
         enabled: false,
       ),
     ),
@@ -476,7 +476,7 @@ Column(
       child: SgInputText(
         id: 'demo-readonly',
         labelText: 'Somente leitura',
-        initialValue: 'Apenas leitura',
+        defaultValue: 'Apenas leitura',
         readOnly: true,
       ),
     ),
@@ -1056,7 +1056,7 @@ Column(
         id: 'demo-disabled',
         labelText: 'Desabilitado',
         enabled: false,
-        initialValue: 'Não editável',
+        defaultValue: 'Não editável',
       ),
     ),
     const SizedBox(height: 12),
@@ -1066,7 +1066,7 @@ Column(
         id: 'demo-readonly',
         labelText: 'Somente leitura',
         readOnly: true,
-        initialValue: 'Apenas leitura',
+        defaultValue: 'Apenas leitura',
       ),
     ),
   ],
@@ -1662,7 +1662,7 @@ SizedBox(
     labelText: 'Desabilitado',
     hintText: 'Email',
     enabled: false,
-    initialValue: 'Não editável',
+    defaultValue: 'Não editável',
   ),
 )
 ```
@@ -2244,7 +2244,7 @@ SizedBox(
     labelText: 'Desabilitado',
     hintText: 'Telefone',
     enabled: false,
-    initialValue: '(11) 99999-0000',
+    defaultValue: '(11) 99999-0000',
   ),
 )
 ```
@@ -2690,7 +2690,7 @@ SizedBox(
     labelText: 'Desabilitado',
     hintText: 'CPF',
     enabled: false,
-    initialValue: '000.000.000-00',
+    defaultValue: '000.000.000-00',
   ),
 )
 ```
@@ -2951,7 +2951,7 @@ SizedBox(
     id: 'demo-alnum',
     labelText: 'CNPJ alfanumérico',
     hintText: '00.000.000/E08G-12',
-    initialValue: '00.000.000/E08G-12',
+    defaultValue: '00.000.000/E08G-12',
   ),
 )
 ```
@@ -3243,7 +3243,7 @@ SizedBox(
     labelText: 'Desabilitado',
     hintText: 'CNPJ',
     enabled: false,
-    initialValue: '00.000.000/0000-00',
+    defaultValue: '00.000.000/0000-00',
   ),
 )
 ```
@@ -3591,7 +3591,7 @@ SizedBox(
     id: 'demo-alnum',
     labelText: 'CNPJ alfanumérico',
     hintText: '00.000.000/E08G-12',
-    initialValue: '00.000.000/E08G-12',
+    defaultValue: '00.000.000/E08G-12',
   ),
 )
 ```
@@ -3707,7 +3707,7 @@ SizedBox(
     labelText: 'Desabilitado',
     hintText: 'Documento',
     enabled: false,
-    initialValue: '00.000.000/0000-00',
+    defaultValue: '00.000.000/0000-00',
   ),
 )
 ```
@@ -6089,7 +6089,7 @@ Wrap(
 
 Exemplo da KB (não é do showcase: o do showcase é da sessão `front` e ainda não existe). Ciclo carregar da API, editar e salvar com `SgFormController` (`name` + `control`). O código **passa no `flutter analyze`** contra o `seedgrid_components` local (2026-11-12, `19f7830`); **não foi executado**.
 
-- **Carregar:** `_form.reset(registro)` entrega os valores ao formulário e vira o novo valor inicial (`isDirty` volta a `false`). Número aceita número ou texto (`12.5` ou `"12,5"`); `SgInputDateTime` aceita `local`, `utc` ou `offset`. Atribua **número** nos campos numéricos: o formulário guarda o que foi atribuído e só a edição grava número. `initialValue` do número/moeda em formulário entra como texto (`'${initialValue}'`); para CRUD use `reset`.
+- **Carregar:** `_form.reset(registro)` entrega os valores ao formulário e vira o novo valor inicial (`isDirty` volta a `false`). Número aceita número ou texto (`12.5` ou `"12,5"`); `SgInputDateTime` aceita `local`, `utc` ou `offset`. Atribua **número** nos campos numéricos: o formulário guarda o que foi atribuído e só a edição grava número. `defaultValue` do número/moeda em formulário entra como texto (`'${defaultValue}'`); para CRUD use `reset`.
 - **Editar:** `quantidade` e `preco` voltam como `double` (`preco` é `null` com `emptyValueIsNull` e campo vazio); `entregaEm` volta como `Instant` em UTC (`2026-01-15T13:30:00Z`, `valueMode: SgInputDateTimeValueMode.utc` com `timeZone: 'America/Sao_Paulo'`, o usuário vê 10:30).
 - **`validation` recebe `num?`:** em `quantidade` (vazio chega como `0`) e em `preco` (vazio chega como `null`, serve de "obrigatório").
 - **Salvar:** `handleSubmit` valida todos os campos (os validadores do componente rodam no submit) e entrega o `Map` com os tipos certos. No Java, `entregaEm` lê com `Instant.parse(...)`.

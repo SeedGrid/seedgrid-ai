@@ -117,11 +117,7 @@ O script `test` do pacote roda `pnpm run build` antes.
 
 - `SgInputBirthDate` sem `minAge` nem `maxAge` acusa erro de configuração para qualquer data preenchida. **Confirmado**.
 - `SgInputPassword` tem `maxLength` padrão **15**. `SgInputCPF`, `SgInputCNPJ` e `SgInputCPFCNPJ` têm `maxLength` padrão 18. **Confirmado**.
-- `SgInputCPF`, `SgInputCNPJ`, `SgInputCPFCNPJ`, `SgInputPostalCode`, `SgInputDate` e `SgInputBirthDate` não repassam `required` ao `SgInputText`. Consequências:
-  - o rótulo fica sem `*`;
-  - as rules do RHF ficam sem `required` automático (a validação interna continua funcionando).
-
-  `SgInputPhone`, `SgInputEmail` e `SgInputPassword` repassam. **Confirmado** (`required={required}` só aparece nesses três).
+- **`required` repassado (a partir da versão 2026.12.4):** `SgInputCPF`, `SgInputCNPJ`, `SgInputCPFCNPJ`, `SgInputPostalCode`, `SgInputDate`, `SgInputDateTime` e `SgInputBirthDate` agora repassam `required`/`requiredMessage` ao `SgInputText` (asterisco no rótulo, `aria-required="true"` no `<input>`, regra `required` do react-hook-form com `register`); `SgInputPhone`, `SgInputEmail` e `SgInputPassword` já repassavam. `SgInputNumber` e `SgInputCurrency` ganham `required`/`requiredMessage`. Ver "Valor padrão e obrigatório nos campos de texto" na API.
 - O erro não é anunciado a leitores de tela no `SgInputText` (sem `aria-invalid`/`aria-describedby`). O `SgToggleSwitch` e o `SgInputOTP` fazem isso. **Confirmado**.
 - Para reagir ao foco, use `onEnter`: o `inputProps.onFocus` não é chamado pelo `SgInputText`. **Confirmado**; ver [[SeedGrid/SeedGrid-components/react/inputs-texto/API#Contrato base SgInputText|contrato base]].
 - Os tipos de props de `SgInputEmail`, `SgInputPassword`, `SgInputDate` e `SgInputBirthDate` não são reexportados. **Confirmado**.

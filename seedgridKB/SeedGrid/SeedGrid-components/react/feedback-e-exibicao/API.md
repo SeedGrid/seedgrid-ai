@@ -163,9 +163,9 @@ import {
 | `className` | `string` | — | Não | Customização visual avançada. |
 | `style` | `React.CSSProperties` | — | Não | Customização visual avançada. |
 | `partsClassName` | `SgBadgePartsClassName` | — | Não | Customização visual avançada. |
-| `aria-label` | `string` | — | Não | Repassado ao elemento raiz (via `...aria`). *(Inferência)* |
+| `ariaLabel` | `string` | — | Não | Rótulo acessível do elemento raiz (`aria-label`). **BREAKING (a partir da versão 2026.12.4):** antes era `aria-label`; o nome antigo não tem apelido. |
 | `enabled` | `boolean` | — | Não | — |
-- Tipo fechado (sem herança de atributos DOM); props não listadas acima são repassadas só se chegarem pelo resto `...aria` (na prática, `aria-label`).
+- Tipo fechado (sem herança de atributos DOM). A prop de acessibilidade é `ariaLabel` (camelCase); componentes que herdam atributos de HTML, como `SgAvatar` e `SgButton`, continuam recebendo o `aria-*` nativo.
 
 ### Eventos e callbacks
 

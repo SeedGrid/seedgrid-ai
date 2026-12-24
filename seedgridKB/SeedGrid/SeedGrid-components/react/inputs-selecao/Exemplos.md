@@ -541,6 +541,33 @@ export default function Example() {
 }
 ```
 
+### Texto inicial (defaultValue)
+
+`defaultValue` (prop direta; `inputProps={{ defaultValue }}` também vale, mas o direto vence se vierem os dois) define o texto inicial do campo. Ele é aceito como valor: o primeiro onExit sem edição não o apaga. Um value controlado vence, e com control/Controller o valor do formulário vence. A `source` devolve texto solto (sem `mapItem`).
+
+Fonte: `front/seedgrid-fe-components/apps/showcase/src/app/components/sg-autocomplete/samples/valor-inicial.tsx.sample`
+
+```tsx
+import { SgAutocomplete } from "@seedgrid/fe-components";
+
+export default function Example() {
+  return (
+    <div className="w-80">
+      <SgAutocomplete
+        id="ac-default-value"
+        label="Cidade"
+        defaultValue="Curitiba"
+        source={(query: string) =>
+          ["Curitiba", "Cuiabá", "Campinas", "Cascavel"].filter((item) =>
+            item.toLowerCase().includes(query.toLowerCase())
+          )
+        }
+      />
+    </div>
+  );
+}
+```
+
 ## SgCombobox
 
 Página: `sg-combobox/page.tsx` (6 exemplo(s) com código na página; abaixo 6).

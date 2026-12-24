@@ -157,7 +157,6 @@ Agrupamento visual de avatares com sobreposicao, limite de itens e contador de p
 | `size` | `SgAvatarSize` | `SgAvatarSize.md` | não | React | Escala aplicada aos avatares do grupo. Valores: `sm`, `md`, `lg`, `xs`, `xl`. |
 | `shape` | `SgAvatarShape` | `SgAvatarShape.circle` | não | React | Forma visual aplicada ao grupo de avatares. Valores: `circle`, `square`. |
 | `bordered` | `bool` | `true` | não | React | — |
-| `child` | `Widget` | — | sim | React | Lista de avatares exibidos no agrupamento. |
 
 † padrão declarado no contrato do React; o construtor Dart não o repete (o widget o aplica ao montar; **não confirmado** caso a caso).
 
@@ -213,7 +212,7 @@ Indicador compacto para status, contagens, rotulos curtos e destaque visual de p
 | `hint` | `String?` | — | não | React | — |
 | `customColors` | `SgBadgeCustomColors?` | — | não | React | Tipo no React: `SgBadgeCustomColors`. |
 | `partsClassName` | `Object?` | — | não | React | className por parte (React-only, ADR 50). Ignorado. Tipo no React: `SgBadgePartsClassName`. |
-| `semanticLabel` | `String?` | — | não | React | `aria-label` no React. |
+| `ariaLabel` | `String?` | — | não | React | `aria-label` no React, com o mesmo nome em camelCase (`Semantics.label`). Era `semanticLabel`: **removido sem apelido** (breaking). |
 | `enabled` | `bool?` | `true` † | não | React | Com `false` o badge não dispara `onClick` (nulo = habilitado). |
 
 † padrão declarado no contrato do React; o construtor Dart não o repete (o widget o aplica ao montar; **não confirmado** caso a caso).
@@ -224,7 +223,7 @@ Fonte: `docs/PARIDADE.md` (texto reescrito) e, quando indicado, o código.
 
 - **Sem diferenças registradas** na tabela de paridade para este componente.
 - `partsClassName` é aceito e ignorado (ADR 50).
-- Extras do Flutter: `count` (forma numérica de `value`; aplica `max` e `showZero`; `value` vence quando os dois vêm) e `semanticLabel` (o `aria-label` do React).
+- Extras do Flutter: `count` (forma numérica de `value`; aplica `max` e `showZero`; `value` vence quando os dois vêm) e a prop `ariaLabel` tem o nome do React (antes `semanticLabel`, removido).
 
 ### Eventos, controllers e acessibilidade
 
@@ -235,9 +234,9 @@ Fonte: `docs/PARIDADE.md` (texto reescrito) e, quando indicado, o código.
 **Controller, formulário e estado**: sem controller nem formulário. `pulse` usa um `AnimationController` interno (ciclo de 1 s) no modo `dot`.
 
 **Acessibilidade** (Confirmado)
-- `Semantics(button: isButton, enabled, liveRegion: !isButton, label: semanticLabel)`: badge não clicável é uma região viva; clicável é botão.
+- `Semantics(button: isButton, enabled, liveRegion: !isButton, label: ariaLabel)`: badge não clicável é uma região viva; clicável é botão.
 - O botão de remover tem `Semantics(button: true, label: removeAriaLabel ?? i18n 'components.badge.remove')`.
-- `hint` (ou `title`) vira `Tooltip`. O modo `dot` também usa `Semantics(label: semanticLabel)`.
+- `hint` (ou `title`) vira `Tooltip`. O modo `dot` também usa `Semantics(label: ariaLabel)`.
 
 ## SgBadgeOverlay
 
@@ -274,7 +273,7 @@ Fonte: `docs/PARIDADE.md` (texto reescrito) e, quando indicado, o código.
 
 **Controller, formulário e estado**: `StatelessWidget` (`Stack` + `CustomSingleChildLayout`); sem estado.
 
-**Acessibilidade**: Nenhum `Semantics` explícito encontrado em `commons/sg_badge_overlay.dart`; não confirmado se o widget Material interno já expõe a semântica. A semântica fica a cargo do `child` e do `badge` (por exemplo, `SgBadge.semanticLabel`).
+**Acessibilidade**: Nenhum `Semantics` explícito encontrado em `commons/sg_badge_overlay.dart`; não confirmado se o widget Material interno já expõe a semântica. A semântica fica a cargo do `child` e do `badge` (por exemplo, `SgBadge.ariaLabel`).
 
 ## SgSkeleton
 

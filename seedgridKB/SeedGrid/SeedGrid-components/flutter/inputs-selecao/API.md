@@ -115,7 +115,7 @@ Campo de busca assistida com sugestoes, fonte assincrona, cache e selecao de ite
 
 - `renderValue` cobre o texto digitado com um contêiner opaco (o React deixa o texto transparente).
 - `itemTooltip` vira `Tooltip` por toque longo, não por passar o mouse.
-- `inputProps` é aceito e ignorado (ADR 50); sem `autocorrect` nem `spellCheck`.
+- `inputProps` é aceito e ignorado (ADR 50); sem `autocorrect` nem `spellCheck`. Por isso o texto inicial vem de `value` (o equivalente do `inputProps.defaultValue` e do `defaultValue` direto do React). **Exceção de paridade:** o `SgAutocomplete` do Flutter **não tem a prop `defaultValue`** (o React tem, inicial e tardia); o exemplo "Texto inicial (defaultValue)" do showcase é só do React.
 - **Não portado:** `className`/`style` e os atributos HTML do `<input>` (3 props omitidas de propósito).
 - Limitações registradas: não testado em IME nem em dispositivo; golden com a fonte de teste do Flutter.
 
@@ -225,7 +225,7 @@ Campo de escolha assistida que combina digitacao e selecao de item com suporte a
 
 **Formulário:** com `name`, grava o id no formulário (`setValue`, revalidando se já havia erro ou envio) e registra a mensagem de obrigatório (`requiredMessage` ou o texto i18n `components.inputs.required`, só quando `required: true`) e `initialValue: value`; assim `required` vale também no `handleSubmit`. `required`/`requiredMessage` também vão ao `SgInputText` interno (asterisco e erro no campo).
 
-**Acessibilidade e teclado:** letras fazem type-ahead; ↓/↑ abrem a lista ou movem o item ativo; Enter, Enter numérico e Espaço abrem ou escolhem; Esc e Tab fecham (`_onKey`). `openOnFocus` abre ao focar. O botão de seta tem `tooltip` i18n (`components.actions.openList`) e não recebe foco; o item da lista tem `Semantics(selected:)`.
+**Acessibilidade e teclado:** letras fazem type-ahead; ↓/↑ abrem a lista ou movem o item ativo; Enter, Enter numérico e Espaço abrem ou escolhem; Esc e Tab fecham (`_onKey`). `openOnFocus` abre ao focar. O botão de seta tem `tooltip` i18n (`components.actions.openList`) e não recebe foco; o item da lista tem `Semantics(selected:)`. O botão de abrir a lista expõe o estado expandido (`Semantics(expanded:)`), como o `aria-expanded` do React.
 
 ## SgCheckboxGroup
 
@@ -354,6 +354,7 @@ Campo de selecao multipla no estilo select: trigger com chevron que vira check a
 | `options` | `List<SgMultiSelectOption>` | — | sim | React | Lista de opcoes disponiveis. `label` aparece na lista; `chipLabel` (opcional) e' o texto curto do item ja' selecionado (o resumo do campo), ex.: label "3 - Filial Centro" e chipLabel "3". Tipo no React: `SgMultiSelectOption[]`. |
 | `value` | `List<SgMultiSelectOptionValue>?` | — | não | React | Array de valores selecionados. Tipo no React: `SgMultiSelectOptionValue[]`. |
 | `onChange` | `ValueChanged<List<SgMultiSelectOptionValue>>?` | — | não | React | Callback com o array atualizado de valores. Tipo no React: `((value: SgMultiSelectOptionValue[]) => void)`. |
+| `ariaDescribedBy` | `String?` | — | não | React | Descrição acessível do campo, com o nome do `aria-describedby` do React em camelCase. **Semântica diferente:** no React é o **id** de outro elemento; no Flutter é o **texto**, que alimenta `Semantics(hint:)` do campo (com erro, o hint é `descrição. erro`; descrição vazia ou só de espaços não gera hint). Só o `SgMultiSelect` tem a prop (o `SgMultiSelectChips` não, nos dois lados). Antes se chamava `semanticHint` (nunca publicado). |
 | `searchable` | `bool` | `false` | não | React | Exibe campo de busca no topo do dropdown. |
 | `searchPlaceholder` | `String?` | — | não | React | — |
 | `clearable` | `bool` | `false` | não | React | Exibe botao para limpar toda a selecao. |
@@ -414,7 +415,7 @@ Campo de selecao multipla no estilo select: trigger com chevron que vira check a
 - Com `name`, a ligação ao formulário vem do `SgMultiFormBinding` (`multi_form_binding.dart`): grava a lista (inicial `[]`) e registra o campo sem mensagem de obrigatório (`bindingRequired` é `null`). O comentário do código registra que o `required` do componente é só visual (asterisco), fiel ao React: **não** vira regra do formulário e não bloqueia o `handleSubmit`.
 - `searchable` mostra busca no topo (filtro por "contém", sem diferenciar maiúsculas); `clearable` mostra o botão de limpar.
 
-**Acessibilidade e teclado:** os botões de abrir e de limpar têm `Semantics(button, label)` com textos i18n (`components.actions.openList`, `components.actions.clearSelection`); cada opção expõe `Semantics(selected, enabled, button)` e o painel `Semantics(container, explicitChildNodes)`. No campo: Esc fecha; ↓, Enter ou Espaço abrem. Com a lista aberta e sem busca: ↓/↑ movem o item ativo, Enter/Espaço alternam, Tab fecha; com busca, o foco vai para o campo de busca e as mesmas teclas valem sobre a lista (`handleListKey`).
+**Acessibilidade e teclado:** os botões de abrir e de limpar têm `Semantics(button, label)` com textos i18n (`components.actions.openList`, `components.actions.clearSelection`); cada opção expõe `Semantics(selected, enabled, button)` e o painel `Semantics(container, explicitChildNodes)`. O botão de abrir a lista expõe o estado expandido (`Semantics(expanded:)`, como o `aria-expanded` do React). No campo: Esc fecha; ↓, Enter ou Espaço abrem. Com a lista aberta e sem busca: ↓/↑ movem o item ativo, Enter/Espaço alternam, Tab fecha; com busca, o foco vai para o campo de busca e as mesmas teclas valem sobre a lista (`handleListKey`).
 
 ## SgMultiSelectChips
 
@@ -472,7 +473,7 @@ Variante do multi-select onde os itens selecionados viram chips removiveis no tr
 
 **Estado e formulário:** mesma base do `SgMultiSelect` (`SgMultiFormBinding`, `SgMultiSelectController`): `value` controlado quando não nulo, `maxSelected`, `searchable`, `clearable`, `required` que é só visual e **não** vira regra do formulário. Cada item escolhido vira um chip (`chipLabel ?? label`); se há `chipLabel`, o chip mostra um `Tooltip` com o `label` completo. O ✕ do chip remove o item (desabilitado quando `enabled: false`).
 
-**Acessibilidade e teclado:** o campo é um `Semantics(container, label, expanded, enabled)`; botões de abrir/limpar com `Semantics(button, label)` i18n; o ✕ de cada chip usa o texto i18n `components.inputs.multiSelect.removeChip` com o rótulo do item. Teclas do campo e da lista: as mesmas do `SgMultiSelect` (Esc, ↓/Enter/Espaço, ↑, Tab).
+**Acessibilidade e teclado:** o campo é um `Semantics(container, label, expanded, enabled)`; o botão de abrir a lista também expõe o estado expandido (como o `aria-expanded` do React); botões de abrir/limpar com `Semantics(button, label)` i18n; o ✕ de cada chip usa o texto i18n `components.inputs.multiSelect.removeChip` com o rótulo do item. Teclas do campo e da lista: as mesmas do `SgMultiSelect` (Esc, ↓/Enter/Espaço, ↑, Tab).
 
 ## SgOrderList
 

@@ -36,7 +36,6 @@ Primitive de layout flexivel para empilhar elementos em linha ou coluna com cont
 | `grow` | `bool?` | `false` † | não | React | Permite que o stack cresca ocupando espaco disponivel. |
 | `justify` | `SgStackJustify?` | `start` † | não | React | Distribuicao dos itens no eixo principal. Valores: `start`, `center`, `end`, `between`, `around`, `evenly`. |
 | `wrap` | `bool?` | `false` † | não | React | Permite quebra de linha quando necessario. |
-| `child` | `Widget?` | — | não | React | Itens renderizados dentro do stack. |
 
 † padrão declarado no contrato do React; o construtor Dart não o repete (o widget o aplica ao montar; **não confirmado** caso a caso).
 
@@ -53,7 +52,7 @@ Primitive de layout flexivel para empilhar elementos em linha ou coluna com cont
 
 **Controller, formulário e estado**
 - `StatelessWidget`, sem controller e sem ligação com `SgForm`.
-- Os filhos entram por `children` (`List<Widget>`). O `child` do contrato React é só um getter derivado (`Column(children: children)`), não um parâmetro do construtor.
+- Os filhos entram por `children` (`List<Widget>`). O parâmetro `child` foi **removido** (breaking): era só um getter derivado (`Column(children: children)`).
 - Padrões efetivos no `build`: `direction` coluna, `justify` `start`, `align` `stretch`, `gap` 0. `wrap: true` troca o `Flex` por `Wrap` e, nesse caso, `stretch` cai em `start`.
 - `grow: true` envolve o corpo em `Expanded` **somente** se o `RenderObject` ancestral mais próximo for um `RenderFlex`; em outro pai é ignorado.
 - `align: stretch` só estica quando o pai fixa o eixo transversal; com altura/largura automática cada filho mantém o seu tamanho (o CSS igualaria os irmãos).
@@ -85,7 +84,6 @@ Primitive de layout em grade responsiva para distribuicao de cards, blocos e for
 | `minItemWidth` | `Object?` | — | não | React | Largura minima dos itens em modo auto-fit. Tipo no React: `string \| number`. |
 | `padding` | `Object?` | — | não | React | Espacamento interno do container grid. Tipo no React: `string \| number`. |
 | `rowHeight` | `Object?` | — | não | React | Altura automatica das linhas da grade. Tipo no React: `string \| number`. |
-| `child` | `Widget?` | — | não | React | Itens renderizados dentro da grade. |
 
 † padrão declarado no contrato do React; o construtor Dart não o repete (o widget o aplica ao montar; **não confirmado** caso a caso).
 
@@ -102,7 +100,7 @@ Primitive de layout em grade responsiva para distribuicao de cards, blocos e for
 - Nenhum.
 
 **Controller, formulário e estado**
-- `StatelessWidget` sem controller. `children` (`List<Widget>`); o `child` do contrato é um getter derivado.
+- `StatelessWidget` sem controller. `children` (`List<Widget>`); o parâmetro `child` foi **removido** (breaking).
 - `columns` aceita inteiro ou `Map` com as chaves `base`, `sm`, `md`, `lg`, `xl`, `2xl`; resolvido por `sgGridColumnsFor(columns, larguraDaJanela)` contra `kSgGridBreakpoints` (640, 768, 1024, 1280, 1536 px). Sem `columns`, 1 coluna.
 - `minItemWidth` liga as colunas automáticas (`auto-fit`) e **vence** `columns`. `rowHeight` fixa a altura das linhas; sem ele a linha tem a altura do maior item. `dense` liga o preenchimento denso.
 - Só filhos `SgPanel` participam de `span`/`rowSpan` (teste `c is SgPanel`); qualquer outro widget ocupa uma célula. A colocação automática é `sgGridPlace` (equivale a `grid-auto-flow: row` ou `dense`).
@@ -146,7 +144,6 @@ Container visual e estrutural para agrupamento de conteudo, composicao de secoes
 | `scrollbarGutter` | `bool?` | `false` † | não | React | Reserva espaco visual para scrollbar. |
 | `span` | `num?` | — | não | React | Colunas ocupadas dentro de um SgGrid. |
 | `width` | `Object?` | — | não | React | Largura do painel quando dockado ou usado em composicoes controladas. Tipo no React: `SgDockPercent`. |
-| `child` | `Widget?` | — | não | React | Conteudo livre ou outros elementos de layout aninhados. |
 
 † padrão declarado no contrato do React; o construtor Dart não o repete (o widget o aplica ao montar; **não confirmado** caso a caso).
 
@@ -192,7 +189,6 @@ Container estrutural de alto nivel para composicao de telas com area client, ful
 | `height` | `Object?` | — | não | React | Altura explicita quando a tela nao for fullscreen. Tipo no React: `string \| number`. |
 | `padding` | `Object?` | — | não | React | Espacamento interno aplicado ao root da tela. Tipo no React: `string \| number`. |
 | `width` | `Object?` | — | não | React | Largura explicita quando a tela nao for fullscreen. Tipo no React: `string \| number`. |
-| `child` | `Widget?` | — | não | React | Conteudo estrutural da tela, normalmente com panels dockados. |
 
 † padrão declarado no contrato do React; o construtor Dart não o repete (o widget o aplica ao montar; **não confirmado** caso a caso).
 
@@ -206,7 +202,7 @@ Container estrutural de alto nivel para composicao de telas com area client, ful
 - Nenhum.
 
 **Controller, formulário e estado**
-- `StatelessWidget`, `children` (`List<Widget>`); o `child` do contrato é um getter derivado.
+- `StatelessWidget`, `children` (`List<Widget>`); o parâmetro `child` foi **removido** (breaking).
 - `fullscreen` (padrão `true`): largura do pai (quando limitada) e altura igual à da **janela** (`MediaQuery.sizeOf`, o `100dvh` do React); `width`/`height` informados vencem. `padding` aceita número, `'Npx'` ou `'Nrem'`.
 - O conteúdo passa por `sgDockContent(align: client)`: filhos `SgPanel` com `align` são ancorados, os demais fluem. O corpo é recortado (`ClipRect`).
 
@@ -422,14 +418,13 @@ Controle de paginas em abas para alternar entre paineis de conteudo relacionados
 | `size` | `SgPageControlSize` | `SgPageControlSize.md` | não | React | Escala visual das abas. Valores: `sm`, `md`, `lg`. |
 | `tabClassName` | `String?` | — | não | React | Sem efeito: `className` nao existe no Flutter (ADR 50). |
 | `tabListClassName` | `String?` | — | não | React | Sem efeito: `className` nao existe no Flutter (ADR 50). |
-| `child` | `Widget` | — | sim | React | Paginas filhas definidas por SgPageControlPage. |
 
 † padrão declarado no contrato do React; o construtor Dart não o repete (o widget o aplica ao montar; **não confirmado** caso a caso).
 
 ### Diferenças do React registradas em docs/PARIDADE.md
 
 - Nenhuma ressalva registrada em `docs/PARIDADE.md` para este componente.
-- `children` é uma lista de `SgPageControlPage` (como no React); o `child` do contrato é um getter que devolve a coluna delas.
+- `children` é uma lista de `SgPageControlPage` (como no React); o parâmetro `child` foi **removido** (breaking).
 - Herdado do React: `SgPageControlPage.keepMounted` existe mas não é lido (vale só o `keepMounted` do `SgPageControl`); as setas só movem o foco e Enter/Espaço selecionam.
 - `panelClassName`, `tabClassName` e `tabListClassName` são ignorados (ADR 50).
 
@@ -889,8 +884,7 @@ Regiao nomeada dentro de um dock layout usada para alojar toolbars e conteudo po
 | Prop | Tipo (Dart) | Padrão | Obrigatória | Origem | Descrição |
 |---|---|---|---|---|---|
 | `zone` | `SgDockZoneId` | — | sim | React | Identificador da zona dentro do dock layout. Valores: `top`, `left`, `right`, `bottom`, `free`. |
-| `child` | `Widget?` | — | não | React | Conteudo renderizado dentro da zona. |
-| `children` | `List<Widget>?` | — | não | Flutter | Varios filhos; tem precedencia sobre [child]. |
+| `children` | `List<Widget>?` | — | não | React | Os filhos (no React, `children`). O parâmetro `child` foi removido (breaking). |
 | `width` | `double?` | — | não | Flutter | Largura fixa da zona (px). O React usa classes (`w-44`). |
 | `height` | `double?` | — | não | Flutter | Altura fixa da zona (px). O React usa classes (`h-20`). |
 
@@ -909,7 +903,7 @@ Regiao nomeada dentro de um dock layout usada para alojar toolbars e conteudo po
 - Nenhum.
 
 **Controller, formulário e estado**
-- `zone` (obrigatório, `SgDockZoneId`: `top`, `bottom`, `left`, `right`, `free`). `children` tem precedência sobre `child`; `width`/`height` fixam o tamanho em px.
+- `zone` (obrigatório, `SgDockZoneId`: `top`, `bottom`, `left`, `right`, `free`). só `children` (o parâmetro `child` foi **removido**, breaking; use `children: [x]`); `width`/`height` fixam o tamanho em px.
 - Registra-se no `SgDockLayout` mais próximo (`registerZone`) para receber toolbars arrastadas. Durante o arraste desenha encaixes tracejados (`sg-dock-slot-<i>`, texto `><`) e destaca o ativo. Fora de um `SgDockLayout` funciona como contêiner comum.
 
 **Acessibilidade**
@@ -938,7 +932,6 @@ Componente de conveniencia que combina SgScreen e SgDockLayout em uma unica raiz
 | `width` | `Object?` | — | não | React | Numero (px) ou texto (`'12px'`, `'1rem'`). Tipo no React: `string \| number`. |
 | `height` | `Object?` | — | não | React | Tipo no React: `string \| number`. |
 | `padding` | `Object?` | — | não | React | Tipo no React: `string \| number`. |
-| `child` | `Widget?` | — | não | React | Zonas e conteudo estrutural do dock screen. |
 | `children` | `List<Widget>?` | — | não | Flutter | — |
 | `store` | `SgDockLayoutStore?` | — | não | Flutter | Persistencia do estado do layout (ver [SgDockLayout.store]). |
 
@@ -958,7 +951,7 @@ Componente de conveniencia que combina SgScreen e SgDockLayout em uma unica raiz
 **Controller, formulário e estado**
 - `id` (obrigatório) é o id do `SgDockLayout` interno (chave de persistência); `screenId` identifica a raiz; `defaultState` e `store` são repassados ao layout.
 - Grade fixa `[12rem 1fr 12rem] x [auto 1fr auto]` (`kSgDockSideColumn` = 192 px): `top` e `bottom` ocupam as 3 colunas, `left`/`right` as laterais e `free` o centro (`dock/sg_dock_screen.dart`).
-- `fullscreen` (padrão `true`): largura 100% e altura da janela, como o `SgScreen`; `width`/`height`/`padding` aceitam número, `'Npx'`, `'Nrem'` e `'Nem'` (`toSpacePx`). `children` (lista) ou `child`.
+- `fullscreen` (padrão `true`): largura 100% e altura da janela, como o `SgScreen`; `width`/`height`/`padding` aceitam número, `'Npx'`, `'Nrem'` e `'Nem'` (`toSpacePx`). `children` (lista); o parâmetro `child` foi **removido** (breaking; use `children: [x]`).
 
 **Acessibilidade**
 - `Semantics(identifier: screenId, container: screenId != null)`; fora isso, nenhum `Semantics` explícito (as zonas têm o seu, ver `SgDockZone`).
@@ -982,8 +975,7 @@ Barra de ferramentas para agrupar acoes frequentes com suporte a orientacao, col
 | `bgColor` | `String?` | — | não | React | Cor de fundo (texto CSS: `#hex`, `rgb()`, `hsl()` ou valor de token). |
 | `bgColorTitle` | `String?` | — | não | React | — |
 | `buttonsPerDirection` | `num?` | — | não | React | Quantidade de botoes distribuidos por direcao. |
-| `child` | `Widget?` | — | não | React | Botoes e elementos de acao da toolbar. |
-| `children` | `List<Widget>?` | — | não | Flutter | Varios filhos (extra do Flutter: o React recebe varios `children`); tem precedencia sobre [child]. |
+| `children` | `List<Widget>?` | — | não | React | Os filhos da barra (no React, `children`). O parâmetro `child` foi removido (breaking). |
 | `collapsed` | `bool?` | — | não | React | Controlado: se nao for nulo, vale no lugar do estado interno (e do estado do dock). |
 | `collapsible` | `bool` | `true` | não | React | Permite recolher a toolbar. |
 | `defaultCollapsed` | `bool` | `false` | não | React | — |
@@ -1005,7 +997,7 @@ Barra de ferramentas para agrupar acoes frequentes com suporte a orientacao, col
 - **Não portado:** o portal do encaixe. A toolbar se registra no `SgDockLayout` (zona, ordem, recolhida, arraste e soltura atualizam o estado), mas quem a coloca dentro do `SgDockZone` é o app; zonas horizontais mostram o conteúdo em linha.
 - `freeDrag` fora de um `Stack` vira translação a partir do lugar natural (não há `position: fixed`).
 - `size` é `SgToolBarSize`, `defaultPosition` é `Offset` e as cores (`bgColor`, `bgColorTitle`) são texto CSS.
-- **Extra do Flutter:** `children` (lista) ao lado de `child`. `overflow` existe nos dois (no Flutter o menu "..." é feito com `SgMenu`; no React, com o `SgMenu` também).
+- `children` (lista) é a única forma de passar filhos (o `child` foi removido, breaking). `overflow` existe nos dois (no Flutter o menu "..." é feito com `SgMenu`; no React, com o `SgMenu` também).
 
 ### Eventos, controllers e acessibilidade
 

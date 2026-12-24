@@ -61,7 +61,7 @@ analisado-em: 2026-11-07
 
 Os 15 componentes estão **portados** (`docs/paridade.json`, commit `e9989b8`), com o mesmo nome, as mesmas props e os mesmos valores de enum (como `SgInputTextElevation.sm` no lugar de `"sm"`). Em resumo (detalhes por componente na seção "Diferenças do React" de [[SeedGrid/SeedGrid-components/flutter/inputs-texto/API|API]]):
 - Não existem `inputProps`/`textareaProps` (aceitos e ignorados), `className`, `style` nem `register`; use as props nomeadas e o `SgFormController` (`name` + `control` ou um `SgForm` acima).
-- Props extras do Flutter: `initialValue`, `value` (controlado), `inputFormatters`, `autofocus`, `autofillHints`, `textInputAction`, `onSubmitted`, `focusNode` (nem todo componente tem todas; ver a tabela de cada um).
+- Props extras do Flutter: `value` (controlado), `inputFormatters`, `autofocus`, `autofillHints`, `textInputAction`, `onSubmitted`, `focusNode` (nem todo componente tem todas; ver a tabela de cada um).
 - Em formulário, o `onChange` do usuário sempre roda, e os validadores do componente rodam também em `handleSubmit`/`trigger` (decisões do dono de 2026-10-25). Ver [[SeedGrid/SeedGrid-components/flutter/Divergencias|Divergências]] e [[SeedGrid/SeedGrid-components/flutter/Traducao-React-para-Dart|Tradução]].
 - Campos com valor inicial mostram sempre o valor mascarado; telefone com DDI perde o `55`.
 - `SgInputDate` e `SgInputBirthDate` usam máscara por idioma e calendário próprio, não o `<input type="date">`; o valor continua ISO.

@@ -104,9 +104,22 @@ Vale para `SgInputCPF`, `SgInputCNPJ`, `SgInputCPFCNPJ`, `SgInputPhone`, `SgInpu
 
 Exemplo no showcase: "Erro no blur e o caminho de volta" (ver [[SeedGrid/SeedGrid-components/react/inputs-texto/Exemplos|Exemplos]]).
 
+## Valor padrão e obrigatório nos campos de texto
+
+Vale para os campos de texto e herdeiros deste grupo (a partir da versão 2026.12.4). Texto de eventos: `onEnter`/`onExit`.
+
+- **`defaultValue` como prop direta nos 14 campos:** `SgInputText`, `SgInputEmail`, `SgInputPassword`, `SgInputTextArea`, `SgInputTextSearch`, `SgInputCPF`, `SgInputCNPJ`, `SgInputCPFCNPJ`, `SgInputPhone`, `SgInputPostalCode`, `SgInputDate`, `SgInputBirthDate`, `SgInputNumber` e `SgInputCurrency` (nestes dois, `number | string | null`). É o mesmo nome do Flutter. **Precedência nestes 14: `inputProps.defaultValue` VENCE o `defaultValue` direto** se vierem os dois. O `SgAutocomplete` tem a precedência **oposta** (o direto vence; ver [[SeedGrid/SeedGrid-components/react/inputs-selecao/API|API de seleção]]). Com `value` controlado a prop direta não é injetada (sem o aviso "controlled and uncontrolled").
+- **O `defaultValue` preenche sempre.** Valor imediato ou que chega depois da montagem (estado assíncrono: vazio na 1ª renderização e o valor depois, sem remontar) entra no campo **enquanto ele está intocado**; depois da primeira edição (digitar, colar, setas, limpar, escolher arquivo, arrastar) não sobrescreve o digitado. Reenviar o mesmo valor não reaplica e o default tardio **nunca dispara `onChange`**; nos campos mascarados a máscara é aplicada. **O formulário manda:** com `register`/`control` (react-hook-form) ou `value` controlado, o default tardio fica desligado. Sem prop nova nem mudança de assinatura.
+- **Quais componentes acompanham o default tardio:** `SgInputText` e os que o envolvem (e-mail, CPF, CNPJ, CPF/CNPJ, telefone, CEP, senha, data), `SgInputTextSearch`, `SgInputTextArea`, `SgInputNumber`, `SgInputCurrency`, `SgInputDateTime`, `SgAutocomplete`, `SgSlider`, `SgStepperInput`, `SgInputOTP`, `SgFileUpload`, `SgTextEditor` ("Carregar HTML" conta como edição) e `SgToggleSwitch`. No `SgInputNumber` nunca acompanhou antes (nem na versão 2026.11.15). Limite: com erro visível, um default tardio ou a troca de `required` de `true` para `false` mantém a mensagem até o próximo `onExit` ou digitação.
+- **`required` e `aria-required`:** todo campo com `required` põe `aria-required="true"` no `<input>`, **sem `required` nativo** (sem balão do navegador), com o asterisco visível mantido; `required` vence um `aria-required` vindo em `inputProps`; o nome acessível não inclui o asterisco. `SgInputCPF`, `SgInputCNPJ`, `SgInputCPFCNPJ`, `SgInputPostalCode`, `SgInputBirthDate`, `SgInputDate` e `SgInputDateTime` passam a repassar `required`/`requiredMessage` (asterisco, `aria-required` e, com `register`/react-hook-form, a regra `required`). `SgInputNumber` e `SgInputCurrency` ganham `required`/`requiredMessage` (ver a tabela de cada um).
+- **Erro "obrigatório" some ao digitar:** o `SgInputText` limpa o erro de obrigatório ao digitar valor válido, só quando o erro é exatamente a mensagem de obrigatório (corrige `SgInputPhone` e `SgInputEmail`; vale também para CPF, CNPJ, CPF/CNPJ, CEP e data de nascimento). **Limites conhecidos:** uma `validation` própria com texto igual ao de obrigatório também some ao digitar; trocar o idioma entre o erro e a digitação pode deixar a mensagem antiga.
+- **Um só rótulo no `SgInputDate` e no `SgInputDateTime`:** há um único `<label for>` ligado ao `<input>` (antes eram dois e o nome acessível do `SgInputDate` saía "Data Data"); o rótulo visível não muda em `float`, `top` e `left`.
+- **`SgInputPassword`:** o botão mostrar/ocultar fica fora do Tab e escondido do leitor (detalhes na seção do componente).
+- **Testes:** `tests/input-heirs-characterization-dom.test.mjs` fixa o comportamento dos herdeiros; os guardiões novos cobrem o default tardio, o `defaultValue` direto, o `aria-required` e o rótulo único.
+
 ## Contrato base SgInputText
 
-Fonte: `front/seedgrid-fe-components/packages/seedgrid-fe-components/src/inputs/SgInputText.tsx` → `SgInputText`, `SgInputTextBase`. Import: `import { SgInputText, type SgInputTextProps } from "@seedgrid/fe-components";`. São 46 props, incluindo as 5 do contrato RHF.
+Fonte: `front/seedgrid-fe-components/packages/seedgrid-fe-components/src/inputs/SgInputText.tsx` → `SgInputText`, `SgInputTextBase`. Import: `import { SgInputText, type SgInputTextProps } from "@seedgrid/fe-components";`. São 47 props, incluindo as 5 do contrato RHF e o `defaultValue` direto.
 
 | Prop | Tipo | Padrão | Obrigatória | Descrição |
 |---|---|---|---|---|
@@ -129,7 +142,8 @@ Fonte: `front/seedgrid-fe-components/packages/seedgrid-fe-components/src/inputs/
 | `placeholder` | `string` | rótulo (float) / `""` | Não | Placeholder. Com rótulo flutuante: `placeholder ?? hintText ?? rótulo` (fica transparente); senão `placeholder ?? hintText ?? ""`. |
 | `className` | `string` | classes internas | Não | SUBSTITUI toda a classe padrão do `<input>` (não concatena). |
 | `labelClassName` | `string` | — | Não | Classes extras no `<label>`. |
-| `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>` nativo, espalhados depois dos atributos calculados (podem sobrescrevê-los). `ref`, `onChange` e `onBlur` são encadeados; `onFocus` de `inputProps` não é chamado (use `onEnter`). `value` torna o campo controlado. |
+| `defaultValue` | `string` | — | Não | Valor padrão não controlado, com o mesmo nome do Flutter (se vier também `inputProps.defaultValue`, o de `inputProps` **vence**). Preenche também o valor que chega depois da montagem, enquanto o campo está intocado; o formulário e o `value` mandam. Ver "Valor padrão e obrigatório nos campos de texto". |
+| `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>` nativo, espalhados depois dos atributos calculados (podem sobrescrevê-los). `ref`, `onChange` e `onBlur` são encadeados; `onFocus` de `inputProps` é chamado antes do tratamento interno (a partir da versão 2026.12.3; antes não era: use `onEnter`). `value` torna o campo controlado. |
 | `maxLength` | `number` | — | Não | Atributo `maxLength` e validação (`components.inputs.maxLength`). |
 | `maxLengthMessage` | `string` | i18n | Não | Mensagem de `maxLength`. |
 | `minLength` | `number` | — | Não | Validação de tamanho mínimo (`components.inputs.minLength`). |
@@ -190,6 +204,7 @@ Fonte: `src/inputs/SgInputTextArea.tsx` → `SgInputTextArea`. Não deriva do `S
 | `error` | `string` | — | Não | Mensagem de erro externa exibida abaixo do campo. |
 | `className` | `string` | classes internas | Não | Substitui a classe padrão do `<textarea>`. |
 | `labelClassName` | `string` | — | Não | Classes extras no rótulo. |
+| `defaultValue` | `string` | — | Não | Valor padrão não controlado, com o mesmo nome do Flutter (se vier também `inputProps.defaultValue`, o de `inputProps` **vence**). Preenche também o valor que chega depois da montagem, enquanto o campo está intocado; o formulário e o `value` mandam. Ver "Valor padrão e obrigatório nos campos de texto". |
 | `textareaProps` | `(TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement>; })` | — | Não | Atributos do `<textarea>` nativo (inclui `ref`, `value`, `onChange`, `onBlur`). |
 | `maxLength` | `number` | — | Não | Atributo e validação (`components.inputs.textarea.maxLength`). |
 | `maxLengthMessage` | `string` | i18n | Não | Mensagem de `maxLength`. |
@@ -282,7 +297,8 @@ Fonte: `src/inputs/SgInputTextSearch.tsx`. Envolve o `SgInputText` e acrescenta 
 | `className` | `string` | classes internas | Não | SUBSTITUI toda a classe padrão do `<input>` (não concatena). Repassada ao `SgInputText`. |
 | `control` | `any` | — | Não | `Control` do `useForm()`; com `name`, envolve o componente em `<Controller>`. |
 | `elevation` | `"sm" \| "md" \| "lg" \| "none"` | sombra `sm` | Não | Sombra: `none`, `md`, `lg`; qualquer outro valor (inclusive ausente) aplica `shadow-sm`. |
-| `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>` nativo, espalhados depois dos atributos calculados (podem sobrescrevê-los). `ref`, `onChange` e `onBlur` são encadeados; `onFocus` de `inputProps` não é chamado (use `onEnter`). `value` torna o campo controlado. |
+| `defaultValue` | `string` | — | Não | Valor padrão não controlado, com o mesmo nome do Flutter (se vier também `inputProps.defaultValue`, o de `inputProps` **vence**). Preenche também o valor que chega depois da montagem, enquanto o campo está intocado; o formulário e o `value` mandam. Ver "Valor padrão e obrigatório nos campos de texto". |
+| `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>` nativo, espalhados depois dos atributos calculados (podem sobrescrevê-los). `ref`, `onChange` e `onBlur` são encadeados; `onFocus` de `inputProps` é chamado antes do tratamento interno (a partir da versão 2026.12.3; antes não era: use `onEnter`). `value` torna o campo controlado. |
 | `labelClassName` | `string` | — | Não | Classes extras no `<label>`. Repassada ao `SgInputText`. |
 | `register` | `UseFormRegister<any>` | — | Não | `register` do `useForm()`; com `name`, registra o elemento nativo. |
 | `rules` | `RegisterOptions<any>` | — | Não | Regras de validação do RHF (`RegisterOptions`). |
@@ -344,7 +360,8 @@ Fonte: `src/inputs/SgInputEmail.tsx`. Fixa `type="email"` e usa `textInputType` 
 | `className` | `string` | classes internas | Não | SUBSTITUI toda a classe padrão do `<input>` (não concatena). Repassada ao `SgInputText`. |
 | `control` | `any` | — | Não | `Control` do `useForm()`; com `name`, envolve o componente em `<Controller>`. |
 | `elevation` | `"sm" \| "md" \| "lg" \| "none"` | sombra `sm` | Não | Sombra: `none`, `md`, `lg`; qualquer outro valor (inclusive ausente) aplica `shadow-sm`. |
-| `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>` nativo, espalhados depois dos atributos calculados (podem sobrescrevê-los). `ref`, `onChange` e `onBlur` são encadeados; `onFocus` de `inputProps` não é chamado (use `onEnter`). `value` torna o campo controlado. |
+| `defaultValue` | `string` | — | Não | Valor padrão não controlado, com o mesmo nome do Flutter (se vier também `inputProps.defaultValue`, o de `inputProps` **vence**). Preenche também o valor que chega depois da montagem, enquanto o campo está intocado; o formulário e o `value` mandam. Ver "Valor padrão e obrigatório nos campos de texto". |
+| `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>` nativo, espalhados depois dos atributos calculados (podem sobrescrevê-los). `ref`, `onChange` e `onBlur` são encadeados; `onFocus` de `inputProps` é chamado antes do tratamento interno (a partir da versão 2026.12.3; antes não era: use `onEnter`). `value` torna o campo controlado. |
 | `labelClassName` | `string` | — | Não | Classes extras no `<label>`. Repassada ao `SgInputText`. |
 | `register` | `UseFormRegister<any>` | — | Não | `register` do `useForm()`; com `name`, registra o elemento nativo. |
 | `rules` | `RegisterOptions<any>` | — | Não | Regras de validação do RHF (`RegisterOptions`). |
@@ -420,7 +437,8 @@ Fonte: `src/inputs/SgInputPassword.tsx`. Usa `type="password"` ou `"text"` confo
 | `className` | `string` | classes internas | Não | SUBSTITUI toda a classe padrão do `<input>` (não concatena). Repassada ao `SgInputText`. |
 | `control` | `any` | — | Não | `Control` do `useForm()`; com `name`, envolve o componente em `<Controller>`. |
 | `elevation` | `"sm" \| "md" \| "lg" \| "none"` | sombra `sm` | Não | Sombra: `none`, `md`, `lg`; qualquer outro valor (inclusive ausente) aplica `shadow-sm`. |
-| `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>` nativo, espalhados depois dos atributos calculados (podem sobrescrevê-los). `ref`, `onChange` e `onBlur` são encadeados; `onFocus` de `inputProps` não é chamado (use `onEnter`). `value` torna o campo controlado. |
+| `defaultValue` | `string` | — | Não | Valor padrão não controlado, com o mesmo nome do Flutter (se vier também `inputProps.defaultValue`, o de `inputProps` **vence**). Preenche também o valor que chega depois da montagem, enquanto o campo está intocado; o formulário e o `value` mandam. Ver "Valor padrão e obrigatório nos campos de texto". |
+| `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>` nativo, espalhados depois dos atributos calculados (podem sobrescrevê-los). `ref`, `onChange` e `onBlur` são encadeados; `onFocus` de `inputProps` é chamado antes do tratamento interno (a partir da versão 2026.12.3; antes não era: use `onEnter`). `value` torna o campo controlado. |
 | `labelClassName` | `string` | — | Não | Classes extras no `<label>`. Repassada ao `SgInputText`. |
 | `register` | `UseFormRegister<any>` | — | Não | `register` do `useForm()`; com `name`, registra o elemento nativo. |
 | `rules` | `RegisterOptions<any>` | — | Não | Regras de validação do RHF (`RegisterOptions`). |
@@ -438,9 +456,9 @@ Fonte: `src/inputs/SgInputPassword.tsx`. Usa `type="password"` ou `"text"` confo
   **Confirmado**.
 - **Força:** número de regras ativas menos o número de regras não cumpridas, mostrado em 5 segmentos.
 - **i18n:** `components.password.{minSize,upper,lower,number,special,noRepeat,noSeqAsc,noSeqDesc,common,show,hide,generate}`.
-- **Acessibilidade:** os botões de olho e de gerar têm `aria-label` traduzido. O ícone de revelar nativo do Edge é escondido via `[data-sg-password]::-ms-reveal`.
+- **Acessibilidade:** o botão de gerar tem `aria-label` traduzido; o de olho é escondido do leitor (`aria-hidden`), ver abaixo. O ícone de revelar nativo do Edge é escondido via `[data-sg-password]::-ms-reveal`.
   - A partir da versão 2026.12.3: região `role="status"`/`aria-live="polite"` (`sr-only`, sempre no DOM) com um resumo curto ("Força da senha: média. Requisitos pendentes: 2."); o texto só muda quando o nível de força ou o conjunto de requisitos pendentes muda (digitar sem mudar nada não anuncia). A barra de força é `role="meter"` com `aria-valuenow`/`aria-valuemax`/`aria-valuetext`. A lista de requisitos tem `id` `<id>-requirements` e entra no `aria-describedby` do campo (junto do erro herdado). Chaves i18n novas `components.password.strength.*`, `pendingCount` e `allMet` (5 idiomas).
-  - O botão **mostrar/ocultar entra na ordem de Tab** (sem `tabIndex={-1}`); Enter/Espaço alternam o tipo do campo; ele **não** usa `aria-pressed` (o rótulo já muda e os dois juntos seriam lidos invertidos). O botão **gerar senha** segue com `tabIndex={-1}` (fora da ordem de Tab).
+  - O botão **mostrar/ocultar fica FORA da ordem de Tab** (`tabIndex={-1}`) e **escondido do leitor de tela** (`aria-hidden="true"`): só mouse ou toque o alcançam; a senha não é falada nem lida, e não há região `aria-live` que sopre os caracteres (por segurança de quem usa leitor de tela; a partir da versão 2026.12.4; antes entrava no Tab, sem `aria-pressed`). A região de força, a lista de requisitos e o `aria-describedby` do campo continuam visíveis ao leitor. O botão **gerar senha** também segue com `tabIndex={-1}`.
   - **Para quem escreve teste:** não compare o `aria-describedby` exato do campo (com requisitos pendentes ele contém `<id>-requirements`); a barra de força passa a ser `role="meter"`.
 
 **Confirmado**.
@@ -458,6 +476,7 @@ Fonte: `src/inputs/SgInputPhone.tsx`. Aplica a máscara `maskPhone` a cada digit
 | `validation` | `(value: string) => string \| null` | — | Não | Validador customizado, roda antes da checagem de dígitos. |
 | `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão 2026.12.3 de `@seedgrid/fe-components`; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
 | `onValidation` | `(message: string \| null) => void` | — | Não | Recebe a mensagem de erro corrente ou `null` a cada validação. |
+| `defaultValue` | `string` | — | Não | Valor padrão não controlado, com o mesmo nome do Flutter (se vier também `inputProps.defaultValue`, o de `inputProps` **vence**). Preenche também o valor que chega depois da montagem, enquanto o campo está intocado; o formulário e o `value` mandam. Ver "Valor padrão e obrigatório nos campos de texto". |
 | `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>`; `inputMode` padrão `numeric`. `onChange`/`onBlur` são encadeados após a máscara/validação. |
 | `error` | `string` | — | Não | Erro externo; precedência sobre o interno. |
 | `lengthMessage` | `string` | i18n `components.inputs.phone.invalid` | Não | Mensagem quando não há 10 ou 11 dígitos. |
@@ -523,6 +542,7 @@ Fonte: `src/inputs/SgInputCPF.tsx`. Aplica `maskCpf`, exige 11 dígitos e valida
 | `validation` | `(value: string) => string \| null` | — | Não | Validador customizado, roda antes das checagens de tamanho/dígito. |
 | `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão 2026.12.3 de `@seedgrid/fe-components`; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
 | `onValidation` | `(message: string \| null) => void` | — | Não | Recebe a mensagem de erro corrente ou `null` a cada validação. |
+| `defaultValue` | `string` | — | Não | Valor padrão não controlado, com o mesmo nome do Flutter (se vier também `inputProps.defaultValue`, o de `inputProps` **vence**). Preenche também o valor que chega depois da montagem, enquanto o campo está intocado; o formulário e o `value` mandam. Ver "Valor padrão e obrigatório nos campos de texto". |
 | `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>`; `inputMode` padrão `numeric`. |
 | `error` | `string` | — | Não | Erro externo; precedência sobre o interno. |
 | `lengthMessage` | `string` | i18n `components.inputs.cpf.length` | Não | Mensagem quando não há 11 dígitos. |
@@ -584,6 +604,7 @@ Fonte: `src/inputs/SgInputCNPJ.tsx`. Aplica `maskCnpj` e aceita CNPJ **alfanumé
 | `validation` | `(value: string) => string \| null` | — | Não | Validador customizado, roda antes das checagens. |
 | `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão 2026.12.3 de `@seedgrid/fe-components`; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
 | `onValidation` | `(message: string \| null) => void` | — | Não | Recebe a mensagem de erro corrente ou `null` a cada validação. |
+| `defaultValue` | `string` | — | Não | Valor padrão não controlado, com o mesmo nome do Flutter (se vier também `inputProps.defaultValue`, o de `inputProps` **vence**). Preenche também o valor que chega depois da montagem, enquanto o campo está intocado; o formulário e o `value` mandam. Ver "Valor padrão e obrigatório nos campos de texto". |
 | `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>`; `inputMode` padrão `text` (CNPJ alfanumérico). |
 | `error` | `string` | — | Não | Erro externo; precedência sobre o interno. |
 | `lengthMessage` | `string` | i18n `components.inputs.cnpj.length` | Não | Mensagem quando não há 14 caracteres alfanuméricos. |
@@ -653,6 +674,7 @@ Fonte: `src/inputs/SgInputCPFCNPJ.tsx`. Aplica `maskCpfCnpj`. Trata o valor como
 | `validation` | `(value: string) => string \| null` | — | Não | Validador customizado, roda antes das checagens. |
 | `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão 2026.12.3 de `@seedgrid/fe-components`; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
 | `onValidation` | `(message: string \| null) => void` | — | Não | Recebe a mensagem de erro corrente ou `null` a cada validação. |
+| `defaultValue` | `string` | — | Não | Valor padrão não controlado, com o mesmo nome do Flutter (se vier também `inputProps.defaultValue`, o de `inputProps` **vence**). Preenche também o valor que chega depois da montagem, enquanto o campo está intocado; o formulário e o `value` mandam. Ver "Valor padrão e obrigatório nos campos de texto". |
 | `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>`; `inputMode` padrão `text`. |
 | `error` | `string` | — | Não | Erro externo; precedência sobre o interno. |
 | `lengthMessage` | `string` | i18n (`cpf.length` / `cnpj.length`) | Não | Mensagem de tamanho (vale para os dois tipos). |
@@ -729,6 +751,7 @@ Fonte: `src/inputs/SgInputPostalCode.tsx` → `COUNTRY_CONFIGS`. A máscara, o t
 | `validation` | `(value: string) => string \| null` | — | Não | Validador customizado, roda antes da checagem de tamanho. |
 | `validateOnBlur` | `boolean` | `true` | Não | `true`: o erro NOVO só aparece ao sair do campo (a partir da versão 2026.12.3 de `@seedgrid/fe-components`; antes, a cada tecla); erro já visível acompanha cada tecla e `onValidation` sai a cada tecla. `false`: o erro aparece a cada tecla. Ver [[#Campos validados: erro no blur e bloqueio do envio]]. |
 | `onValidation` | `(message: string \| null) => void` | — | Não | Recebe a mensagem de erro corrente ou `null` a cada validação. |
+| `defaultValue` | `string` | — | Não | Valor padrão não controlado, com o mesmo nome do Flutter (se vier também `inputProps.defaultValue`, o de `inputProps` **vence**). Preenche também o valor que chega depois da montagem, enquanto o campo está intocado; o formulário e o `value` mandam. Ver "Valor padrão e obrigatório nos campos de texto". |
 | `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>`; `inputMode` padrão por país. |
 | `error` | `string` | — | Não | Erro externo; precedência sobre o interno. |
 | `country` | `PostalCodeCountry` | `"BR"` | Não | País da máscara/validação: `BR`, `PT`, `US`, `ES`, `UY`, `AR`, `PY`. |
@@ -839,7 +862,8 @@ Fonte: `src/inputs/SgInputDate.tsx`. Envolve um `SgInputText` com `type="date"` 
 | `className` | `string` | classes internas | Não | SUBSTITUI toda a classe padrão do `<input>` (não concatena). Repassada ao `SgInputText`. |
 | `control` | `any` | — | Não | `Control` do `useForm()`; com `name`, envolve o componente em `<Controller>`. |
 | `elevation` | `"sm" \| "md" \| "lg" \| "none"` | sombra `sm` | Não | Sombra: `none`, `md`, `lg`; qualquer outro valor (inclusive ausente) aplica `shadow-sm`. |
-| `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>` nativo, espalhados depois dos atributos calculados (podem sobrescrevê-los). `ref`, `onChange` e `onBlur` são encadeados; `onFocus` de `inputProps` não é chamado (use `onEnter`). `value` torna o campo controlado. |
+| `defaultValue` | `string` | — | Não | Valor padrão não controlado, com o mesmo nome do Flutter (se vier também `inputProps.defaultValue`, o de `inputProps` **vence**). Preenche também o valor que chega depois da montagem, enquanto o campo está intocado; o formulário e o `value` mandam. Ver "Valor padrão e obrigatório nos campos de texto". |
+| `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>` nativo, espalhados depois dos atributos calculados (podem sobrescrevê-los). `ref`, `onChange` e `onBlur` são encadeados; `onFocus` de `inputProps` é chamado antes do tratamento interno (a partir da versão 2026.12.3; antes não era: use `onEnter`). `value` torna o campo controlado. |
 | `labelClassName` | `string` | — | Não | Classes extras no `<label>`. Repassada ao `SgInputText`. |
 | `register` | `UseFormRegister<any>` | — | Não | `register` do `useForm()`; com `name`, registra o elemento nativo. |
 | `rules` | `RegisterOptions<any>` | — | Não | Regras de validação do RHF (`RegisterOptions`). |
@@ -850,7 +874,7 @@ Fonte: `src/inputs/SgInputDate.tsx`. Envolve um `SgInputText` com `type="date"` 
 
 - O rótulo é sempre estático, no topo da borda. O rótulo interno do `SgInputText` vira `sr-only`.
 - O estilo do input é calculado pelo próprio `SgInputDate`. Para trocar a classe do `<input>`, use `inputProps.className`.
-- `required` e `onValidation` **não** são repassados ao `SgInputText`: não aparece `*` e não há `required` automático nas regras do RHF.
+- `required`/`requiredMessage` **são repassados** ao `SgInputText` (a partir da versão 2026.12.4; antes não eram): aparece `*` no rótulo, o `<input>` ganha `aria-required="true"` e, com `register`/react-hook-form, a regra `required`. `onValidation` não é repassado.
 - O valor é a string ISO do input nativo (`yyyy-MM-dd`).
 - O tema claro/escuro do picker vem de `color-scheme`, via `useDarkFlag()`.
 - **Mensagens de erro:**
@@ -911,7 +935,8 @@ Fonte: `src/inputs/SgInputBirthDate.tsx`. Envolve o `SgInputDate` e acrescenta a
 | `className` | `string` | classes internas | Não | SUBSTITUI toda a classe padrão do `<input>` (não concatena). Repassada ao `SgInputText`. |
 | `control` | `any` | — | Não | `Control` do `useForm()`; com `name`, envolve o componente em `<Controller>`. |
 | `elevation` | `"sm" \| "md" \| "lg" \| "none"` | sombra `sm` | Não | Sombra: `none`, `md`, `lg`; qualquer outro valor (inclusive ausente) aplica `shadow-sm`. |
-| `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>` nativo, espalhados depois dos atributos calculados (podem sobrescrevê-los). `ref`, `onChange` e `onBlur` são encadeados; `onFocus` de `inputProps` não é chamado (use `onEnter`). `value` torna o campo controlado. |
+| `defaultValue` | `string` | — | Não | Valor padrão não controlado, com o mesmo nome do Flutter (se vier também `inputProps.defaultValue`, o de `inputProps` **vence**). Preenche também o valor que chega depois da montagem, enquanto o campo está intocado; o formulário e o `value` mandam. Ver "Valor padrão e obrigatório nos campos de texto". |
+| `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>` nativo, espalhados depois dos atributos calculados (podem sobrescrevê-los). `ref`, `onChange` e `onBlur` são encadeados; `onFocus` de `inputProps` é chamado antes do tratamento interno (a partir da versão 2026.12.3; antes não era: use `onEnter`). `value` torna o campo controlado. |
 | `labelClassName` | `string` | — | Não | Classes extras no `<label>`. Repassada ao `SgInputText`. |
 | `register` | `UseFormRegister<any>` | — | Não | `register` do `useForm()`; com `name`, registra o elemento nativo. |
 | `rules` | `RegisterOptions<any>` | — | Não | Regras de validação do RHF (`RegisterOptions`). |
@@ -950,9 +975,12 @@ Fonte: `src/inputs/SgInputNumber.tsx`. Versão: `@seedgrid/fe-components` 2026.1
 | `placeholder` | `string` | rótulo (float) | Não | Placeholder. |
 | `className` | `string` | classes internas | Não | Substitui a classe padrão do `<input>`. |
 | `labelClassName` | `string` | — | Não | Classes do rótulo. |
+| `defaultValue` | `number \| string \| null` | — | Não | Valor padrão não controlado, com o mesmo nome do Flutter (se vier também `inputProps.defaultValue`, o de `inputProps` **vence**). Preenche também o valor que chega depois da montagem, enquanto o campo está intocado; o formulário e o `value` mandam. Ver "Valor padrão e obrigatório nos campos de texto". |
 | `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>`; `value`/`defaultValue` de `inputProps` servem como valor externo/inicial (número ou texto, ex.: `37.5` ou `"37,5"`); o `onChange` de `inputProps` recebe evento sintético cujo `value` é o texto com ponto e casas completas (`"37.50"`). |
 | `maxValue` | `number` | — | Não | Máximo (`components.inputs.number.max`). |
 | `minValue` | `number` | — | Não | Mínimo (`components.inputs.number.min`). |
+| `required` | `boolean` | `false` | Não | Marca o campo como obrigatório: asterisco no rótulo, `aria-required` e mensagem ao sair do campo vazio (`onExit`). O vazio é `null` e só existe com `emptyValueIsNull`; o `0` é válido; sem `emptyValueIsNull` o vazio vale `0` e `required` só marca o asterisco. Vence `minValue`/`maxValue`/`validation` na ordem. (a partir da versão 2026.12.4) |
+| `requiredMessage` | `string` | i18n `components.inputs.required` | Não | Mensagem do obrigatório. |
 | `minValueMessage` | `string` | i18n | Não | Mensagem de mínimo. |
 | `maxValueMessage` | `string` | i18n | Não | Mensagem de máximo. |
 | `prefixIcon` | `ReactNode` | — | Não | Ícone à esquerda. |
@@ -977,7 +1005,7 @@ Fonte: `src/inputs/SgInputNumber.tsx`. Versão: `@seedgrid/fe-components` 2026.1
 - **Valor atribuído (`defaultValues`, `setValue`, `reset`, `inputProps.value`/`defaultValue`):** aceita número ou texto (`37.5`, `"37.5"`, `"37,5"`). O campo lê o valor (`parseCanonicalNumber`, em `numberParse.ts`; a prop canônica usa ponto decimal e não tem milhar: `1234.5` mostra `1.234,50` em pt-BR e `1,234.50` em en-US) e **corta** as casas além de `decimals` (não arredonda). O formulário guarda o que foi atribuído, sem converter; só a edição do usuário grava número. **Inferência** pelo código (nenhum ponto normaliza ao atribuir); o teste `tests/inputs-value-contract-dom.test.mjs` prova o que o campo exibe, não o tipo guardado no formulário.
 - **Precisão:** o número é um `double`. Com muitas casas (ex.: 20 dígitos) o valor **emitido** perde precisão, embora o campo mantenha os dígitos digitados (CHANGELOG). Uma prop explícita para texto fica para uma versão futura.
 - **Valor vazio:** o botão limpar e Backspace/Delete até apagar tudo levam a `0` (padrão) ou a `null` (`emptyValueIsNull`; `handleClear` e `handleKeyDown` em `SgInputNumber.tsx`). `onClear` não mudou.
-- **Validação com o campo vazio:** `validation` é chamada com `0` ou `null` (`runValidation` em `SgInputNumber.tsx`), então serve de "obrigatório" (`value === null ? "Informe" : null`). O zero conta como valor: `minValue` e `maxValue` valem também para o `0`; só o vazio de verdade (`null`, com `emptyValueIsNull`) fica sem erro de limite. As props `required` e `requiredMessage` não existem mais neste campo (P168.F1.T6); use `minValue`.
+- **Validação com o campo vazio:** `validation` é chamada com `0` ou `null` (`runValidation` em `SgInputNumber.tsx`), mas para exigir um valor use `required` (e `requiredMessage`), que roda antes e vence `minValue`, `maxValue` e `validation`. O zero conta como valor: `minValue` e `maxValue` valem também para o `0`; só o vazio de verdade (`null`, com `emptyValueIsNull`) fica sem erro de limite. `required` e `requiredMessage` tinham saído deste campo e **voltaram** (a partir da versão 2026.12.4).
 - **`externalValue`:** é a entrada interna que o `<Controller>` usa (`string | number | null`); **não** é prop pública (o tipo de base não é exportado). Para dar valor por código use `defaultValues`/`setValue`/`reset` do formulário ou `inputProps.value`.
 - **Teclas** (teclado físico; o teclado virtual do celular chega como diferença de texto, que vira a tecla equivalente, então vale o mesmo):
   - `-` com o cursor no fim alterna o sinal; com o cursor no meio ou sobre uma seleção, `-` torna o número **negativo** (não alterna), respeitando `allowNegative`.
@@ -1026,9 +1054,12 @@ Fonte: `src/inputs/SgInputCurrency.tsx`. Versão: `@seedgrid/fe-components` 2026
 | `placeholder` | `string` | rótulo (float) | Não | Placeholder. |
 | `className` | `string` | classes internas | Não | Substitui a classe padrão do `<input>`. |
 | `labelClassName` | `string` | — | Não | Classes do rótulo. |
+| `defaultValue` | `number \| string \| null` | — | Não | Valor padrão não controlado, com o mesmo nome do Flutter (se vier também `inputProps.defaultValue`, o de `inputProps` **vence**). Preenche também o valor que chega depois da montagem, enquanto o campo está intocado; o formulário e o `value` mandam. Ver "Valor padrão e obrigatório nos campos de texto". |
 | `inputProps` | `(InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement>; })` | — | Não | Atributos do `<input>`; `value`/`defaultValue` de `inputProps` servem como valor externo/inicial (número ou texto, ex.: `37.5` ou `"37,5"`); o `onChange` de `inputProps` recebe evento sintético cujo `value` é o texto com ponto e casas completas (`"37.50"`). |
 | `maxValue` | `number` | — | Não | Máximo (`components.inputs.number.max`). |
 | `minValue` | `number` | — | Não | Mínimo (`components.inputs.number.min`). |
+| `required` | `boolean` | `false` | Não | Marca o campo como obrigatório: asterisco no rótulo, `aria-required` e mensagem ao sair do campo vazio (`onExit`). O vazio é `null` e só existe com `emptyValueIsNull`; o `0` é válido; sem `emptyValueIsNull` o vazio vale `0` e `required` só marca o asterisco. Vence `minValue`/`maxValue`/`validation` na ordem. (a partir da versão 2026.12.4) |
+| `requiredMessage` | `string` | i18n `components.inputs.required` | Não | Mensagem do obrigatório. |
 | `minValueMessage` | `string` | i18n | Não | Mensagem de mínimo. |
 | `maxValueMessage` | `string` | i18n | Não | Mensagem de máximo. |
 | `prefixIcon` | `ReactNode` | — | Não | Ícone à esquerda. |
