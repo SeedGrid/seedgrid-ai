@@ -903,7 +903,7 @@ Regiao nomeada dentro de um dock layout usada para alojar toolbars e conteudo po
 - Nenhum.
 
 **Controller, formulário e estado**
-- `zone` (obrigatório, `SgDockZoneId`: `top`, `bottom`, `left`, `right`, `free`). só `children` (o parâmetro `child` foi **removido**, breaking; use `children: [x]`); `width`/`height` fixam o tamanho em px.
+- `zone` (obrigatório, `SgDockZoneId`: `top`, `bottom`, `left`, `right`, `free`). Só `children` (o parâmetro `child` foi **removido**, breaking; use `children: [x]`); `width`/`height` fixam o tamanho em px.
 - Registra-se no `SgDockLayout` mais próximo (`registerZone`) para receber toolbars arrastadas. Durante o arraste desenha encaixes tracejados (`sg-dock-slot-<i>`, texto `><`) e destaca o ativo. Fora de um `SgDockLayout` funciona como contêiner comum.
 
 **Acessibilidade**

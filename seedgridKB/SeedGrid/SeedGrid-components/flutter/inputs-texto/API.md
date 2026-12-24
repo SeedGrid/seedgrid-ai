@@ -72,7 +72,7 @@ Campo textual de uso geral com suporte a react-hook-form, validacao, contador de
 | `validation` | `String? Function(String value)?` | — | não | React | Tipo no React: `((value: string) => string)`. |
 | `width` | `Object?` | — | não | React | Numero (px) ou texto 'N%'. Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `initialValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`), com os afixos (`prefixText`/`suffixText`), como o `onChange` os entrega. Nulo = nao controlado (Dart nao distingue null de indefinido). Controlado: o campo sempre mostra `value`; se o pai nao atualizar `value` apos o `onChange`, o texto volta ao valor anterior. Trocar `value` por fora atualiza o texto. Com `name` + formulario (ou `control`), o valor do formulario manda e `value` e ignorado (igual ao React, onde o Controller sobrescreve `inputProps.value`). |
 | `inputFormatters` | `List<TextInputFormatter>?` | — | não | Flutter | Lista fechada que substitui `inputProps` do React (ADR 50): formatadores de entrada (mascaras). |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
@@ -174,7 +174,7 @@ Campo textual multi-linha para descricoes, observacoes e conteudos longos com su
 | `validation` | `String? Function(String value)?` | — | não | React | Tipo no React: `((value: string) => string)`. |
 | `width` | `Object?` | — | não | React | Numero (px) ou 'N%'. Padrao: largura toda. Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `initialValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `textareaProps.value`): sem formulario, o campo mostra sempre `value`; trocar por fora atualiza o texto (se o pai nao atualizar apos o `onChange`, o texto volta ao valor anterior). |
 | `readOnly` | `bool?` | — | não | Flutter | — |
 | `autofocus` | `bool` | `false` | não | Flutter | — |
@@ -267,7 +267,7 @@ Campo de busca que embrulha o SgInputText com debounce sem dependencia externa: 
 | `validation` | `String? Function(String value)?` | — | não | React | Tipo no React: `((value: string) => string)`. |
 | `width` | `Object?` | — | não | React | Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `initialValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `inputFormatters` | `List<TextInputFormatter>?` | — | não | Flutter | — |
 | `autofocus` | `bool` | `false` | não | Flutter | — |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | — |
@@ -357,7 +357,7 @@ Campo especializado para email com validacao de formato, bloqueio opcional de do
 | `validation` | `String? Function(String value)?` | — | não | React | Tipo no React: `(((value: string) => string) & ((value: string) => string))`. |
 | `width` | `Object?` | — | não | React | Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `initialValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`); trocar por fora atualiza o campo. |
 | `inputFormatters` | `List<TextInputFormatter>?` | — | não | Flutter | — |
 | `autofocus` | `bool` | `false` | não | Flutter | — |
@@ -460,7 +460,7 @@ Campo especializado para senha com validacoes de politica, alternancia de visibi
 | `validation` | `String? Function(String value)?` | — | não | React | Tipo no React: `((value: string) => string)`. |
 | `width` | `Object?` | — | não | React | Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `initialValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`); trocar por fora atualiza o campo. |
 | `inputFormatters` | `List<TextInputFormatter>?` | — | não | Flutter | — |
 | `autofocus` | `bool` | `false` | não | Flutter | — |
@@ -585,7 +585,7 @@ Campo especializado para telefone com mascara, validacao de comprimento e integr
 | `withBorder` | `bool?` | — | não | React | — |
 | `invalidMessage` | `String?` | — | não | React | Mensagem para telefone invalido. |
 | `lengthMessage` | `String?` | — | não | React | Mensagem para telefone com tamanho invalido. |
-| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `initialValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`); aparece mascarado e trocar por fora atualiza o campo. |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | `autoComplete` do <input>. |
@@ -676,7 +676,7 @@ Campo especializado para CPF com mascara, validacao de digitos e integracao com 
 | `withBorder` | `bool?` | — | não | React | — |
 | `invalidMessage` | `String?` | — | não | React | Mensagem para CPF invalido. |
 | `lengthMessage` | `String?` | — | não | React | Mensagem para tamanho invalido. |
-| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `initialValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`); aparece mascarado e trocar por fora atualiza o campo. |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | `autoComplete` do <input>. |
@@ -771,7 +771,7 @@ Campo especializado para CNPJ com mascara, validacao de digitos e suporte opcion
 | `publicaCnpjFetch` | `Future<Object?> Function(String cnpj)?` | — | não | React | Consulta injetavel (testes sem rede). Padrao: https://publica.cnpj.ws. Tipo no React: `((cnpj: string) => Promise<unknown>)`. |
 | `onPublicaCnpjResult` | `ValueChanged<Object?>?` | — | não | React | Tipo no React: `((data: unknown) => void)`. |
 | `onPublicaCnpjError` | `ValueChanged<Object>?` | — | não | React | Tipo no React: `((error: unknown) => void)`. |
-| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `initialValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`); aparece mascarado e trocar por fora atualiza o campo. |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | `autoComplete` do <input>. |
@@ -869,7 +869,7 @@ Campo hibrido para CPF ou CNPJ com mascara e validacao automatica conforme o doc
 | `publicaCnpjFetch` | `Future<Object?> Function(String cnpj)?` | — | não | React | Consulta injetavel (padrao publica.cnpj.ws). Tipo no React: `((cnpj: string) => Promise<unknown>)`. |
 | `onPublicaCnpjResult` | `ValueChanged<Object?>?` | — | não | React | Recebe o resultado da consulta. Tipo no React: `((data: unknown) => void)`. |
 | `onPublicaCnpjError` | `ValueChanged<Object>?` | — | não | React | Chamado quando a consulta falha. Tipo no React: `((error: unknown) => void)`. |
-| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `initialValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`); aparece mascarado e trocar por fora atualiza o campo. |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | `autoComplete` do <input>. |
@@ -965,7 +965,7 @@ Campo especializado para CEP e codigos postais com suporte a multiplos paises, m
 | `viaCepFetch` | `Future<SgViaCepResult> Function(String cep)?` | — | não | React | Consulta injetavel (testes sem rede). Padrao: https://viacep.com.br. Tipo no React: `((cep: string) => Promise<ViaCepResponse>)`. |
 | `onViaCepResult` | `ValueChanged<SgViaCepResult>?` | — | não | React | Callback com resposta da consulta ViaCEP. Tipo no React: `((data: ViaCepResponse) => void)`. |
 | `onViaCepError` | `ValueChanged<Object>?` | — | não | React | Tipo no React: `((error: unknown) => void)`. |
-| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `initialValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`); aparece mascarado e trocar por fora atualiza o campo. |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | `autoComplete` do <input>. |
@@ -1057,7 +1057,7 @@ Campo de data com validacao de intervalo e suporte a selecao temporal para event
 | `alwaysFloat` | `bool?` | — | não | React | Sem efeito: o rotulo do campo de data e sempre estatico (igual ao React, que ignora a prop). |
 | `maxDate` | `Object?` | — | não | React | Data maxima permitida. Tipo no React: `string \| Date`. |
 | `minDate` | `Object?` | — | não | React | Data minima permitida. Tipo no React: `string \| Date`. |
-| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `initialValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`): data ISO `yyyy-MM-dd` (ver [sgNormalizeDateValue] para os outros formatos aceitos). Trocar por fora atualiza o campo. Com `name` + formulario, o formulario manda. |
 | `onValueSet` | `void Function(String iso, bool reset)?` | — | não | Flutter | Interno do SgInputBirthDate: chamado quando o valor muda por fora, com a data ISO ('' se nao e data). |
 | `onExitIso` | `ValueChanged<String>?` | — | não | Flutter | Interno do SgInputBirthDate: chamado na perda de foco, com a data ISO do campo ('' se incompleta). |
@@ -1155,7 +1155,7 @@ Campo especializado para data de nascimento com validacao de idade minima e maxi
 | `maxDate` | `Object?` | — | não | React | Data maxima permitida. Tipo no React: `string \| Date`. |
 | `minAge` | `num?` | — | não | React | Idade minima permitida. |
 | `minDate` | `Object?` | — | não | React | Data minima permitida. Tipo no React: `string \| Date`. |
-| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
+| `defaultValue` | `String?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `initialValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `String?` | — | não | Flutter | Valor controlado (no React, `inputProps.value`): data ISO `yyyy-MM-dd`. Trocar por fora atualiza o campo. |
 | `autofocus` | `bool` | `false` | não | Flutter | `autoFocus` do <input>. |
 | `autofillHints` | `Iterable<String>?` | — | não | Flutter | `autoComplete` do <input>. |
@@ -1244,7 +1244,7 @@ Campo numerico com suporte a valores inteiros e decimais, validacao de limites e
 | `validation` | `String? Function(num? value)?` | — | não | React | Recebe o mesmo número do `onChange`; roda também com o campo vazio (`0`, ou `null` com `emptyValueIsNull`). Devolve a mensagem de erro ou `null`. Tipo no React: `((value: number \| null) => string \| null)`. |
 | `width` | `Object?` | — | não | React | Numero (px) ou texto ('50%'). Padrao: largura toda. Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `defaultValue` | `Object?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
+| `defaultValue` | `Object?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `initialValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `Object?` | — | não | Flutter | Valor controlado de fora (no React, `inputProps.value`): número ou texto; mudar atualiza o campo (`numeric_field.dart`). |
 | `enabled` | `bool?` | — | não | React | — |
 
@@ -1343,7 +1343,7 @@ Campo monetario com formatacao de moeda, simbolo e validacao para precos, valore
 | `validation` | `String? Function(num? value)?` | — | não | React | Recebe o mesmo número do `onChange`; roda também com o campo vazio (`0`, ou `null` com `emptyValueIsNull`). Devolve a mensagem de erro ou `null`. Tipo no React: `((value: number \| null) => string \| null)`. |
 | `width` | `Object?` | — | não | React | Tipo no React: `string \| number`. |
 | `withBorder` | `bool?` | — | não | React | — |
-| `defaultValue` | `Object?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `defaultValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
+| `defaultValue` | `Object?` | — | não | React e Flutter | Valor padrão do campo, com o mesmo nome do React. A prop `initialValue` foi **removida** (breaking, sem apelido). Preenche o valor do primeiro build **e** o que chega depois da montagem, enquanto o usuário não editou o campo; `value` controlado e o formulário (`name` + `control`/`SgForm`) mandam. |
 | `value` | `Object?` | — | não | Flutter | Valor controlado de fora (no React, `inputProps.value`): número ou texto; mudar atualiza o campo (`numeric_field.dart`). |
 | `enabled` | `bool?` | — | não | React | — |
 

@@ -115,7 +115,7 @@ Campo de busca assistida com sugestoes, fonte assincrona, cache e selecao de ite
 
 - `renderValue` cobre o texto digitado com um contêiner opaco (o React deixa o texto transparente).
 - `itemTooltip` vira `Tooltip` por toque longo, não por passar o mouse.
-- `inputProps` é aceito e ignorado (ADR 50); sem `autocorrect` nem `spellCheck`. Por isso o texto inicial vem de `value` (o equivalente do `inputProps.defaultValue` e do `defaultValue` direto do React). **Exceção de paridade:** o `SgAutocomplete` do Flutter **não tem a prop `defaultValue`** (o React tem, inicial e tardia); o exemplo "Texto inicial (defaultValue)" do showcase é só do React.
+- `inputProps` é aceito e ignorado (decisão de paridade do Flutter); sem `autocorrect` nem `spellCheck`. Por isso o texto inicial vem de `value` (o equivalente do `inputProps.defaultValue` e do `defaultValue` direto do React). **Exceção de paridade:** o `SgAutocomplete` do Flutter **não tem a prop `defaultValue`** (o React tem, inicial e tardia); o exemplo "Texto inicial (defaultValue)" do showcase é só do React.
 - **Não portado:** `className`/`style` e os atributos HTML do `<input>` (3 props omitidas de propósito).
 - Limitações registradas: não testado em IME nem em dispositivo; golden com a fonte de teste do Flutter.
 
