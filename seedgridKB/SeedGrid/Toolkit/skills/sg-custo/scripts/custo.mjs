@@ -408,6 +408,8 @@ export function regenerarIndiceCustos(dir) {
   }).sort((a, b) => b.data.localeCompare(a.data) || b.plano - a.plano || (a.fase === null || b.fase === null ? (a.fase === null) - (b.fase === null) : compararFase(b.fase, a.fase)));
   const L = ['# Índice de relatórios de custo', '', 'Gerado por `sg-custo`; não editar à mão (é reconstruído a cada `custo.mjs ... --gravar`).', '', '| Data | Plano | Fase | Relatório |', '|---|---|---|---|'];
   for (const l of linhas) L.push(`| ${l.data} | P${l.plano} | ${l.fase === null ? '—' : rotuloFase(l.fase)} | [${l.arq}](./${l.arq}) |`);
+  // Planilha do `seedgrid-ai custo consolidar`: so entra no indice quando o arquivo existe (sem ele o indice nao muda).
+  if (existsSync(join(dir, 'resumo-custos.xlsx'))) L.push('', '## Planilha', '', '- [resumo-custos.xlsx](./resumo-custos.xlsx)');
   writeFileSync(join(dir, 'INDEX.md'), L.join('\n') + '\n', 'utf8');
 }
 

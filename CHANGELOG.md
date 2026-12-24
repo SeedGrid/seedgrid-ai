@@ -4,6 +4,9 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
+### Adicionado
+- **`sg-custo`: o `INDEX.md` de custos lista a planilha.** Quando `resumo-custos.xlsx` existe na pasta dos relatórios, o índice ganha, depois da tabela, a seção `## Planilha` com o link `./resumo-custos.xlsx`. Sem o arquivo o índice fica idêntico ao anterior. O `consolidar` não regrava o índice: o link aparece na próxima gravação de relatório.
+
 ## [0.10.0] — 2026-12-22
 
 > Release 0.10.0 (P236). Custo por tarefa, papel, fase e plano; cobrança do custo e das marcas de estado nos planos; planilha consolidada; uma sessão de coordenação por plano, com trava. Boilerplates inalterados nesta versão. Sem dependência nova (a planilha é escrita com `node:zlib`).

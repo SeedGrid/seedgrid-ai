@@ -106,3 +106,24 @@ test('--sem-gravar vence --destino e o padrao: nada e gravado', () => {
     assert.equal(existsSync(join(raiz, 'x')), false);
   } finally { rmSync(raiz, { recursive: true, force: true }); }
 });
+
+// Indice lista a planilha resumo-custos.xlsx somente quando ela existe; idempotente.
+test('INDEX.md lista resumo-custos.xlsx so quando o arquivo existe', () => {
+  const { raiz, args } = projeto();
+  try {
+    assert.equal(rodar(raiz, [], args).code, 0);
+    const dir = join(raiz, 'docs', 'ai', 'custos');
+    const sem = readFileSync(join(dir, 'INDEX.md'), 'utf8');
+    assert.ok(!sem.includes('Planilha') && !sem.includes('xlsx'));
+    writeFileSync(join(dir, 'resumo-custos.xlsx'), 'x');
+    assert.equal(rodar(raiz, [], args).code, 0);
+    const com = readFileSync(join(dir, 'INDEX.md'), 'utf8');
+    assert.ok(com.startsWith(sem.trimEnd()), 'a tabela nao muda');
+    assert.ok(com.endsWith('\n## Planilha\n\n- [resumo-custos.xlsx](./resumo-custos.xlsx)\n'));
+    assert.equal(rodar(raiz, [], args).code, 0);
+    assert.equal(readFileSync(join(dir, 'INDEX.md'), 'utf8'), com, 'idempotente');
+    rmSync(join(dir, 'resumo-custos.xlsx'));
+    assert.equal(rodar(raiz, [], args).code, 0);
+    assert.equal(readFileSync(join(dir, 'INDEX.md'), 'utf8'), sem, 'sem xlsx volta ao indice original');
+  } finally { rmSync(raiz, { recursive: true, force: true }); }
+});
