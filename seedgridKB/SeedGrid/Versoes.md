@@ -1,7 +1,7 @@
 ---
 tags: [seedgrid, versoes, gerado]
 gerado-por: scripts/kb-versions.mjs
-gerado-em: 2026-12-22
+gerado-em: 2026-12-25
 ---
 
 # Versões documentadas × atuais

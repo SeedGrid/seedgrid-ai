@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "contentVersion": "0.10.0",
+  "contentVersion": "0.10.1",
   "toolkitBase": "SeedGrid/Toolkit",
   "components": [
     {
