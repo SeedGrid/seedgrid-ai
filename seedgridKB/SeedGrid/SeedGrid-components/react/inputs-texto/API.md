@@ -168,10 +168,10 @@ Fonte: `front/seedgrid-fe-components/packages/seedgrid-fe-components/src/inputs/
 - O botão limpar tem `aria-label` = i18n `components.actions.clear` e `tabIndex={-1}`.
 - O asterisco de obrigatório usa `aria-hidden`.
 
-- O `<label>` visível (posições float, top e left) tem `id` estável `<id>-label` (a partir da próxima versão publicada após a 2026.12.2; é o que o `SgAutocomplete` usa para nomear o listbox).
-- **Erro de validação acessível** (a partir da próxima versão publicada após a 2026.12.2): com erro (prop `error` ou validação interna), o `<input>` ganha `aria-invalid="true"` e `aria-describedby` apontando para o texto de erro, que tem `id` estável `<id>-error` e `role="alert"`. O `aria-describedby` passado em `inputProps` é **combinado** (sem sobrescrever nem repetir id); sem erro, fica só o do consumidor e nada muda no DOM. Vale, sem código próprio, para todos os herdeiros (`SgInputCPF`, `SgInputCNPJ`, `SgInputCPFCNPJ`, `SgInputEmail`, `SgInputPhone`, `SgInputPostalCode`, `SgInputTextSearch`, `SgInputDate`, `SgInputDateTime`, `SgAutocomplete`). Até a 2026.12.2 **não há** `aria-invalid` nem `aria-describedby`: o erro era só um `<p data-sg-error>`.
+- O `<label>` visível (posições float, top e left) tem `id` estável `<id>-label` (a partir da versão 2026.12.3; é o que o `SgAutocomplete` usa para nomear o listbox).
+- **Erro de validação acessível** (a partir da versão 2026.12.3): com erro (prop `error` ou validação interna), o `<input>` ganha `aria-invalid="true"` e `aria-describedby` apontando para o texto de erro, que tem `id` estável `<id>-error` e `role="alert"`. O `aria-describedby` passado em `inputProps` é **combinado** (sem sobrescrever nem repetir id); sem erro, fica só o do consumidor e nada muda no DOM. Vale, sem código próprio, para todos os herdeiros (`SgInputCPF`, `SgInputCNPJ`, `SgInputCPFCNPJ`, `SgInputEmail`, `SgInputPhone`, `SgInputPostalCode`, `SgInputTextSearch`, `SgInputDate`, `SgInputDateTime`, `SgAutocomplete`). Até a 2026.12.2 **não há** `aria-invalid` nem `aria-describedby`: o erro era só um `<p data-sg-error>`.
 
-**Foco (`inputProps.onFocus`)**: a partir da próxima versão publicada após a 2026.12.2, o `SgInputText` **chama** o `inputProps.onFocus` do chamador e segue com a sincronia do estado preenchido e o `onEnter`. Até a 2026.12.2 ele era sobrescrito pelo handler interno (que vinha depois do spread no JSX) e só `onEnter` reagia ao foco; era por isso que o `openOnFocus` do `SgAutocomplete`/`SgCombobox` não abria nada. **Confirmado** pelo código e por teste.
+**Foco (`inputProps.onFocus`)**: a partir da versão 2026.12.3, o `SgInputText` **chama** o `inputProps.onFocus` do chamador e segue com a sincronia do estado preenchido e o `onEnter`. Até a 2026.12.2 ele era sobrescrito pelo handler interno (que vinha depois do spread no JSX) e só `onEnter` reagia ao foco; era por isso que o `openOnFocus` do `SgAutocomplete`/`SgCombobox` não abria nada. **Confirmado** pelo código e por teste.
 
 ## SgInputTextArea
 
@@ -227,7 +227,7 @@ Fonte: `src/inputs/SgInputTextArea.tsx` → `SgInputTextArea`. Não deriva do `S
 - **RHF:** `register` ou `control`, com `mergeRequiredRule` (o teste `tests/rhf-components-contract.test.mjs` verifica que ambos os caminhos existem).
 - **Ref:** sem `forwardRef`; use `textareaProps.ref`.
 - `maxLines` só define `rows`.
-- **Erro acessível** (a partir da próxima versão publicada após a 2026.12.2): com erro, o `<textarea>` ganha `aria-invalid="true"` e `aria-describedby` para o texto de erro (`id="<id>-error"`, `role="alert"`), combinado com o `aria-describedby` de `textareaProps`; sem erro, só o do consumidor (mesmo padrão do `SgInputText`).
+- **Erro acessível** (a partir da versão 2026.12.3): com erro, o `<textarea>` ganha `aria-invalid="true"` e `aria-describedby` para o texto de erro (`id="<id>-error"`, `role="alert"`), combinado com o `aria-describedby` de `textareaProps`; sem erro, só o do consumidor (mesmo padrão do `SgInputText`).
 
 Tudo **Confirmado**.
 
@@ -439,7 +439,7 @@ Fonte: `src/inputs/SgInputPassword.tsx`. Usa `type="password"` ou `"text"` confo
 - **Força:** número de regras ativas menos o número de regras não cumpridas, mostrado em 5 segmentos.
 - **i18n:** `components.password.{minSize,upper,lower,number,special,noRepeat,noSeqAsc,noSeqDesc,common,show,hide,generate}`.
 - **Acessibilidade:** os botões de olho e de gerar têm `aria-label` traduzido. O ícone de revelar nativo do Edge é escondido via `[data-sg-password]::-ms-reveal`.
-  - A partir da próxima versão publicada após a 2026.12.2: região `role="status"`/`aria-live="polite"` (`sr-only`, sempre no DOM) com um resumo curto ("Força da senha: média. Requisitos pendentes: 2."); o texto só muda quando o nível de força ou o conjunto de requisitos pendentes muda (digitar sem mudar nada não anuncia). A barra de força é `role="meter"` com `aria-valuenow`/`aria-valuemax`/`aria-valuetext`. A lista de requisitos tem `id` `<id>-requirements` e entra no `aria-describedby` do campo (junto do erro herdado). Chaves i18n novas `components.password.strength.*`, `pendingCount` e `allMet` (5 idiomas).
+  - A partir da versão 2026.12.3: região `role="status"`/`aria-live="polite"` (`sr-only`, sempre no DOM) com um resumo curto ("Força da senha: média. Requisitos pendentes: 2."); o texto só muda quando o nível de força ou o conjunto de requisitos pendentes muda (digitar sem mudar nada não anuncia). A barra de força é `role="meter"` com `aria-valuenow`/`aria-valuemax`/`aria-valuetext`. A lista de requisitos tem `id` `<id>-requirements` e entra no `aria-describedby` do campo (junto do erro herdado). Chaves i18n novas `components.password.strength.*`, `pendingCount` e `allMet` (5 idiomas).
   - O botão **mostrar/ocultar entra na ordem de Tab** (sem `tabIndex={-1}`); Enter/Espaço alternam o tipo do campo; ele **não** usa `aria-pressed` (o rótulo já muda e os dois juntos seriam lidos invertidos). O botão **gerar senha** segue com `tabIndex={-1}` (fora da ordem de Tab).
   - **Para quem escreve teste:** não compare o `aria-describedby` exato do campo (com requisitos pendentes ele contém `<id>-requirements`); a barra de força passa a ser `role="meter"`.
 
@@ -506,7 +506,7 @@ Fonte: `src/inputs/SgInputPhone.tsx`. Aplica a máscara `maskPhone` a cada digit
 
 Teste: "SgInputPhone shows the required asterisk when required is true". **Confirmado**.
 
-**Acessibilidade** (a partir da próxima versão publicada após a 2026.12.2): dica de formato **só para leitor de tela** (`sr-only`, id `<id>-format`) ligada ao campo por `aria-describedby`; ela cobre **celular e fixo** (`(00) 00000-0000` e `(00) 0000-0000`) pela chave i18n nova `components.inputs.phoneFormatHint` (5 idiomas). O erro acessível vem do `SgInputText`.
+**Acessibilidade** (a partir da versão 2026.12.3): dica de formato **só para leitor de tela** (`sr-only`, id `<id>-format`) ligada ao campo por `aria-describedby`; ela cobre **celular e fixo** (`(00) 00000-0000` e `(00) 0000-0000`) pela chave i18n nova `components.inputs.phoneFormatHint` (5 idiomas). O erro acessível vem do `SgInputText`.
 
 Contrato de valor: o formulário guarda sempre o texto mascarado (`(11) 98765-4321`), aceita entrada crua ou mascarada, corta o excesso na máscara (`"11987654321999"` vira `(11) 98765-4321`) e tira o `55` de um número com DDI (`"+5511987654321"` vira `(11) 98765-4321`), inclusive em `defaultValue`, `setValue`, `reset` e `value`. Ver [[#Campos com máscara: contrato de valor]]. **Confirmado** (`stripPhoneDdi`, `maskPhoneInput` e `SgValueMaskContext` em `SgInputPhone.tsx`).
 
@@ -783,7 +783,7 @@ Fonte: `src/inputs/SgInputPostalCode.tsx` → `COUNTRY_CONFIGS`. A máscara, o t
 
 - `ViaCepResponse` (exportado) tem os campos `{cep?, logradouro?, complemento?, bairro?, localidade?, uf?, ibge?, gia?, ddd?, siafi?, erro?}`.
 - A configuração de cada país tem um campo `placeholder` (por exemplo `"00000-000"`), mas ele **não é enviado ao `<input>`**: o placeholder visível continua sendo o do consumidor (ou o rótulo no modo flutuante). O formato vai ao leitor de tela por outra via (abaixo).
-- **Acessibilidade** (a partir da próxima versão publicada após a 2026.12.2): dica de formato **só para leitor de tela** (`sr-only`, id `<id>-format`) ligada ao campo por `aria-describedby`, pela chave i18n nova `components.inputs.formatHint` (formato único do país; 5 idiomas). O erro acessível vem do `SgInputText`.
+- **Acessibilidade** (a partir da versão 2026.12.3): dica de formato **só para leitor de tela** (`sr-only`, id `<id>-format`) ligada ao campo por `aria-describedby`, pela chave i18n nova `components.inputs.formatHint` (formato único do país; 5 idiomas). O erro acessível vem do `SgInputText`.
 
 **Confirmado**.
 
@@ -987,7 +987,7 @@ Fonte: `src/inputs/SgInputNumber.tsx`. Versão: `@seedgrid/fe-components` 2026.1
   - Ctrl/Meta/Alt e as teclas de navegação passam direto.
   - Com `decimals={0}` as teclas `.` e `,` são ignoradas; com decimais, as casas além de `decimals` são ignoradas (`handleKeyDown` e `applyNumberKey`).
   - Uma edição que **não muda o valor** (tecla não numérica no meio, apagar um separador de milhar) não dispara `onChange`, não grava no formulário e não marca o campo como interagido.
-- **Erro acessível** (a partir da próxima versão publicada após a 2026.12.2): com erro, o `<input>` ganha `aria-invalid="true"` e `aria-describedby` (combinado com o do consumidor) para o texto de erro (`id="<id>-error"`, `role="alert"`). `SgInputDate` e `SgInputDateTime` já herdavam isto do `SgInputText`; `SgInputCurrency` e `SgStepperInput` seguem o mesmo padrão.
+- **Erro acessível** (a partir da versão 2026.12.3): com erro, o `<input>` ganha `aria-invalid="true"` e `aria-describedby` (combinado com o do consumidor) para o texto de erro (`id="<id>-error"`, `role="alert"`). `SgInputDate` e `SgInputDateTime` já herdavam isto do `SgInputText`; `SgInputCurrency` e `SgStepperInput` seguem o mesmo padrão.
 - **Edição no meio do texto** (cursor no meio ou trecho selecionado trocado por no máximo 1 caractere): o texto resultante é lido **estritamente pelo idioma**: em pt-BR `.` é milhar e `,` é decimal (en-US espelhado). Exemplo: campo `1.234` com `decimals={0}`, apagar o `2` dá `134`. Digitar no fim segue a máquina de teclas.
 - **Inteiro também mostra separador de milhar.** O agrupamento é sempre aplicado, com `decimals={0}` inclusive: o ano `1984` aparece `1.984` em pt-BR (`1,984` em en-US). Só a exibição agrupa; `onChange` entrega o número puro (`1984`). **Não há prop** para desligar (`useGrouping`, `thousandSeparator` e `mask` não existem). Para ano, código ou número de documento use `SgInputText` com `textInputType="numeric"` e deixe só dígitos no `onChange` (`value.replace(/\D/g, "")`); `SgInputNumber` serve para quantidades. **Confirmado** (`formatWithGroup` e `stateToDisplay` em `numberParse.ts`).
 - **Colar e autopreencher** (também colar sobre a seleção, Ctrl+A + Ctrl+V, e a troca do texto inteiro pelo autopreenchimento): só contam dígitos, `.`, `,` e `-`; `-` em qualquer posição torna o valor negativo se `allowNegative` (senão é ignorado). O separador decimal é descoberto assim: se há `.` e `,`, o **último** é o decimal; se há só um tipo e ele é o milhar do idioma, é milhar quando todos os grupos depois do primeiro têm 3 dígitos, senão é decimal; se há só um tipo e ele é o decimal do idioma, o último é o decimal. Resultado: em pt-BR, colar `1234.98` e `1.234,98` dão `1.234,98`; em en-US, colar `1234,98` e `1,234.98` dão `1,234.98`. Com `decimals={0}` a parte decimal é **descartada sem arredondar** (`12,7` vira `12`); `1.984` colado em pt-BR vira `1984` (grupos de 3 = milhar). **Confirmado** (`parseLocaleNumberText` em `numberParse.ts` e `handlePaste`).
@@ -1108,7 +1108,7 @@ Fonte: `src/inputs/SgInputOTP.tsx`. Usa um `<input>` por slot e um `<input type=
   - Cada slot tem `aria-label` = `"<rótulo> N"` ou i18n `components.inputs.otp.slot`.
   - O primeiro slot usa `autoComplete="one-time-code"`.
   - O teste `tests/inputs-i18n.test.mjs` cobre os rótulos traduzidos.
-  - A partir da próxima versão publicada após a 2026.12.2: o grupo ganha `aria-describedby` para a dica (`<id>-hint`) e o erro (`<id>-error`, agora com `role="alert"`); uma região `aria-live="polite"` não verbosa anuncia "código completo" ao completar e "faltam N" apenas na primeira interação e ao sair do campo incompleto (nada a cada tecla nem no carregamento). Chaves i18n novas `components.inputs.otp.remaining` e `components.inputs.otp.complete` (5 idiomas).
+  - A partir da versão 2026.12.3: o grupo ganha `aria-describedby` para a dica (`<id>-hint`) e o erro (`<id>-error`, agora com `role="alert"`); uma região `aria-live="polite"` não verbosa anuncia "código completo" ao completar e "faltam N" apenas na primeira interação e ao sair do campo incompleto (nada a cada tecla nem no carregamento). Chaves i18n novas `components.inputs.otp.remaining` e `components.inputs.otp.complete` (5 idiomas).
 - **Comportamento:** colar distribui os caracteres aceitos a partir do slot atual. Caracteres que não combinam com o tipo do slot são ignorados.
 - **`autoFocus`** (a partir da versão 2026.12.3 de `@seedgrid/fe-components`): use na tela cujo único propósito é digitar o código (por exemplo, a verificação em dois fatores), para o usuário não precisar clicar. Não use em tela com outros campos antes do código (cadastro, entrada por código de convite). O scaffold de 2FA do `seedgrid-fe-security` já usa `autoFocus`; sai na versão 2026.12.3 de `@seedgrid/fe-components`. As telas de cadastro e de entrada com código não usam.
 

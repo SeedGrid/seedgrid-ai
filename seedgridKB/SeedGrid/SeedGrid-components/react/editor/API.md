@@ -118,7 +118,7 @@ O `lang` do documento salvo é o `locale` do i18n. **Confirmado**.
 
 - A área editável tem `id` e `aria-label` (i18n `components.textEditor.editorAriaLabel`).
 - Os botões da toolbar (`ToolbarButton`) têm `aria-label`, e os ícones são `aria-hidden`.
-- A partir da próxima versão publicada após a 2026.12.2: a barra tem `role="toolbar"` com `aria-label` (chave i18n nova `components.textEditor.toolbarAriaLabel`, 5 idiomas). Os botões de alternância (negrito, itálico, sublinhado, tachado, subscrito, sobrescrito, marcadores, numeração e os 4 alinhamentos) escrevem `aria-pressed` conforme o estado ativo; os botões de ação (link, imagem, recuo, limpar) não. A navegação por setas dentro da barra **não existe** (cada botão entra na ordem de Tab).
+- A partir da versão 2026.12.3: a barra tem `role="toolbar"` com `aria-label` (chave i18n nova `components.textEditor.toolbarAriaLabel`, 5 idiomas). Os botões de alternância (negrito, itálico, sublinhado, tachado, subscrito, sobrescrito, marcadores, numeração e os 4 alinhamentos) escrevem `aria-pressed` conforme o estado ativo; os botões de ação (link, imagem, recuo, limpar) não. A navegação por setas dentro da barra **não existe** (cada botão entra na ordem de Tab).
 - Os `<select>` de estilo, fonte e tamanho **não** têm rótulo associado.
 - O rótulo do editor de CSS é um `<label>` sem `htmlFor`.
 

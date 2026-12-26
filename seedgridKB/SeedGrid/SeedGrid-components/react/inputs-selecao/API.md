@@ -74,7 +74,7 @@ Fonte: `src/inputs/SgAutocomplete.tsx`. É um componente genérico, `SgAutocompl
 | `cacheEnabled` | `boolean` | `true` | Não | Cache em memória por query. |
 | `cacheTTL` | `number` | `300000` (5 min) | Não | Validade do cache em ms. |
 | `showDropDownButton` | `boolean` | `false` | Não | Botão chevron que lista o catálogo inteiro. |
-| `openOnFocus` | `boolean` | `false` | Não | Abre a lista ao receber o foco (clique ou Tab), sem esperar `minLengthForSearch`; com o campo vazio a `source` é chamada com `""`. Funciona a partir da próxima versão publicada após a 2026.12.2 (antes, o `onFocus` era sobrescrito e a opção não abria nada ao focar). |
+| `openOnFocus` | `boolean` | `false` | Não | Abre a lista ao receber o foco (clique ou Tab), sem esperar `minLengthForSearch`; com o campo vazio a `source` é chamada com `""`. Funciona a partir da versão 2026.12.3 (antes, o `onFocus` era sobrescrito e a opção não abria nada ao focar). |
 | `clearOnSelect` | `boolean` | `false` | Não | Limpa o texto após selecionar (emite `""`). |
 | `allowCustomValue` | `boolean` | `false` | Não | Aceita texto livre; se `false`, texto não selecionado é revertido para a última seleção (ou `""`) ao sair. |
 | `grouped` | `boolean` | `false` | Não | Agrupa por `item.group`. |
@@ -149,12 +149,12 @@ Fonte: `src/inputs/SgAutocomplete.tsx`. É um componente genérico, `SgAutocompl
   - `control`: usa `Controller`, com `value = field.value ?? ""` e `mergeRequiredRule`.
   - `register`: repassa `name`/`register`/`rules` ao `SgInputText`, que registra o input de texto.
   - O teste `tests/rhf-components-contract.test.mjs` cobre os dois caminhos.
-- **`openOnFocus` abre a lista ao focar** (a partir da próxima versão publicada após a 2026.12.2). Antes, o `SgInputText` sobrescrevia o `inputProps.onFocus` e a opção não abria nada ao focar (clique ou Tab). Agora o `SgInputText` chama o `inputProps.onFocus` do chamador antes de seguir com o seu próprio tratamento; a mesma correção vale para `SgCombobox`, `SgPeriodSelector`, `SgYearPartSelector` e `SgMenu` (busca) e faz o `onEnter` do `SgMultiSelect` disparar ao focar. **Mudança de comportamento:** lista com `openOnFocus` já ligado passa a abrir ao focar.
-- **Teclado** (padrão WAI-ARIA APG "Editable Combobox With List Autocomplete"; a partir da próxima versão publicada após a 2026.12.2):
+- **`openOnFocus` abre a lista ao focar** (a partir da versão 2026.12.3). Antes, o `SgInputText` sobrescrevia o `inputProps.onFocus` e a opção não abria nada ao focar (clique ou Tab). Agora o `SgInputText` chama o `inputProps.onFocus` do chamador antes de seguir com o seu próprio tratamento; a mesma correção vale para `SgCombobox`, `SgPeriodSelector`, `SgYearPartSelector` e `SgMenu` (busca) e faz o `onEnter` do `SgMultiSelect` disparar ao focar. **Mudança de comportamento:** lista com `openOnFocus` já ligado passa a abrir ao focar.
+- **Teclado** (padrão WAI-ARIA APG "Editable Combobox With List Autocomplete"; a partir da versão 2026.12.3):
   - Com a lista **fechada**: ↓ abre e destaca a primeira opção habilitada; ↑ abre e destaca a última habilitada; Alt+↓ abre sem destacar. Só abre com o texto no `minLengthForSearch` ou acima (abaixo dele a tecla segue nativa e a `source` não é chamada); o botão dropdown continua abrindo abaixo do mínimo. Com `source` assíncrona, o destaque entra quando os itens chegam.
   - Com a lista **aberta**: ↓/↑ movem o destaque, Enter seleciona, Esc fecha. Em `grouped`, as setas seguem a **ordem exibida** (por grupo na tela), não a ordem do array de dados (dados fora da ordem dos grupos não fazem a seta pular entre grupos). As setas **alcançam itens desabilitados** (`enabled === false`), mas Enter nesses itens **não seleciona**; nas pontas a seta não circula.
   - Home/End e ←/→ com uma opção destacada tiram o destaque e movem o cursor no texto.
-- **Acessibilidade** (a partir da próxima versão publicada após a 2026.12.2):
+- **Acessibilidade** (a partir da versão 2026.12.3):
   - O `<input>` é `role="combobox"` com `aria-expanded`, `aria-autocomplete="list"`, `aria-controls` (só com a lista aberta; aponta para `<id>-listbox`) e `aria-activedescendant` (opção destacada).
   - O popup (em portal) é `role="listbox"` com id `<id>-listbox` e nome igual ao do campo: `aria-labelledby` para o rótulo visível (`<id>-label`), ou o `aria-labelledby`/`aria-label` passado em `inputProps`, ou o `placeholder`/`hintText` quando não há rótulo. Cada sugestão é `role="option"` com id `<id>-option-<índice>`, `aria-selected` (a destacada) e `aria-disabled` quando `enabled === false`; em `grouped`, cada grupo é `role="group"` rotulado pelo cabeçalho (`<id>-group-<n>`).
   - "Carregando" e "vazio" são anunciados numa região `role="status"` (`aria-live="polite"`, só para leitor de tela); o texto visual padrão fica fora do listbox e com `aria-hidden`. Um `renderEmpty` do consumidor não é escondido.
@@ -250,7 +250,7 @@ Fonte: `src/inputs/SgCombobox.tsx`. É um componente genérico, `SgCombobox<T = 
   - Para formulário, use `control` + `name`.
 
   **Confirmado**.
-- **Acessibilidade** (a partir da próxima versão publicada após a 2026.12.2; padrão APG "Select-Only Combobox"):
+- **Acessibilidade** (a partir da versão 2026.12.3; padrão APG "Select-Only Combobox"):
   - O `<input>` (somente leitura) é `role="combobox"` com `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls` (só com a lista aberta; aponta para `<id>-listbox`, que existe no DOM mesmo em portal) e `aria-activedescendant` (opção destacada).
   - O popup é `role="listbox"` com nome igual ao do campo; cada item é `role="option"` com id `<id>-option-<índice>`, `aria-selected` (a destacada) e `aria-disabled` quando `enabled === false`; em `grouped`, cada grupo é `role="group"` rotulado pelo cabeçalho (`<id>-group-<n>`). "Carregando" e "vazio" vão numa região `role="status"`/`aria-live="polite"`.
   - Teclado: Home/End com a lista aberta destacam a primeira/última opção; setas, Enter, Espaço, Esc, Tab e a busca por prefixo não mudaram. Itens desabilitados são alcançados pelas setas, mas não são selecionáveis por clique nem por Enter. `openOnFocus` abre a lista ao focar (ver o `SgAutocomplete`).
@@ -303,7 +303,7 @@ Fonte: `src/inputs/SgCheckboxGroup.tsx`. O grupo é renderizado dentro de um `Sg
   - Com `register`, cada `<input type="checkbox">` recebe o `registration`.
 
   **Confirmado**.
-- **Acessibilidade:** container com `role="group"` e `aria-disabled`, sobre inputs nativos. `aria-readonly` e `aria-required` **saíram** do grupo (a partir da próxima versão publicada após a 2026.12.2: o papel `group` não os suporta). Com erro, o texto de erro tem `id` `<id|name>-error` e `role="alert"`, ligado ao grupo por `aria-describedby`.
+- **Acessibilidade:** container com `role="group"` e `aria-disabled`, sobre inputs nativos. `aria-readonly` e `aria-required` **saíram** do grupo (a partir da versão 2026.12.3: o papel `group` não os suporta). Com erro, o texto de erro tem `id` `<id|name>-error` e `role="alert"`, ligado ao grupo por `aria-describedby`.
 
 ## SgRadioGroup
 
@@ -333,7 +333,7 @@ Fonte: `src/inputs/SgRadioGroup.tsx`. Usa `SgGroupBox` e **não** tem ref.
 | `enabled` | `boolean` | — | Não | — |
 
 - **RHF:** `control` tem precedência, com `mergeRequiredRule`. Com `register`, os `<input type="radio">` recebem o `registration`.
-- **Acessibilidade:** `role="radiogroup"`, `aria-disabled`, `aria-readonly`, `aria-required`. A partir da próxima versão publicada após a 2026.12.2, com erro o grupo ganha `aria-invalid` e `aria-describedby` para o texto de erro (`id` `<id|name>-error`, `role="alert"`).
+- **Acessibilidade:** `role="radiogroup"`, `aria-disabled`, `aria-readonly`, `aria-required`. A partir da versão 2026.12.3, com erro o grupo ganha `aria-invalid` e `aria-describedby` para o texto de erro (`id` `<id|name>-error`, `role="alert"`).
 
 **Confirmado**.
 
@@ -397,13 +397,13 @@ Fonte: `src/inputs/SgMultiSelect.tsx`, `useSgMultiSelect.ts` e `SgMultiSelectDro
 - **Valor:** `(string | number)[]`. Comparação por `String(a) === String(b)`.
 - **RHF:** via `control`+`name`, com `field.value ?? []`. `rules` sem `mergeRequiredRule`.
 - **Teclado:**
-  - No gatilho: Esc fecha; ↓/Enter/Espaço abrem ou navegam; ↑ também funciona a partir do campo (a partir da próxima versão publicada após a 2026.12.2; antes só com o foco na lista).
+  - No gatilho: Esc fecha; ↓/Enter/Espaço abrem ou navegam; ↑ também funciona a partir do campo (a partir da versão 2026.12.3; antes só com o foco na lista).
   - No dropdown (`useSgMultiSelect`): Esc, Tab, ↑/↓, Enter/Espaço alternam a seleção.
-  - O `onEnter` agora dispara ao focar o campo (a partir da próxima versão publicada após a 2026.12.2; antes era sobrescrito e nunca disparava).
+  - O `onEnter` agora dispara ao focar o campo (a partir da versão 2026.12.3; antes era sobrescrito e nunca disparava).
 - **Acessibilidade:**
   - Gatilho com `role="combobox"`, `aria-expanded`, `aria-haspopup="listbox"`.
   - Dropdown com `role="listbox"` e `aria-multiselectable`; opções com `role="option"` e `aria-selected`.
-  - A partir da próxima versão publicada após a 2026.12.2: o gatilho ganha `aria-controls` (só com a lista aberta, apontando para o listbox no portal) e `aria-activedescendant` (opção destacada pelas setas; com `searchable`, quem carrega os dois é a caixa de busca); as opções têm `id` e `aria-disabled` quando desabilitadas ou ao atingir `maxSelected`; o listbox tem nome acessível: `aria-labelledby` para o rótulo visível (`<id>-label`) ou, sem rótulo, `aria-label` com o `placeholder`/`hintText`.
+  - A partir da versão 2026.12.3: o gatilho ganha `aria-controls` (só com a lista aberta, apontando para o listbox no portal) e `aria-activedescendant` (opção destacada pelas setas; com `searchable`, quem carrega os dois é a caixa de busca); as opções têm `id` e `aria-disabled` quando desabilitadas ou ao atingir `maxSelected`; o listbox tem nome acessível: `aria-labelledby` para o rótulo visível (`<id>-label`) ou, sem rótulo, `aria-label` com o `placeholder`/`hintText`.
 - **Testes DOM:**
   - abre no clique;
   - mantém aberto ao alternar;
@@ -449,7 +449,7 @@ Fonte: `src/inputs/SgMultiSelectChips.tsx`. Mesma lógica e dropdown do `SgMulti
 - **Acessibilidade:**
   - Gatilho com `role="combobox"`, `aria-expanded`, `aria-haspopup="listbox"`.
   - Remover chip tem `aria-label` = i18n `components.inputs.multiSelect.removeChip`.
-  - A partir da próxima versão publicada após a 2026.12.2, valem as mesmas melhorias do `SgMultiSelect` (`aria-controls` só aberto, `aria-activedescendant`, ids e `aria-disabled` nas opções, listbox nomeado); o `<label>` visível do Chips ganha o id `<id>-label`.
+  - A partir da versão 2026.12.3, valem as mesmas melhorias do `SgMultiSelect` (`aria-controls` só aberto, `aria-activedescendant`, ids e `aria-disabled` nas opções, listbox nomeado); o `<label>` visível do Chips ganha o id `<id>-label`.
   - Limpar e abrir usam as chaves `components.actions.*`.
 - **Testes DOM:** chip por seleção, remoção, limpar, busca, `chipLabel` no chip e `label` no `title`, abertura pelo chevron.
 
@@ -698,7 +698,7 @@ Fonte: `src/inputs/SgRating.tsx`. Estrelas em SVG, com meia estrela opcional.
 - **Acessibilidade:**
   - O botão cancelar tem `title` traduzido (`components.rating.cancel`).
   - Até a 2026.12.2, as estrelas são `div` clicáveis, sem `role`, `tabIndex` ou teclado (não acessíveis por teclado).
-  - **A partir da próxima versão publicada após a 2026.12.2**, as estrelas formam um único `role="slider"` (um só foco): `aria-valuemin`/`aria-valuemax`/`aria-valuenow`, `aria-valuetext` "N de M" (chave i18n nova `components.rating.valueText`, 5 idiomas), `aria-labelledby` para o rótulo, `aria-readonly`, `aria-disabled`, `aria-required` e `aria-invalid`. Setas mudam o valor (passo 1, ou 0,5 com `allowHalf`), Home zera e End vai ao máximo. Sem mudança de props nem de visual.
+  - **A partir da versão 2026.12.3**, as estrelas formam um único `role="slider"` (um só foco): `aria-valuemin`/`aria-valuemax`/`aria-valuenow`, `aria-valuetext` "N de M" (chave i18n nova `components.rating.valueText`, 5 idiomas), `aria-labelledby` para o rótulo, `aria-readonly`, `aria-disabled`, `aria-required` e `aria-invalid`. Setas mudam o valor (passo 1, ou 0,5 com `allowHalf`), Home zera e End vai ao máximo. Sem mudança de props nem de visual.
 
 **Confirmado** no código.
 
@@ -731,7 +731,7 @@ Fonte: `src/inputs/SgSlider.tsx`. É um `<input type="range">` nativo.
   - No caminho `register`, o `inputProps.onChange` (que chama `reg.onChange`) substitui o handler interno.
   - Nesse caso o estado interno e a prop `onChange` deixam de ser atualizados, e o range controlado pode não se mover.
   - Não verificado em runtime.
-- **Acessibilidade:** `aria-label` via `ariaLabel`, `aria-invalid` com erro. A partir da próxima versão publicada após a 2026.12.2, o texto de erro tem `id` e `role="alert"` e é ligado ao `<input>` por `aria-describedby`.
+- **Acessibilidade:** `aria-label` via `ariaLabel`, `aria-invalid` com erro. A partir da versão 2026.12.3, o texto de erro tem `id` e `role="alert"` e é ligado ao `<input>` por `aria-describedby`.
 
 ## SgStepperInput
 
@@ -763,7 +763,7 @@ Fonte: `src/inputs/SgStepperInput.tsx`. Usa `<input type="number">` e dois botõ
 - **Ressalva com `register` (Inferência):**
   - Os botões chamam só `onChange` (a prop), não o `register`.
   - O `{...inputProps}` espalhado por último sobrescreve o `onChange` interno do `<input>`.
-- **Acessibilidade:** botões com `aria-label` i18n `components.inputs.stepper.increase` e `components.inputs.stepper.decrease`; `aria-invalid` no input. A partir da próxima versão publicada após a 2026.12.2, com erro o campo ganha `aria-describedby` para o texto de erro (`id="<id>-error"`, `role="alert"`), combinado com o `aria-describedby` do `inputProps` do consumidor; sem erro, o valor do consumidor é preservado.
+- **Acessibilidade:** botões com `aria-label` i18n `components.inputs.stepper.increase` e `components.inputs.stepper.decrease`; `aria-invalid` no input. A partir da versão 2026.12.3, com erro o campo ganha `aria-describedby` para o texto de erro (`id="<id>-error"`, `role="alert"`), combinado com o `aria-describedby` do `inputProps` do consumidor; sem erro, o valor do consumidor é preservado.
 
 ## Cuidados de uso
 
