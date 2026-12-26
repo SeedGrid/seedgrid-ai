@@ -14,6 +14,7 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 - **`SgInputOTP.autoFocus` (React 2026.12.3, padrão `false`).** Foca o primeiro slot ao montar; documentado em `inputs-texto/API.md`.
 
 ### Alterado
+- **KB de host dos campos de entrada (P243.F5.T3, autorizado pelo dono em 2026-12-26).** React: `defaultValue` (direto e tardio), `required`/`aria-required`, `ariaLabel` (BREAKING, antes `aria-label`), `ariaDescribedBy`, `aria-expanded`, `source` com texto solto e valor externo no `SgAutocomplete`, botão de senha fora do Tab, com a versão publicada `@seedgrid/fe-components` 2026.12.4 (a atual é a 2026.12.5). Flutter: `defaultValue` preenche sempre, rótulo uma só vez na semântica, botões do campo, `SgBadge.ariaLabel`, `initialValue` removido, na `main` `b8c9a52` do `seedgrid-fe-flutter` (consumido por git, sem número de versão pub).
 - **Formulário com campo SeedGrid (P210.T1s/T1t, pedido do dono em 2026-12-19).** `FE-28` (React) e `FE-52` (Flutter) passam a dizer que o campo mascarado só impede o envio de valor inválido dentro de um formulário: no Flutter, `SgForm` + `handleSubmit` (ADR 49; fora do `SgForm` só mostra o erro no blur, sem bloquear); no React, `react-hook-form` (a partir da 2026.12.3 do `@seedgrid/fe-components`). As skills `sg-crud-front-flutter`, `sg-crud-front` (com o checklist) e `sg-componente` repetem a exigência em texto curto.
 
 ## [0.10.1] — 2026-12-25

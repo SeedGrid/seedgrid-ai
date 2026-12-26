@@ -99,7 +99,7 @@ graph TD
 
 ## Limitações e pontos de atenção
 
-- **Abertura das listas:** `SgCombobox` e `SgMultiSelect` abrem no clique (`onMouseDown`) ou pelo teclado (↓/Enter/Espaço). O `SgAutocomplete` abre ao digitar ou pelo botão dropdown. Abrir ao receber foco não é suportado: o `SgInputText` sobrescreve o `inputProps.onFocus`. **Confirmado** pela ordem dos atributos no JSX.
+- **Abertura das listas:** `SgCombobox` e `SgMultiSelect` abrem no clique (`onMouseDown`) ou pelo teclado (↓/Enter/Espaço). O `SgAutocomplete` abre ao digitar, pelo botão dropdown ou, com `openOnFocus`, ao entrar no campo (a partir da versão 2026.12.3 de `@seedgrid/fe-components`; até a 2026.12.2 o `SgInputText` sobrescrevia o `inputProps.onFocus` e a opção não abria nada). **Confirmado** no código e em teste.
 - **Integração com RHF incompleta:**
   - `SgCombobox`, `SgMultiSelect`, `SgMultiSelectChips`, `SgOrderList`, `SgPickList`, `SgPeriodSelector` e `SgRating` integram só por `control` + `name`.
   - `SgYearPartSelector` não tem integração.
@@ -109,7 +109,7 @@ graph TD
 - **Ref:** o `SgCheckboxGroup` perde o ref imperativo quando usado com `control`. **Confirmado**.
 - **Acessibilidade:**
   - `SgRating` não é operável por teclado.
-  - `SgAutocomplete` e `SgCombobox` não expõem roles ARIA de combobox/listbox, ao contrário de `SgMultiSelect`/`SgMultiSelectChips`.
+  - `SgAutocomplete` e `SgCombobox` expõem `role="combobox"` e listbox com opções (a partir da versão 2026.12.3 de `@seedgrid/fe-components`); até a 2026.12.2 não expunham. Ver a API de cada um.
 
   **Confirmado**.
 - **`inputProps` espalhado por último:** em `SgSlider`/`SgStepperInput`, o `{...inputProps}` vem depois dos handlers internos, o que pode anular o `onChange` interno no caminho `register`. **Inferência**.
