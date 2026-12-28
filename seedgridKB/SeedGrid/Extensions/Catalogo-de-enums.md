@@ -1,6 +1,6 @@
 ---
 tags: [seedgrid, enum, catalogo]
-analisado-em: 2026-11-11
+analisado-em: 2026-12-26
 gerado-por: scripts/kb-catalogs.mjs --only enums
 gerado-de: notas Enums (Java) e seção Enums das notas Rust/Visao-geral desta vault
 ---

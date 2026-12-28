@@ -2,8 +2,8 @@
 tags: [seedgrid, extension, audit, exemplos]
 fonte: java/seedgrid-quarkus-ext-audit
 branch: main
-commit: b55e97c
-analisado-em: 2026-11-02
+commit: 7ff44f3
+analisado-em: 2026-12-26
 ---
 
 # SeedGrid Audit — Exemplos
@@ -18,7 +18,7 @@ Fontes: `java/seedgrid-quarkus-ext-audit/README.md` (seção "Como usar"), assin
 <dependency>
     <groupId>br.com.seedgrid</groupId>
     <artifactId>seedgrid-audit-postgresql</artifactId>
-    <version>2026.09.25</version>
+    <version>2026.12.3</version>
 </dependency>
 ```
 Para MongoDB troque por `seedgrid-audit-mongodb`. Versão conforme pom no commit analisado.
@@ -69,13 +69,15 @@ public Customer update(String tenantId, String publicId, Customer input) { ... }
 Usar `lookupMethod` e `lookups` juntos falha o build (`AuditProcessor`).
 
 **Como o lookup realmente funciona (Confirmado em `AuditInterceptor#resolveLookupPlan`, `#executeLookupPlan`, `#resolveLookupMethod`, `#invokeFieldLookup`):**
-- O repository é sempre o derivado de `entityFqcn` (`...entities.X` → `...repositories.XRepository`) e precisa ser um bean CDI. Não há como apontar outro repository. Se o pacote da entidade não tem `.entities`, não há repository derivado.
+- **Sem `lookupMethod` nem `lookups` (entidade com `publicId` herdado de `BaseEntity`/`BaseEntityPanache`, ou `@Id` compatível): desde a 2026.12.2 a leitura prévia é feita numa `Session` filha do Hibernate, sem repository** (1 `SELECT` por chave, sem finder nem `@Filter` da sessão principal; desde a 2026.12.3 o que ela lê só entra na trilha se o método carregou a linha, senão `beforeState` nulo com `beforeUnavailable=true`); só se a filha não achar a linha (ou o valor não for do tipo do campo) cai no repository abaixo.
+- Nos demais casos (`lookupMethod`, `lookups`, plano B), o repository é sempre o derivado de `entityFqcn` (`...entities.X` → `...repositories.XRepository`) e precisa ser um bean CDI. Não há como apontar outro repository. Se o pacote da entidade não tem `.entities`, não há repository derivado.
 - `lookupMethod`: método **público** do repository, com esse nome, que **devolve `Optional<Entidade>`**. Os argumentos são os **primeiros N argumentos do método anotado, por posição e tipo** (N = número de parâmetros do método do repository; se houver sobrecargas, vale a de maior N cujos tipos casam). Não é por nome de parâmetro.
 - `lookups`: `field` é o nome de um **campo da entidade** (não do parâmetro); os valores também são os primeiros argumentos do método anotado, por posição. Com **um** campo, tenta antes `findBy<Campo>(valor)` no repository (ex.: `findByPublicId(String)`, devolvendo `Optional`); se não houver, ou com mais de um campo, chama `find("campo1 = ?1 and campo2 = ?2", valores).firstResultOptional()`, que só existe em repository Panache. **Repository sem `find(String, Object...)` e sem o `findBy<Campo>` não acha nada.**
-- Sem `lookupMethod` nem `lookups`: entidade que herda `BaseEntity`/`BaseEntityPanache` usa `publicId` com o 1º argumento; senão tenta o `@Id` (`findByIdOptional`) se o 1º argumento tiver o tipo da chave.
+- Sem `lookupMethod` nem `lookups` (identificação da chave, na `Session` filha ou, no plano B, no repository): entidade que herda `BaseEntity`/`BaseEntityPanache` usa `publicId` com o 1º argumento; senão tenta o `@Id` (`findByIdOptional`) se o 1º argumento tiver o tipo da chave.
 - **Falha é silenciosa:** se não acha (método inexistente, tipos que não casam, argumento `null`, `Optional.empty()`), o registro é gravado mesmo assim, com `beforeState` vazio. Só exceção dentro do lookup gera log (`warn`/`debug`).
-- `beforeState` é buscado só em `UPDATE` e `DELETE`, **antes** do método. `afterState` só em `CREATE` e `UPDATE`, depois: se o método **retorna a própria entidade**, usa o retorno; senão repete o lookup; se ainda assim não acha, grava o **retorno do método** (ex.: um DTO) mesmo que não seja a entidade. `DELETE` nunca tem `afterState`. `READ` e `OTHER` não têm nenhum dos dois.
+- `beforeState` é buscado só em `UPDATE` e `DELETE`. Há duas leituras: a **prévia**, antes do método (plano B), e a **definitiva**, no flush, imediatamente antes do `UPDATE`/`DELETE` da entidade do `entityFqcn`: **desde a 2026.12.2 o `beforeState` é o que o banco tinha no instante da gravação** (lido sob `FOR UPDATE`), e não o que a transação carregou. Associações e coleções seguem o estado carregado. Detalhes, limites e exceções: [[SeedGrid/Extensions/audit/Visao-geral|Visão geral]] (seção "O "antes" da trilha: edição concorrente e escopo da empresa (audit 2026.12.3)"). `afterState` só em `CREATE` e `UPDATE`, depois: se o método **retorna a própria entidade**, usa o retorno; senão repete o lookup; se ainda assim não acha, grava o **retorno do método** (ex.: um DTO) mesmo que não seja a entidade. `DELETE` nunca tem `afterState`. `READ` e `OTHER` não têm nenhum dos dois.
 - O log só é gravado se o método **terminar sem exceção**; falha no método = nenhum registro.
+- **`beforeState` nulo com o metadado `beforeUnavailable=true` (desde a 2026.12.3)** = o "antes" não foi obtido (a linha lida não estava na sessão do método, ou o método usou `StatelessSession` ou `UPDATE`/`DELETE` em massa); trate como "antes não disponível", não como "linha nova". Leia a chave em `sg_audit_log_metadata` (`meta_key = 'beforeUnavailable'`).
 
 ## 4. Mascaramento (delegado ao seedgrid-privacy)
 
@@ -207,3 +209,34 @@ auditGateway.persist(log);   // enriquece (origin/IP/UA + metadata) e grava em R
 O que a gravação manual **não** faz por você (Confirmado): preencher usuário, data e `techOperation` (o `AuditEnricher` só põe origin, IP, User-Agent e a metadata dos `AuditMetadataContributor`); mascarar dados pessoais (só o `PersonalDataSanitizer` mascara, e só se você o chamar; sem ele o JSON sai em claro); registrar a entidade e o usuário nas tabelas auxiliares que o interceptor alimenta com `AuditLogEntitiesService#insertEntityIfNotFound(String)` e `AuditLogUsersService#insertUserIfNotFound(String)` (ambos públicos; **não verifiquei** se os combos `/audit-logs/entities` e `/users` dependem dessas tabelas). `AuditEmitter.emit` engole qualquer erro; `AuditGateway.persist` propaga o erro do `persist`. O mesmo vale para chamar `AuditLogService#persist` direto.
 
 **Quando preferir a gravação manual ao `@SgAudit`** (relato do `dev-2` ao fazer a P136 da `user-notifications`; reconfirmar no código da `audit`): o interceptor grava o **estado inteiro** da entidade (antes/depois), o que vaza campos que não deveriam ir para a trilha (por exemplo texto livre e `payload`), e uma falha da `audit` não é capturada no interceptor. Quando o fato auditável deve levar só identificadores, monte o `AuditLog` você mesmo e chame `auditGateway.persist` **depois do commit**, capturando a falha para só registrar em log. Exemplo real: `AuditNotificationTrail` na [[SeedGrid/Extensions/user-notifications/Visao-geral|user-notifications]].
+
+## 10. Edição concorrente: tome o lock antes de carregar (ou use `@Version`) (audit 2026.12.2 em diante)
+
+A trilha (o `beforeState`) sai certa sozinha: é o que o banco tinha ao gravar. **O valor que o método grava é do produto.** Se o corpo parte de uma entidade carregada antes do lock, ele grava em cima do valor velho e a alteração confirmada por outra transação se perde (igual a um serviço sem `@SgAudit`).
+
+Receita 1: o **lock vem antes de qualquer leitura da linha no contexto** (exemplo ilustrativo, JPA puro; adapte ao repository do produto):
+```java
+@ApplicationScoped
+public class ContaService {
+    @Inject EntityManager em;
+
+    @Transactional
+    @SgAudit(operation = AuditOperationEnum.UPDATE, entityFqcn = "com.acme.entities.Conta")   // Conta herda BaseEntity: 1o argumento = publicId
+    public Conta renomear(String publicId, String novoNome) {
+        // 1o: trava e le a linha sob lock (nenhuma leitura da Conta antes disto na transacao)
+        Conta c = em.createQuery("select c from Conta c where c.publicId = :p", Conta.class)
+                .setParameter("p", publicId)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)   // so vale se a Conta ainda nao esta no contexto
+                .getSingleResult();
+        c.setNome(novoNome);   // parte do valor confirmado
+        return c;
+    }
+}
+```
+Se o **chamador** (um controller, outro serviço) já carregou a `Conta` antes de chamar o método auditado, o lock tem de ser tomado **no chamador, antes dessa leitura**; do contrário a entidade já está no contexto e o corpo parte do valor velho. **No lookup padrão por id ou `publicId` (o do exemplo acima) a audit lê o "antes" numa `Session` filha e NÃO relê a instância que o chamador já tinha: a receita é tomar o lock ANTES de carregar.** Só nos caminhos em que a leitura prévia roda no `EntityManager` do serviço (`lookupMethod`, `lookups` por campo, ou o plano B em que a filha não achou a linha), quando o corpo toma o lock por `em.find(Conta.class, id, LockModeType.PESSIMISTIC_WRITE)` ou `em.lock(...)` de uma entidade que o chamador já tinha, a audit relê a instância sob esse lock (a instância suja do chamador não é relida). Com `query.setLockMode(...)` sobre entidade já carregada, **não** (limite). Em todos os casos a trilha (`beforeState`) sai certa; o que depende da receita é o valor gravado.
+
+Receita 2: `@Version` na entidade: a gravação com versão velha dá `OptimisticLockException` **antes** de auditar (nenhuma linha de auditoria), e o produto decide repetir ou avisar. É boa prática opcional, sem mudar a audit.
+
+**Exceções do lock da própria audit:** deadlock = `PessimisticLockException`; lock timeout = `LockTimeoutException`, lançada **no método auditado** (sem `@SgAudit` sairia no commit, dentro de `RollbackException`). Em ambos a operação falha, a transação reverte e nada é auditado.
+
+Mais: [[SeedGrid/Extensions/audit/Visao-geral|Visão geral]], seção "O "antes" da trilha: edição concorrente e escopo da empresa (audit 2026.12.3)".

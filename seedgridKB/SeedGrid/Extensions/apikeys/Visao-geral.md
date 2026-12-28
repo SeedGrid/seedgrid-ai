@@ -8,6 +8,8 @@ analisado-em: 2026-11-02
 
 # API Keys (Quarkus) — visão geral
 
+> **Versões queimadas, a não usar: `apikeys` 2026.12.2, 2026.12.3 e 2026.12.4. Use a 2026.12.5.** A 2026.12.2 traz o `seedgrid-audit` 2026.12.1 e a 2026.12.4 traz o 2026.12.2, ambos defeituosos (a trilha podia vazar o estado anterior entre empresas); a 2026.12.3 ficou publicada só em parte no Nexus. A 2026.12.5 sobe o `seedgrid-security` para 2026.12.4, que traz o `seedgrid-audit` 2026.12.3. Detalhes em [[SeedGrid/Extensions/audit/Visao-geral|audit]].
+
 > **Todo tenant sempre tem um ADMIN.** A extension `security` não deixa remover nem rebaixar o último ADMIN ativo (invariante "mínimo 1 ADMIN ativo"): a resposta é HTTP 409 `LAST_ADMIN_PROTECTED` (escopo `seedgrid.security.admin-guard.scope`: `company` em `shared-database`, `database` em `dedicated-database`). O host não precisa reimplementar essa regra. Detalhes em [[SeedGrid/Extensions/security/Escopo-e-acesso|Escopo e acesso]].
 >
 > **Atenção com API keys:** a chave pertence a quem a emitiu. O guarda só impede remover o ÚLTIMO admin; remover qualquer outro admin (ou tirá-lo da empresa) derruba as chaves dele: o dono fora da empresa da chave dá falha de autenticação (fail closed), e apagar o usuário apaga as chaves (`ON DELETE CASCADE`). Prática recomendada (decisão do dono): a chave é emitida por um admin do tenant; antes de remover um admin que emitiu chaves, avisar quem administra e reemitir as chaves por outro admin. Veja [[SeedGrid/Extensions/apikeys/Visao-geral|apikeys]].

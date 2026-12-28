@@ -8,6 +8,8 @@ analisado-em: 2026-11-02
 
 # Billing (Quarkus): visão geral
 
+> **Versões queimadas, a não usar: `billing` 2026.12.2 a 2026.12.5. Use a 2026.12.6.** A 2026.12.2 e a 2026.12.4 trazem o `seedgrid-audit` 2026.12.1 e a 2026.12.5 traz o 2026.12.2, ambos defeituosos (a trilha podia vazar o estado anterior entre empresas); a 2026.12.2, a 2026.12.3 e a 2026.12.4 ficaram, além disso, publicadas só em parte no Nexus. A 2026.12.6 traz o `seedgrid-audit` 2026.12.3. Detalhes em [[SeedGrid/Extensions/audit/Visao-geral|audit]].
+
 Assinaturas prontas para hosts Quarkus. Cobre planos, condições comerciais (terms), trial, checkout, portal do cliente, troca de plano, cancelamento, ciclo de cobrança, contadores de uso (franquia e excedente por contador) e webhook. Tudo é exposto em endpoints REST da própria extension. O gateway de pagamento fica atrás da SPI `BillingProvider`, e há um provider pronto para **Stripe**.
 
 - Configuração: [[SeedGrid/Extensions/billing/Configuracao|Configuração do billing]]

@@ -8,6 +8,8 @@ analisado-em: 2026-11-02
 
 # Backup (extension Quarkus)
 
+> **Versões queimadas, a não usar: `backup` 2026.12.2, 2026.12.3 e 2026.12.4. Use a 2026.12.5.** A 2026.12.2 traz o `seedgrid-audit` 2026.12.1 e a 2026.12.3 traz o 2026.12.2, as duas defeituosas (a trilha podia vazar o estado anterior entre empresas); a 2026.12.4 ficou com a publicação incompleta no Nexus (só o `parent` subiu). A 2026.12.5 traz o `seedgrid-audit` 2026.12.3. Detalhes em [[SeedGrid/Extensions/audit/Visao-geral|audit]].
+
 Extensão Quarkus para **exportação/backup de dados por tenant e por usuário** (portabilidade LGPD/GDPR): recebe pedidos via REST, cria jobs de export, executa-os de forma assíncrona, gera um ZIP (dados + `manifest.json` + `checksums.txt`), grava o artefato num storage plugável (via `seedgrid-filemanagement`), notifica o solicitante e expira o artefato após um período de retenção.
 
 - Configuração: [[SeedGrid/Extensions/backup/Configuracao|Configuração do backup]]

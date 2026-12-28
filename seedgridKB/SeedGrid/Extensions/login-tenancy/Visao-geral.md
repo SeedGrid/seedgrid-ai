@@ -2,8 +2,8 @@
 tags: [seedgrid, extension, login-tenancy]
 fonte: java/seedgrid-quarkus-ext-login-tenancy
 branch: main
-commit: 478421c
-analisado-em: 2026-11-05
+commit: efc13c9
+analisado-em: 2026-12-26
 ---
 
 # Login-tenancy (Quarkus) — visão geral
@@ -188,3 +188,10 @@ O `InstitutionalSignupRequest` do `POST /public/signup` valida `cpfCnpj` com `@C
 ## Repin da security 2026.11.22 (login-tenancy 2026.11.32, plano P216)
 
 Nenhum código próprio mudou: o BOM passa a trazer a `security` 2026.11.22 (rota pública por prefixo, token de reset por índice e hash com a migration `V201`, `actorType` na auditoria). Detalhes em `Extensions/security/Escopo-e-acesso.md`. Produto com rota pública que tenha `public` fora do início do caminho precisa movê-la (BE-78).
+
+## Auditoria: audit 2026.12.3 e a empresa na trilha (login-tenancy 2026.12.3)
+
+Use o `login-tenancy` **2026.12.3**, que pina `seedgrid-audit` 2026.12.3. A `seedgrid-audit` 2026.12.1 e a 2026.12.2 estão **queimadas** (a 2026.12.2 podia gravar na trilha o "antes" de uma linha de outra empresa, por id forjado ou serviço que não achou a linha); não use versões do `login-tenancy` que as pinem. Sem mudança de código nesta extension: o `CompanyAuditMetadataContributor` segue carimbando `companyPublicId`.
+- **O que muda para quem lê a trilha:** o "antes" só entra se o método carregou a linha; senão `beforeState` nulo com `beforeUnavailable=true`. `UPDATE`/`DELETE` em massa e `StatelessSession` perdem o "antes". Detalhes e limites: [[SeedGrid/Extensions/audit/Visao-geral|audit]].
+- **Quem garante o isolamento por empresa é o serviço do host:** serviço sem filtro de empresa que carrega a linha de outra empresa é bug do host; escreva o teste de isolamento do produto ([[SeedGrid/Extensions/login-tenancy/Escopo-e-exclusao-no-dominio-do-host|Escopo e exclusão]]).
+- Os testes da extension cobrem HTTP real com duas empresas (usuário de uma empresa e de várias). **Não provado:** `@SgMonoCompany` com token sem claim `companyId` por HTTP; `@TenantId`; schema por tenant; Mongo; native. O teste de escopo "por dono" prova o descarte do "antes", não isolamento por empresa.

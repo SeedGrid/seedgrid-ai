@@ -2,8 +2,8 @@
 tags: [seedgrid, extension, subdomain-tenancy]
 fonte: java/seedgrid-quarkus-ext-subdomain-tenancy
 branch: main
-commit: 0534332
-analisado-em: 2026-11-05
+commit: 5f08676
+analisado-em: 2026-12-26
 ---
 
 # subdomain-tenancy — Visão geral (Quarkus)
@@ -227,3 +227,10 @@ O que mudou em `SubdomainTenancyJwtTokenValidator.validateCustomClaims`: com Hos
 | com `subdomain` | host do mesmo tenant | passa |
 
 O `TenantResolutionFilter` não mudou: continua caindo em `master` sem subdomínio. A barreira entre tenants está no token, não no Host.
+
+## Auditoria: audit 2026.12.3 e a empresa escolhida na trilha (subdomain-tenancy 2026.12.3)
+
+Use o `subdomain-tenancy` **2026.12.3**, que pina `seedgrid-audit` 2026.12.3; a `seedgrid-audit` 2026.12.1 e a 2026.12.2 estão **queimadas** (vazamento do "antes" entre empresas do mesmo tenant). A trilha segue o contrato novo da audit: "antes" só quando o método carregou a linha, senão `beforeState` nulo e metadado `beforeUnavailable=true` ([[SeedGrid/Extensions/audit/Visao-geral|audit]]); host com cópia manual do schema de audit precisa da tabela `sg_audit_log_metadata`.
+- **Carimbo novo da trilha (aditivo, sem migration nem propriedade):** `TenantCompanyAuditMetadataContributor` (SPI `AuditMetadataContributor`) grava o metadado `companyPublicId` (`sg_audit_log_metadata`, `meta_key = companyPublicId`, valor = `publicId` da empresa), mesma chave e formato do `login-tenancy`. A empresa é a **resolvida** do `CompanyRequestContext` do security (claim `companyId` do token escopado ou header `X-Company-Id`); empresa fora do token continua sendo recusada com **403** pelo security antes da regra de negócio, **sem trilha**. Em rotas `@SgMonoCompany` lê o claim `companyId` do JWT. Sem empresa resolvida, o registro é gravado **sem a chave**. `productTenant` segue igual.
+- `TenantCompanyPublicIds` resolve id numérico em `publicId` com cache chaveado por **tenant + id** (o id numérico repete entre contas, cada uma com o seu banco).
+- **Limites:** em rota `@SgMonoCompany` com token **sem** o claim `companyId` o registro fica sem o carimbo (coberto por teste unitário; **não provado por HTTP**). `@TenantId`, schema por tenant, Mongo e native sem prova de isolamento por empresa. O isolamento entre tenants é por banco e independe do carimbo.

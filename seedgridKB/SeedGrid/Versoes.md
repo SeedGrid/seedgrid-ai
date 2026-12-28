@@ -22,7 +22,7 @@ gerado-em: 2026-12-28
 |---|---|---|---|---|
 | [[SeedGrid/Extensions/ai-pricing/Visao-geral\|ext-ai-pricing]] | `seedgrid-ai-pricing`, `seedgrid-ai-pricing-integration-tests-no-security`, `seedgrid-ai-pricing-parent` | `2026.10.13` | `2026.12.4` | **defasada**: 35 arquivo(s) de código mudaram em 26 commit(s); versão mudou 2026.10.13 → 2026.12.4 |
 | [[SeedGrid/Extensions/apikeys/Visao-geral\|ext-apikeys]] | `seedgrid-apikeys`, `seedgrid-apikeys-parent` | `2026.10.09` | `2026.12.5` | **defasada**: 44 arquivo(s) de código mudaram em 25 commit(s); versão mudou 2026.10.09 → 2026.12.5 |
-| [[SeedGrid/Extensions/audit/Visao-geral\|ext-audit]] | `seedgrid-audit`, `seedgrid-audit-core`, `seedgrid-audit-mongodb`, `seedgrid-audit-postgresql` | `2026.11.0` | `2026.12.3` | **defasada**: 23 arquivo(s) de código mudaram em 16 commit(s); versão mudou 2026.11.0 → 2026.12.3 |
+| [[SeedGrid/Extensions/audit/Visao-geral\|ext-audit]] | `seedgrid-audit`, `seedgrid-audit-core`, `seedgrid-audit-mongodb`, `seedgrid-audit-postgresql` | `2026.12.3` | `2026.12.3` | em dia |
 | [[SeedGrid/Extensions/backup/Visao-geral\|ext-backup]] | `seedgrid-backup`, `seedgrid-backup-parent` | `2026.10.09` | `2026.12.5` | **defasada**: 55 arquivo(s) de código mudaram em 70 commit(s); versão mudou 2026.10.09 → 2026.12.5 |
 | [[SeedGrid/Extensions/billing/Visao-geral\|ext-billing]] | `seedgrid-billing`, `seedgrid-billing-core`, `seedgrid-billing-stripe` | `2026.10.14` | `2026.12.6` | **defasada**: 166 arquivo(s) de código mudaram em 52 commit(s); versão mudou 2026.10.14 → 2026.12.6 |
 | [[SeedGrid/Extensions/business-days/Visao-geral\|ext-business-days]] | `seedgrid-business-days`, `seedgrid-business-days-integration-tests-no-security`, `seedgrid-business-days-parent` | `2026.11.0` | `2026.12.4` | **defasada**: 5 arquivo(s) de código mudaram em 5 commit(s); versão mudou 2026.11.0 → 2026.12.4 |
@@ -35,7 +35,7 @@ gerado-em: 2026-12-28
 | [[SeedGrid/Extensions/resilience/Visao-geral\|ext-resilience]] | `seedgrid-resilience-core`, `seedgrid-resilience-core-parent` | `2026.10.13` | `2026.12.1` | **defasada**: 22 arquivo(s) de código mudaram em 14 commit(s); versão mudou 2026.10.13 → 2026.12.1 |
 | [[SeedGrid/Extensions/security/Visao-geral\|ext-security]] | `seedgrid-security`, `seedgrid-security-parent` | `2026.11.0` | `2026.12.4` | **defasada**: 26 arquivo(s) de código mudaram em 26 commit(s); versão mudou 2026.11.0 → 2026.12.4 |
 | [[SeedGrid/Extensions/security-social/Configuracao\|ext-security-social]] | `seedgrid-security-social`, `seedgrid-security-social-parent` | `2026.11.0` | `2026.12.5` | **defasada**: 4 arquivo(s) de código mudaram em 7 commit(s); versão mudou 2026.11.0 → 2026.12.5 |
-| [[SeedGrid/Extensions/subdomain-tenancy/Visao-geral\|ext-subdomain-tenancy]] | `seedgrid-subdomain-tenancy`, `seedgrid-subdomain-tenancy-integration-tests-audit`, `seedgrid-subdomain-tenancy-integration-tests-host-real`, `seedgrid-subdomain-tenancy-integration-tests-minimal`, `seedgrid-subdomain-tenancy-parent` | `2026.11.06` | `2026.12.3` | **defasada**: 41 arquivo(s) de código mudaram em 68 commit(s); versão mudou 2026.11.06 → 2026.12.3 |
+| [[SeedGrid/Extensions/subdomain-tenancy/Visao-geral\|ext-subdomain-tenancy]] | `seedgrid-subdomain-tenancy`, `seedgrid-subdomain-tenancy-integration-tests-audit`, `seedgrid-subdomain-tenancy-integration-tests-host-real`, `seedgrid-subdomain-tenancy-integration-tests-minimal`, `seedgrid-subdomain-tenancy-parent` | `2026.11.11` | `2026.12.3` | **defasada**: 41 arquivo(s) de código mudaram em 62 commit(s); versão mudou 2026.11.11 → 2026.12.3 |
 | [[SeedGrid/Extensions/user-notifications/Visao-geral\|ext-user-notifications]] | `seedgrid-user-notifications`, `seedgrid-user-notifications-integration-tests-audit`, `seedgrid-user-notifications-parent` | `2026.11.03` | `2026.12.3` | **defasada**: 11 arquivo(s) de código mudaram em 11 commit(s); versão mudou 2026.11.03 → 2026.12.3 |
 | [[SeedGrid/Extensions/whatsapp/Visao-geral\|ext-whatsapp]] | `seedgrid-whatsapp`, `seedgrid-whatsapp-core`, `seedgrid-whatsapp-core-deployment`, `seedgrid-whatsapp-evolution`, `seedgrid-whatsapp-whatsapp-cloud` | `2026.08.16` | `2026.12.0` | **defasada**: 27 arquivo(s) de código mudaram em 13 commit(s); versão mudou 2026.08.16 → 2026.12.0 |
 | [[SeedGrid/Extensions/cache/Visao-geral\|lib-cache]] | `seedgrid-cache`, `seedgrid-cache-core`, `seedgrid-cache-dragonfly`, `seedgrid-cache-redis`, `seedgrid-cache-testkit`, `seedgrid-cache-valkey` | `2026.10.13` | `2026.12.0` | **defasada**: 83 arquivo(s) de código mudaram em 29 commit(s); versão mudou 2026.10.13 → 2026.12.0 |
@@ -52,14 +52,14 @@ gerado-em: 2026-12-28
 | `@seedgrid/fe-billing-platform` | `2026.7.0` | `2026.7.0` | em dia |
 | `@seedgrid/fe-billing-user` | `2026.7.0` | `2026.7.0` | em dia |
 | `@seedgrid/fe-login-tenancy` | `2026.7.0` | `2026.7.0` | em dia |
-| `@seedgrid/fe-security` | `2026.7.3` | `2026.7.3` | **defasada**: 1 arquivo(s) de código mudaram em 218 commit(s) |
+| `@seedgrid/fe-security` | `2026.7.3` | `2026.7.3` | **defasada**: 1 arquivo(s) de código mudaram em 220 commit(s) |
 | `@seedgrid/fe-self-enter` | `2026.7.0` | `2026.7.0` | em dia |
 | `@seedgrid/fe-subdomain-tenancy` | `2026.7.0` | `2026.7.0` | em dia |
 | `@seedgrid/fe-commons` | `0.2.0` | `0.2.0` | em dia |
-| `@seedgrid/fe-components` | `2026.7.1` | `2026.7.1` | **defasada**: 197 arquivo(s) de código mudaram em 218 commit(s) |
-| `@seedgrid/fe-core` | `2026.7.1` | `2026.7.1` | **defasada**: 3 arquivo(s) de código mudaram em 218 commit(s) |
-| `@seedgrid/fe-playground` | `0.1.0` | `0.1.0` | **defasada**: 1 arquivo(s) de código mudaram em 218 commit(s) |
-| `@seedgrid/fe-theme` | `0.3.0` | `0.3.0` | **defasada**: 3 arquivo(s) de código mudaram em 218 commit(s) |
+| `@seedgrid/fe-components` | `2026.7.1` | `2026.7.1` | **defasada**: 197 arquivo(s) de código mudaram em 220 commit(s) |
+| `@seedgrid/fe-core` | `2026.7.1` | `2026.7.1` | **defasada**: 3 arquivo(s) de código mudaram em 220 commit(s) |
+| `@seedgrid/fe-playground` | `0.1.0` | `0.1.0` | **defasada**: 1 arquivo(s) de código mudaram em 220 commit(s) |
+| `@seedgrid/fe-theme` | `0.3.0` | `0.3.0` | **defasada**: 3 arquivo(s) de código mudaram em 220 commit(s) |
 
 ## Rust
 

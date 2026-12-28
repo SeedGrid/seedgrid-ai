@@ -1,13 +1,14 @@
 ---
 tags: [seedgrid, extension, audit, quarkus, spis]
 fonte: java/seedgrid-quarkus-ext-audit
-analisado-em: 2026-10-27
+commit: 7ff44f3
+analisado-em: 2026-12-26
 gerado-por: leitura do código (interfaces `spis`), com exemplos escritos a mão
 ---
 
 # audit (Quarkus): SPIs
 
-Ver também [[SeedGrid/Extensions/audit/Visao-geral|Visão geral]]. _Fonte: código de `seedgrid-quarkus-ext-audit` (versão 2026.10.22, publicada no Maven Central)._
+Ver também [[SeedGrid/Extensions/audit/Visao-geral|Visão geral]]. _Fonte: código de `seedgrid-quarkus-ext-audit` (versão 2026.12.3, publicada no Nexus SeedGrid)._
 
 Cada SPI é um ponto de extensão. Para trocar o comportamento padrão, declare um bean CDI (`@ApplicationScoped`) que implemente a interface, **sem** `@Alternative` nem `@Priority`: a implementação padrão (`@DefaultBean`) cede. Uma SPI "sem padrão" precisa de uma implementação do host (ou de outro módulo) para o recurso funcionar. Os exemplos abaixo são **ilustrativos** e omitem os imports; tipos marcados como "do seu produto" (por exemplo `AdminAuditService`, `TenantContext`) não existem na extension.
 

@@ -2,8 +2,8 @@
 tags: [seedgrid, extension, audit, enum]
 fonte: java/seedgrid-quarkus-ext-audit
 branch: main
-commit: 632e6f4
-analisado-em: 2026-11-11
+commit: 7ff44f3
+analisado-em: 2026-12-26
 ---
 
 # SeedGrid Audit — Enums
@@ -24,8 +24,8 @@ FQN: `br.com.seedgrid.audit.core.enums.AuditOperationEnum`. Sem campos, construt
 | Valor | Significado | Efeito / onde é tratado | Observações |
 |---|---|---|---|
 | `CREATE` | Criação de entidade | `AuditInterceptor#around`: captura só o estado **depois** (`afterState`), a partir do retorno ou de um novo lookup. **Confirmado** | — |
-| `UPDATE` | Alteração de entidade | Captura **antes** (lookup antes de `proceed()`) e **depois**. **Confirmado** | — |
-| `DELETE` | Exclusão de entidade | Captura só o estado **antes**. **Confirmado** | — |
+| `UPDATE` | Alteração de entidade | Captura **antes** e **depois**. Desde a 2026.12.2 o "antes" é o que o **banco** tinha ao gravar (lido sob `FOR UPDATE` no flush; leitura prévia antes de `proceed()` como plano B). **Confirmado** | Ver [[SeedGrid/Extensions/audit/Visao-geral\|Visão geral]] |
+| `DELETE` | Exclusão de entidade | Captura só o estado **antes**, com o mesmo contrato do `UPDATE` (o do banco ao gravar, desde a 2026.12.2). **Confirmado** | Desde a 2026.12.3, `DELETE`/`UPDATE` em massa e `StatelessSession` gravam `beforeState` nulo com o metadado `beforeUnavailable=true` |
 | `READ` | Leitura/consulta | Nenhum tratamento específico: registra o evento sem before/after. **Confirmado** | — |
 | `OTHER` | Operação genérica | Igual a `READ` (sem before/after). É o **padrão** de `@SgAudit(operation)`. **Confirmado** | — |
 
