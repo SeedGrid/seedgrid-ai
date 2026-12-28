@@ -4,6 +4,9 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
+### Alterado
+- **Flutter `SgAvatar`: `semanticLabel` renomeada para `ariaLabel` (breaking, sem apelido).** A prop passa a ter o nome do React (no React a prop pública é o atributo `aria-label`). Vale a partir da `main` (adf9314) do repositório Flutter, consumido por git, sem número de versão pub. `SgBadge.semanticLabel` já havia sido renomeada antes e não muda. Atualizados `feedback-e-exibicao/API.md` e `Visao-geral.md`.
+
 ### Corrigido
 - **`branch-status.test.ts` não trava mais sem dizer o comando**: os ajudantes de `git` do teste ganham timeout (120 s por `git`, 180 s para o `node branch-status.mjs`) e a falha cita o comando e a pasta. O script da skill `sg-branch-status` não muda.
 

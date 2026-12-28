@@ -44,7 +44,7 @@ Representacao visual compacta de pessoa, usuario ou entidade por imagem, iniciai
 | `onImageError` | `void Function(Object error)?` | — | não | React | Chamado quando a imagem falha ao carregar (o avatar cai no icone/label/fallback). Tipo no React: `((event: React.SyntheticEvent<HTMLImageElement, Event>) => void)`. |
 | `onClick` | `VoidCallback?` | — | não | Flutter | Com `onClick` o avatar e interativo (focavel, cursor de mao), como no React. |
 | `title` | `String?` | — | não | Flutter | — |
-| `semanticLabel` | `String?` | — | não | Flutter | `aria-label` no React. |
+| `ariaLabel` | `String?` | — | não | Flutter | `aria-label` no React, com o mesmo nome em camelCase (`Semantics.label`). Era `semanticLabel`: **removido sem apelido** (breaking; a partir da `main` do repositório Flutter, consumido por git, sem número de versão pub). |
 | `imageProvider` | `ImageProvider?` | — | não | Flutter | Imagem pronta (ex.: `AssetImage`); tem precedencia sobre [src]. |
 | `enabled` | `bool` | `true` | não | React | Com `false` o avatar fica com opacidade reduzida e não recebe foco nem toque. |
 
@@ -56,7 +56,7 @@ Fonte: `docs/PARIDADE.md` (texto reescrito) e, quando indicado, o código.
 
 - **Sem diferenças registradas** na tabela de paridade para este componente.
 - `imageClassName` é aceito e ignorado (sem `className` no Dart; ADR 50), como informa o comentário da prop em `commons/sg_avatar.dart`.
-- Extras do Flutter: `onClick`, `title`, `semanticLabel` e `imageProvider` (imagem pronta, como `AssetImage`, com precedência sobre `src`).
+- Extras do Flutter: `onClick`, `title`, `ariaLabel` e `imageProvider` (imagem pronta, como `AssetImage`, com precedência sobre `src`).
 
 ### Ação ao abrir, por tipo (P186)
 
@@ -130,7 +130,7 @@ class _BackupNotificationActionsState extends State<BackupNotificationActions> {
 **Controller, formulário e estado**: sem controller e sem ligação com `SgForm`. O estado interno é só `_imageFailed` e o foco visual.
 
 **Acessibilidade** (Confirmado)
-- `Semantics(label, button: interactive, enabled, image: showImage)`. O rótulo é `semanticLabel`, senão o texto de `label` quando `label` é um `Text`, senão `alt`, senão o texto i18n `components.avatar.defaultAlt`.
+- `Semantics(label, button: interactive, enabled, image: showImage)`. O rótulo é `ariaLabel`, senão o texto de `label` quando `label` é um `Text`, senão `alt`, senão o texto i18n `components.avatar.defaultAlt`.
 - `title` vira `Tooltip`. Com `onClick`, o foco por teclado desenha um anel (`BoxShadow` na cor `ring`).
 
 ## SgAvatarGroup
@@ -174,7 +174,7 @@ Fonte: `docs/PARIDADE.md` (texto reescrito) e, quando indicado, o código.
 
 **Controller, formulário e estado**: `StatelessWidget`, sem controller. Mostra os `max` primeiros; `total` (se maior que `children.length`) entra no cálculo do contador. A sobreposição usa um `RenderBox` próprio (`_OverlapRow`), pois `Row` não aceita margem negativa.
 
-**Acessibilidade**: Nenhum `Semantics` explícito encontrado em `commons/sg_avatar.dart (SgAvatarGroup)`; não confirmado se o widget Material interno já expõe a semântica. Cada `SgAvatar` filho e o avatar de overflow expõem a própria `Semantics` (ver `SgAvatar`); o avatar de overflow é criado sem `semanticLabel` (Inferência a partir do código), então seu rótulo cai no texto i18n padrão de `SgAvatar`.
+**Acessibilidade**: Nenhum `Semantics` explícito encontrado em `commons/sg_avatar.dart (SgAvatarGroup)`; não confirmado se o widget Material interno já expõe a semântica. Cada `SgAvatar` filho e o avatar de overflow expõem a própria `Semantics` (ver `SgAvatar`); o avatar de overflow é criado sem `ariaLabel` (Inferência a partir do código), então seu rótulo cai no texto i18n padrão de `SgAvatar`.
 
 ## SgBadge
 

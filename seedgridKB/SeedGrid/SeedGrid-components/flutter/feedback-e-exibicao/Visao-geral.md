@@ -47,7 +47,7 @@ analisado-em: 2026-11-07
 
 - A API imperativa tem os mesmos nomes (`toast`, `sgWhistle`, `dismissSgToast`, `subscribeSgToasts`, `dismissSgWhistle`, `subscribeSgWhistles`); as opções são objetos Dart (`SgToastOptions`, `SgWhistleOptions`) e `default` vira `defaultValue`.
 - `SgToaster` não é `position: fixed`: preenche o pai limitado (`Stack`) ou desenha no `Overlay` quando o pai é ilimitado (`Column`, `ListView`). `SgWhistler` fica no fluxo do layout, como no React.
-- `SgAvatar`: `aria-label` vira `semanticLabel`; `SgBadge`: `aria-label` vira `ariaLabel` (era `semanticLabel`, removido sem apelido) e ganhou `count`; `SgBadgeOverlay` usa `child` no lugar de `children`; `className`/`style` não existem.
+- `SgAvatar`: `aria-label` vira `ariaLabel` (era `semanticLabel`, removido sem apelido); `SgBadge`: `aria-label` vira `ariaLabel` (era `semanticLabel`, removido sem apelido) e ganhou `count`; `SgBadgeOverlay` usa `child` no lugar de `children`; `className`/`style` não existem.
 - O placar de paridade do grupo é 10 de 10 portados. `SgNotificationBell` deixou de ser `parcial` em 2026-11-18 (P173.F1.T1); as diferenças que ficaram são exceções de plataforma: `apiUrl` e `tokenEndpoint` precisam ser absolutos, o painel vira folha de baixo abaixo de 600 px, o toque do tipo e o `onOpen` ficam no `SgNotificationTypeConfig` e não há `className`/`style`. Detalhes e decisões gerais: [[SeedGrid/SeedGrid-components/flutter/Divergencias|Divergências]] e [[SeedGrid/SeedGrid-components/flutter/Traducao-React-para-Dart|Tradução]].
 
 ## Símbolos do React do mesmo grupo sem componente equivalente
