@@ -4,6 +4,9 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
+### Alterado
+- **Pins das extensions levados às versões finais da cascata do P211 (audit 2026.12.3).** Boilerplates (`backend/pom.xml`): `login-tenancy` 2026.12.1 → 2026.12.3 (b2b e b2c), `subdomain-tenancy` 2026.12.1 → 2026.12.3, `security-social` (b2c) 2026.12.1 → 2026.12.5; modular: `security` 2026.12.1 → 2026.12.4, `audit` 2026.12.0 → 2026.12.3, `user-notifications` 2026.12.0 → 2026.12.3. `matriz-produto.json`: `seedgrid-apikeys` 2026.12.1 → 2026.12.5. Nenhum pin do catálogo apontava para versão queimada; os modelos de tenancy 2026.12.1 puxavam a audit queimada pelo BOM. Não fixar audit 2026.12.1 e 2026.12.2 nem backup 2026.12.4.
+
 ## [0.11.0] — 2026-12-28
 
 ### Adicionado
