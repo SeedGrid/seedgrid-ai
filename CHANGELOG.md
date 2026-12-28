@@ -4,6 +4,8 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
+## [0.11.0] — 2026-12-28
+
 ### Adicionado
 - **`sg-review` confere o campo SeedGrid sem formulário (pedido do dono em 2026-12-19).** Nova busca mecânica: Flutter, arquivo `.dart` com `SgInputCPF`, `SgInputCNPJ`, `SgInputCPFCNPJ`, `SgInputPhone`, `SgInputPostalCode` ou `SgInputEmail` sem `SgForm`/`handleSubmit` é reportado como `FE-52`; React, validação própria de dígito verificador de CPF/CNPJ fora do componente é reportada como `FE-28`. Sem id novo nesta busca (usa `FE-28` e `FE-52`); trata showcase e testes como falso positivo.
 - **Regra `FE-59` (id novo, P210): componente novo nasce com papéis ARIA, teclado e teste de ARIA.** Vale para o componente local que o produto cria quando não existe um SeedGrid equivalente (FE-02, HO-10). `frontend-seedgrid.md` (linha 10) passa a dizer "`FE-55` a `FE-59`" nas regras comuns a React e Flutter.
