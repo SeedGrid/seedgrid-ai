@@ -110,6 +110,22 @@ export async function levantarReferencias(sourceDir: string, base: string): Prom
   } catch {
     // sem catálogo: só os boilerplates
   }
+  // A matriz do sg-new-product fixa versão literal em `pom_adicionar` ("br.com.seedgrid:artifact:versao"), por exemplo o seedgrid-apikeys
+  // do modelo modular: sem ler a matriz, o update não subia esse pin (lacuna da 0.11.1). Mesma regra do check-catalogo-pins.
+  try {
+    const matriz = JSON.parse(await readFile(path.join(raiz, 'skills', 'sg-new-product', 'data', 'matriz-produto.json'), 'utf8')) as unknown;
+    const re = new RegExp(`^br\\.com\\.seedgrid:([\\w-]+):(${VERSAO})$`);
+    const visita = (o: unknown): void => {
+      if (typeof o === 'string') {
+        const m = o.match(re);
+        if (m) maior(ref.artefatos, m[1]!, m[2]!);
+      } else if (Array.isArray(o)) o.forEach(visita);
+      else if (o && typeof o === 'object') Object.values(o).forEach(visita);
+    };
+    visita(matriz);
+  } catch {
+    // sem matriz: só boilerplates e catálogo
+  }
   return ref;
 }
 
