@@ -14,6 +14,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { agruparEnv } from './agrupar-env.mjs';
 import { carregar } from './matriz.mjs';
 import { hashArquivo, scaffold } from './scaffold-produto.mjs';
 import { sincronizarDecisoes } from './spec-produto.mjs';
@@ -116,7 +117,9 @@ function aplicarEnv(destino, itens) {
     }
     while (linhas.length && linhas.at(-1) === '') linhas.pop();
     if (novas.length) linhas.push('', MARCA_RECONF, ...novas);
-    writeFileSync(p, linhas.join(fim) + fim);
+    const novoTexto = linhas.join(fim) + fim;
+    // so o backend/dev.env e organizado por bloco (os demais .env sao de outra forma); a variavel nova cai no bloco da sua extension
+    writeFileSync(p, rel === 'backend/dev.env' ? agruparEnv(novoTexto).texto : novoTexto);
   }
 }
 

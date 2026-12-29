@@ -256,6 +256,17 @@
       "correcao": "Use rgb(var(--sg-surface|--sg-text|--sg-border|--sg-muted)).",
       "nota": "SeedGrid/SeedGrid-components/pacotes/fe-theme.md",
       "check": { "script": "check-padroes-tela", "regras": ["token-de-tema-inexistente"] }
+    },
+    {
+      "id": "BE-80",
+      "titulo": "Mailer da security sem mapeamento, com prefixo SEEDGRID_ e dev.env agrupado por bloco",
+      "versao": "0.11.3",
+      "tema": "Back-end",
+      "significado": "A extension security lê SEEDGRID_SECURITY_MAILER_* direto do ambiente. O produto não mapeia seedgrid.security.mailer.* no application.properties nem usa SECURITY_MAILER_* sem o prefixo (o nome curto faz o e-mail de cadastro e de recuperação de senha cair no padrão e falhar). O dev.env não repete chave (a última vence e esconde o valor certo; causou o erro 535 no cadastro do odontocloud) e agrupa as variáveis de mailer de cada extension no bloco comentado dela.",
+      "exemplo": "application.properties com seedgrid.security.mailer.host=${SECURITY_MAILER_HOST:localhost}; dev.env com SECURITY_MAILER_PASSWORD=...; ou SEEDGRID_SECURITY_MAILER_PASSWORD definida duas vezes, em linhas distantes, com valores diferentes.",
+      "correcao": "Apague as linhas seedgrid.security.mailer.* do application.properties, renomeie SECURITY_MAILER_* para SEEDGRID_SECURITY_MAILER_* (dev.env, dev.env.example, run.sh, docs, workflows e os segredos do deploy) e rode node .ai/skills/sg-new-product/scripts/agrupar-env.mjs backend/dev.env (e o dev.env.example) para agrupar por bloco e reportar chave duplicada.",
+      "nota": "SeedGrid/Toolkit/rules/backend-seedgrid.md",
+      "check": { "script": "check-mailer-env", "regras": ["mailer-security-mapeado", "mailer-security-sem-prefixo", "env-chave-duplicada", "mailer-fora-do-bloco"] }
     }
   ]
 }

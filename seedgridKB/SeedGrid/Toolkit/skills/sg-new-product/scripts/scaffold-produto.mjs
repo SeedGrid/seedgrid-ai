@@ -9,6 +9,7 @@ import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { agruparEnv } from './agrupar-env.mjs';
 import { carregar, resolver, SEGREDO } from './matriz.mjs';
 import { removerModulosFront, validarAlvos } from './modulos-front.mjs';
 import { comoRodarMd, lerPortas, quadro } from './portas.mjs';
@@ -217,7 +218,7 @@ export const AVISO_ENV = [
 ].join('\n');
 const ESEGREDO = /(KEY|SECRET|PASSWORD|PASSPHRASE|PRIVATE|TOKEN)/;
 const AVISO_CHAVE = '# SO PARA TESTE: nao use em producao (veja docs/publicar-em-producao.md)';
-function montarEnv(base, env, remover) {
+function montarEnv(base, env, remover, exemplo = false) {
   const linhas = norm(base).split('\n');
   const aplicadas = new Set();
   const saida = [];
@@ -239,7 +240,9 @@ function montarEnv(base, env, remover) {
     for (const k of novas) { if (ESEGREDO.test(k)) saida.push(AVISO_CHAVE); saida.push(`${k}=${env.get(k)}`); }
   }
   const corpo = saida.join('\n') + '\n';
-  return corpo.includes('NUNCA USE ESTES VALORES EM PRODUCAO') ? corpo : AVISO_ENV + corpo;
+  const comAviso = corpo.includes('NUNCA USE ESTES VALORES EM PRODUCAO') ? corpo : AVISO_ENV + corpo;
+  // um bloco comentado por extension/finalidade; nunca a secao "Adicionado pelo sg-new-product" nem chave duplicada
+  return agruparEnv(comAviso, { exemplo }).texto;
 }
 
 // ---------- compose ----------
@@ -440,7 +443,7 @@ async function scaffoldInterno({ respostas, destino, boilerplates, dataDir, seme
   const baseEnv = origem && existsSync(join(origem, 'backend/dev.env.example')) ? readFileSync(join(origem, 'backend/dev.env.example'), 'utf8') : '# Variaveis de ambiente do backend (copie para dev.env; nao versionado)\n';
   const rem = r.remover;
   gravar(destino, 'backend/dev.env', montarEnv(baseEnv, envFinal, rem), criados);
-  gravar(destino, 'backend/dev.env.example', montarEnv(baseEnv, envExemplo, rem), criados);
+  gravar(destino, 'backend/dev.env.example', montarEnv(baseEnv, envExemplo, rem, true), criados);
 
   // 4. chaves do JWT em arquivo (mesmo par do dev.env)
   if ([...r.env.values()].some((v) => String(v).includes('${segredo:JWT_PRIVATE}')) && origem) {

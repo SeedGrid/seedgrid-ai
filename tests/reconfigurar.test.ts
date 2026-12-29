@@ -95,10 +95,10 @@ test('arquivo editado pelo dev e conflito: fica como esta e e avisado', async ()
 test('variavel de ambiente alterada pelo dev e preservada; as outras seguem a matriz', async () => {
   const produto = await criar(B2B);
   const dev = join(produto, 'backend/dev.env');
-  writeFileSync(dev, readFileSync(dev, 'utf8').replace(/^SECURITY_MAILER_HOST=.*$/m, 'SECURITY_MAILER_HOST=smtp.meu-servidor.com'));
+  writeFileSync(dev, readFileSync(dev, 'utf8').replace(/^SEEDGRID_SECURITY_MAILER_HOST=.*$/m, 'SEEDGRID_SECURITY_MAILER_HOST=smtp.meu-servidor.com'));
   const r = await reconfigurar({ respostas: COM_SELF_ENTER, destino: produto, boilerplates: BOILERPLATES, aplicar: true });
   assert.ok(r.ok);
-  assert.equal(env(produto).SECURITY_MAILER_HOST, 'smtp.meu-servidor.com');
+  assert.equal(env(produto).SEEDGRID_SECURITY_MAILER_HOST, 'smtp.meu-servidor.com');
   assert.equal(env(produto).SEEDGRID_SECURITY_SELF_ENTER_ENABLED, 'true');
 });
 

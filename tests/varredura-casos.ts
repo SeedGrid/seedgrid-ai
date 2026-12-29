@@ -74,6 +74,22 @@ export const CASOS: Record<string, { ruim: Tree; bom: Tree }> = {
     ruim: { 'frontend/app/security/users/user_edit/page.tsx': '<SgButton\n  label="Salvar"\n  enabled={!submitting}\n  onClick={() => submitUser()}\n/>' },
     bom: { 'frontend/app/security/users/user_edit/page.tsx': '<SgButton\n  label="Salvar"\n  enabled={saveReady}\n  onClick={() => submitUser()}\n/>' },
   },
+  'mailer-security-mapeado': {
+    ruim: { 'backend/src/main/resources/application.properties': 'seedgrid.security.mailer.host=${SEEDGRID_SECURITY_MAILER_HOST:localhost}\n' },
+    bom: { 'backend/src/main/resources/application.properties': 'quarkus.http.port=8080\n' },
+  },
+  'mailer-security-sem-prefixo': {
+    ruim: { 'backend/dev.env.example': '# ===== E-mail (security) =====\nSECURITY_MAILER_HOST=localhost\n' },
+    bom: { 'backend/dev.env.example': '# ===== E-mail (security) =====\nSEEDGRID_SECURITY_MAILER_HOST=localhost\n' },
+  },
+  'env-chave-duplicada': {
+    ruim: { 'backend/dev.env': '# ===== E-mail (security) =====\nSEEDGRID_SECURITY_MAILER_PASSWORD=a\n# ===== Outras =====\nSEEDGRID_SECURITY_MAILER_PASSWORD=b\n' },
+    bom: { 'backend/dev.env': '# ===== E-mail (security) =====\nSEEDGRID_SECURITY_MAILER_PASSWORD=a\n' },
+  },
+  'mailer-fora-do-bloco': {
+    ruim: { 'backend/dev.env': '# ===== E-mail do backup (backup) =====\nSEEDGRID_BACKUP_MAILER_HOST=h\nSEEDGRID_SECURITY_MAILER_HOST=h\n' },
+    bom: { 'backend/dev.env': '# ===== E-mail do backup (backup) =====\nSEEDGRID_BACKUP_MAILER_HOST=h\n\n# ===== E-mail (security) =====\nSEEDGRID_SECURITY_MAILER_HOST=h\n' },
+  },
   'sg-disabled': {
     ruim: { 'frontend/app/a/page.tsx': '<SgButton disabled={salvando} />' },
     bom: { 'frontend/app/a/page.tsx': '<SgButton enabled={!salvando} />' },

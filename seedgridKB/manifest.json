@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "contentVersion": "0.11.2",
+  "contentVersion": "0.11.3",
   "toolkitBase": "SeedGrid/Toolkit",
   "components": [
     {
@@ -272,6 +272,7 @@
         "scripts/plano-correcao.mjs",
         "scripts/checks/check-padroes-tela.mjs",
         "scripts/checks/check-sg-enabled.mjs",
+        "scripts/checks/check-mailer-env.mjs",
         "data/regras-por-versao.json"
       ]
     },
@@ -299,6 +300,7 @@
         "scripts/hosts.mjs",
         "scripts/linha-do-tempo.mjs",
         "scripts/matriz.mjs",
+        "scripts/agrupar-env.mjs",
         "scripts/medicao.mjs",
         "scripts/doc-publicacao.mjs",
         "scripts/mockoon.mjs",

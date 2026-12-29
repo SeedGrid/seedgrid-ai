@@ -32,13 +32,13 @@ Abra a interface do Mailpit no navegador:
 O `dev.env` que a skill `sg-new-product` gera já faz isso. Para o login-tenancy:
 
 ```properties
-# backend/dev.env (login-tenancy): o boilerplate lê SECURITY_MAILER_* e repassa para seedgrid.security.mailer.*
-SECURITY_MAILER_FROM=Meu Produto <security@eu-dev.com.br>
-SECURITY_MAILER_HOST=localhost
-SECURITY_MAILER_PORT=1025
-SECURITY_MAILER_START_TLS=DISABLED
-SECURITY_MAILER_USERNAME=security@eu-dev.com.br
-SECURITY_MAILER_PASSWORD=<qualquer valor; o Mailpit não confere>
+# backend/dev.env (login-tenancy): a extension security lê SEEDGRID_SECURITY_MAILER_* direto do ambiente (nada a mapear no application.properties)
+SEEDGRID_SECURITY_MAILER_FROM=Meu Produto <security@eu-dev.com.br>
+SEEDGRID_SECURITY_MAILER_HOST=localhost
+SEEDGRID_SECURITY_MAILER_PORT=1025
+SEEDGRID_SECURITY_MAILER_START_TLS=DISABLED
+SEEDGRID_SECURITY_MAILER_USERNAME=security@eu-dev.com.br
+SEEDGRID_SECURITY_MAILER_PASSWORD=<qualquer valor; o Mailpit não confere>
 ```
 
 No subdomain-tenancy a porta é `1026`. O produto tem até **três mailers nomeados**, cada um com o seu bloco; o e-mail só sai pelo mailer que a extension usa:
@@ -161,7 +161,7 @@ class EmailRealTest {
 |---|---|---|
 | Erro `Connection refused ... localhost/127.0.0.1:1026` (ou `:1025`) ao enviar | Porta errada para o modelo (1025 é login-tenancy, 1026 é subdomain-tenancy) ou container parado | `podman ps` / `docker ps` mostra `mailpit`? A porta do `dev.env` é a do compose? (os dois casos foram executados e dão a mesma mensagem) |
 | Nenhum erro, mas a caixa fica vazia | `quarkus.mailer."security".mock=true` ligado em algum `application.properties` (de teste ou de perfil) | Procure `mock=true`. No teste, force `mock=false` (seção acima) |
-| `STARTTLS required but not supported by server` | `START_TLS` ficou no padrão `REQUIRED` | `SECURITY_MAILER_START_TLS=DISABLED` (e o equivalente do subdomain-tenancy/backup) |
+| `STARTTLS required but not supported by server` | `START_TLS` ficou no padrão `REQUIRED` | `SEEDGRID_SECURITY_MAILER_START_TLS=DISABLED` (e o equivalente do subdomain-tenancy/backup) |
 | Chega e-mail de um fluxo e não de outro | Mailer nomeado diferente: security, subdomaintenancy e backup têm blocos separados | Confira o bloco do mailer da extension que envia (tabela acima). O que acontece com um mailer nomeado sem `host` configurado: **[não verificado]** |
 | Enviou, mas a interface não mostra | Interface errada (8025 x 8026) ou caixa esvaziada por um teste que chamou `DELETE` | Abra a porta do seu modelo; `curl http://127.0.0.1:<porta>/api/v1/info` mostra `Messages` e `SMTPAccepted` |
 | A aplicação lança erro ao enviar | A falha vira log e **também** um evento `platform.email-delivery-failed` pelo `seedgrid-notification-api` (destinatário mascarado, um alerta por janela de `PT15M`, ajustável em `seedgrid.app.email-alert.window`); depois a exceção sobe | **Confirmado** em `DefaultEmailService` e `EmailDeliveryAlertService`. O alerta só sai de verdade se o motor `seedgrid-notification` estiver no produto |

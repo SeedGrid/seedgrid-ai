@@ -53,13 +53,13 @@
       "SEEDGRID_SECURITY_JWT_PUBLIC_KEY_BASE64": "${segredo:JWT_PUBLIC}",
       "MP_JWT_VERIFY_PUBLICKEY": "${segredo:JWT_PUBLIC}",
       "SEEDGRID_SECURITY_ENCRYPTION_KEY": "${segredo:ENCRYPTION_KEY}",
-      "SECURITY_MAILER_FROM": "{{nome}} <security@eu-dev.com.br>",
+      "SEEDGRID_SECURITY_MAILER_FROM": "{{nome}} <security@eu-dev.com.br>",
       "SEEDGRID_SECURITY_2F_TOTP_ISSUER": "{{appName}}",
-      "SECURITY_MAILER_HOST": "localhost",
-      "SECURITY_MAILER_PORT": "{{portaSmtp}}",
-      "SECURITY_MAILER_START_TLS": "DISABLED",
-      "SECURITY_MAILER_USERNAME": "security@eu-dev.com.br",
-      "SECURITY_MAILER_PASSWORD": "${segredo:SMTP_DEV}"
+      "SEEDGRID_SECURITY_MAILER_HOST": "localhost",
+      "SEEDGRID_SECURITY_MAILER_PORT": "{{portaSmtp}}",
+      "SEEDGRID_SECURITY_MAILER_START_TLS": "DISABLED",
+      "SEEDGRID_SECURITY_MAILER_USERNAME": "security@eu-dev.com.br",
+      "SEEDGRID_SECURITY_MAILER_PASSWORD": "${segredo:SMTP_DEV}"
     },
     "privacy": {
       "SEEDGRID_PRIVACY_ENCRYPTION_ENABLED": "true",

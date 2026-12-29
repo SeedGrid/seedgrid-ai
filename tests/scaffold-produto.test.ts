@@ -365,6 +365,46 @@ test('compose e workflow validos: variaveis do compose definidas no .env; docker
   if (docker.status === 0) execFileSync('docker', ['compose', '--env-file', join(destino, '.env'), '-f', join(destino, 'docker-compose.yml'), 'config', '-q']);
 });
 
+const { problemasDoEnv, agruparEnv } = (await import(pathToFileURL(join(SKILL, 'scripts/agrupar-env.mjs')).href)) as {
+  agruparEnv: (t: string, o?: { exemplo?: boolean }) => { texto: string };
+  problemasDoEnv: (t: string) => { duplicadas: string[]; foraDeBloco: string[]; producao: string[] };
+};
+
+test('agrupar-env: no dev.env real os comentarios e "# NOME=valor" ficam intactos; so o .example e filtrado de producao', () => {
+  const base = '# ===== Outras =====\nSEEDGRID_Z=0\n# SEEDGRID_X=abc\n# lembrete: em producao troque isto (openssl rand)\nSEEDGRID_Y=1\n';
+  const real = agruparEnv(base).texto;
+  assert.ok(real.includes('# SEEDGRID_X=abc'), 'variavel comentada do dev preservada');
+  assert.ok(real.includes('# lembrete: em producao troque isto (openssl rand)'), 'comentario do dev preservado');
+  const ex = agruparEnv(base, { exemplo: true }).texto;
+  assert.ok(!ex.includes('abc') && !/producao|openssl/.test(ex), 'o .example perde valor e instrucao de producao');
+  assert.ok(ex.includes('# SEEDGRID_X=\n') && ex.includes('SEEDGRID_Y=1'), 'o .example mantem "# NOME=" e as variaveis');
+});
+
+test('guardiao: dev.env e dev.env.example saem agrupados por bloco comentado, sem chave duplicada e sem a secao "Adicionado pelo sg-new-product"', async () => {
+  for (const modelo of [B2B, { ...B2B, modelo: 'login-tenancy-b2c' }, SUB, MODULAR]) {
+    const { destino } = await gerar(modelo);
+    for (const arq of ['backend/dev.env', 'backend/dev.env.example']) {
+      const txt = ler(destino, arq);
+      const p = problemasDoEnv(txt);
+      assert.deepEqual(p.duplicadas, [], `${modelo.modelo} ${arq}: chave duplicada`);
+      assert.deepEqual(p.foraDeBloco, [], `${modelo.modelo} ${arq}: variavel fora de bloco`);
+      assert.doesNotMatch(txt, /Adicionado pel/, `${modelo.modelo} ${arq}`);
+      if (arq.endsWith('.example')) assert.deepEqual(p.producao, [], `${modelo.modelo} ${arq}: instrucao, comando ou variavel de producao (openssl, Producao:, Stripe live...) no exemplo`);
+      assert.match(txt, /^# ===== .* =====$/m);
+    }
+  }
+});
+
+test('guardiao: produto gerado nao mapeia seedgrid.security.mailer.* nem usa SECURITY_MAILER_ sem o prefixo SEEDGRID_ (a extension le SEEDGRID_SECURITY_MAILER_* direto)', async () => {
+  for (const modelo of [B2B, SUB]) {
+    const { destino } = await gerar(modelo);
+    assert.doesNotMatch(ler(destino, 'backend/src/main/resources/application.properties'), /^seedgrid\.security\.mailer\./m);
+    for (const arq of ['backend/dev.env', 'backend/dev.env.example', 'backend/run.sh', 'README.md', 'docs/publicar-em-producao.md']) {
+      if (existsSync(join(destino, arq))) assert.doesNotMatch(ler(destino, arq), /(?<![A-Z_])SECURITY_MAILER_/, arq);
+    }
+  }
+});
+
 test('e-mail de desenvolvimento: Mailpit local no compose, sem autenticacao, remetentes por extension no dev.env', async () => {
   const b2b = await gerar(B2B);
   const compose = ler(b2b.destino, 'docker-compose.yml');
@@ -372,14 +412,14 @@ test('e-mail de desenvolvimento: Mailpit local no compose, sem autenticacao, rem
   assert.doesNotMatch(compose, /mailhog/i);
   assert.match(compose, /:8025"/);
   const e = env(ler(b2b.destino, 'backend/dev.env'));
-  assert.equal(e.SECURITY_MAILER_HOST, 'localhost');
-  assert.match(e.SECURITY_MAILER_FROM!, /<security@eu-dev\.com\.br>$/);
+  assert.equal(e.SEEDGRID_SECURITY_MAILER_HOST, 'localhost');
+  assert.match(e.SEEDGRID_SECURITY_MAILER_FROM!, /<security@eu-dev\.com\.br>$/);
   assert.match(e.SEEDGRID_BACKUP_MAILER_FROM!, /<backup@eu-dev\.com\.br>$/);
-  assert.equal(e.SECURITY_MAILER_USERNAME, 'security@eu-dev.com.br');
-  assert.equal(e.SECURITY_MAILER_PASSWORD, '12345678');
+  assert.equal(e.SEEDGRID_SECURITY_MAILER_USERNAME, 'security@eu-dev.com.br');
+  assert.equal(e.SEEDGRID_SECURITY_MAILER_PASSWORD, '12345678');
   assert.equal(e.SEEDGRID_BACKUP_MAILER_PASSWORD, '12345678');
   assert.match(compose, /MP_SMTP_AUTH_ACCEPT_ANY: "1"/);
-  assert.equal(env(ler(b2b.destino, 'backend/dev.env.example')).SECURITY_MAILER_PASSWORD, 'change-me');
+  assert.equal(env(ler(b2b.destino, 'backend/dev.env.example')).SEEDGRID_SECURITY_MAILER_PASSWORD, 'change-me');
   const sub = await gerar(SUB);
   assert.match(env(ler(sub.destino, 'backend/dev.env')).SEEDGRID_SUBDOMAIN_TENANCY_MAILER_FROM!, /<subdomain\.tenancy@eu-dev\.com\.br>$/);
   assert.match(ler(sub.destino, 'docker-compose.yml'), /:8026:8025"/);

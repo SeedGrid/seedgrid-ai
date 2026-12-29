@@ -2,7 +2,7 @@
 
 # Carrega variaveis de ambiente de dev.env e, DEPOIS, de .env (que vence).
 #
-# `export $(... | xargs)` quebra em qualquer valor com espaco (ex.: SECURITY_MAILER_FROM
+# `export $(... | xargs)` quebra em qualquer valor com espaco (ex.: SEEDGRID_SECURITY_MAILER_FROM
 # "SeedGrid App <...>") — por isso a leitura e' linha a linha, sem word-split via xargs.
 #
 # dev.env  = SEU arquivo local, gitignored. Nasce de `cp dev.env.example dev.env`.

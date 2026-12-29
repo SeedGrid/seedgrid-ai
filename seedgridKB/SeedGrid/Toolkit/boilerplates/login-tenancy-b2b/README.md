@@ -261,12 +261,12 @@ echo "SEEDGRID_SECURITY_JWT_PUBLIC_KEY_BASE64=$(openssl pkey -in private.pem -pu
 
 | Variável | O que é |
 |---|---|
-| `SECURITY_MAILER_FROM` | Remetente. Em produção precisa ser a conta autenticada / domínio verificado, ou o provedor recusa. |
-| `SECURITY_MAILER_HOST` | Host do servidor SMTP. |
-| `SECURITY_MAILER_PORT` | Porta SMTP (587 com STARTTLS; 1025 num Mailpit local). |
-| `SECURITY_MAILER_START_TLS` | `REQUIRED` em produção, `DISABLED` num Mailpit local. |
-| `SECURITY_MAILER_USERNAME` | Usuário SMTP. Em ZeptoMail/SendGrid costuma ser um literal (`emailapikey`). |
-| `SECURITY_MAILER_PASSWORD` | Senha ou API key do SMTP. **Segredo.** |
+| `SEEDGRID_SECURITY_MAILER_FROM` | Remetente. Em produção precisa ser a conta autenticada / domínio verificado, ou o provedor recusa. |
+| `SEEDGRID_SECURITY_MAILER_HOST` | Host do servidor SMTP. |
+| `SEEDGRID_SECURITY_MAILER_PORT` | Porta SMTP (587 com STARTTLS; 1025 num Mailpit local). |
+| `SEEDGRID_SECURITY_MAILER_START_TLS` | `REQUIRED` em produção, `DISABLED` num Mailpit local. |
+| `SEEDGRID_SECURITY_MAILER_USERNAME` | Usuário SMTP. Em ZeptoMail/SendGrid costuma ser um literal (`emailapikey`). |
+| `SEEDGRID_SECURITY_MAILER_PASSWORD` | Senha ou API key do SMTP. **Segredo.** |
 
 > **Sem mailer configurado o e-mail só vai para o log** — e o signup "não chega" sem erro nenhum.
 > É por isso que existe o alerta interno de falha de envio (§4.13): os créditos do provedor

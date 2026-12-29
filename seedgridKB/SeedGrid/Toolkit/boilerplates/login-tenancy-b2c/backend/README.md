@@ -38,9 +38,9 @@ O `dev.env` **nao e versionado**. O que vai para o repositorio e o modelo `dev.e
 cp dev.env.example dev.env
 ```
 
-Se já possui `dev.env` ou `.env`, configure `SECURITY_MAILER_HOST=localhost`,
-`SECURITY_MAILER_PORT=1025`, `SECURITY_MAILER_START_TLS=DISABLED` e deixe
-`SECURITY_MAILER_USERNAME` e `SECURITY_MAILER_PASSWORD` vazios para usar o SMTP local.
+Se já possui `dev.env` ou `.env`, configure `SEEDGRID_SECURITY_MAILER_HOST=localhost`,
+`SEEDGRID_SECURITY_MAILER_PORT=1025`, `SEEDGRID_SECURITY_MAILER_START_TLS=DISABLED` e deixe
+`SEEDGRID_SECURITY_MAILER_USERNAME` e `SEEDGRID_SECURITY_MAILER_PASSWORD` vazios para usar o SMTP local.
 O `.env` sobrescreve `dev.env`; o Compose não lê esses arquivos do backend.
 
 Depois preencha tudo que estiver como `TROQUE-ME` ou `GERE-A-SUA` -- o comando que gera cada
