@@ -4,11 +4,17 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
-### Alterado
-- **Flutter `SgAvatar`: `semanticLabel` renomeada para `ariaLabel` (breaking, sem apelido).** A prop passa a ter o nome do React (no React a prop pública é o atributo `aria-label`). Vale a partir da `main` (adf9314) do repositório Flutter, consumido por git, sem número de versão pub. `SgBadge.semanticLabel` já havia sido renomeada antes e não muda. Atualizados `feedback-e-exibicao/API.md` e `Visao-geral.md`.
+## [0.11.2] — 2026-12-29
+
+> Release 0.11.2 (pós-P211). Correção do `seedgrid-ai update` e ajuste de KB; sem comando, flag nem regra nova (patch).
 
 ### Corrigido
+- **`seedgrid-ai update` sobe os pins literais da `matriz-produto.json`.** Antes só lia boilerplates e catálogo; o `seedgrid-apikeys` do produto `modular` antigo (2026.12.1) não subia. Agora o `update` lê também `pom_adicionar` ("br.com.seedgrid:artefato:versão") e leva o `seedgrid-apikeys` de 2026.12.1 para 2026.12.5; produto já na 2026.12.5 (ou mais novo) não muda, e nunca rebaixa. Pelo mesmo caminho, `cities` e os provedores `cache-redis`, `cache-valkey` e `cache-dragonfly` (2026.11.0) também passam a ser levados à versão da matriz quando o produto está atrás. Testes em `tests/update-pin-apikeys.test.ts` (caso e controle). Resolve a ressalva da 0.11.1.
 - **`branch-status.test.ts` não trava mais sem dizer o comando**: os ajudantes de `git` do teste ganham timeout (120 s por `git`, 180 s para o `node branch-status.mjs`) e a falha cita o comando e a pasta. O script da skill `sg-branch-status` não muda.
+
+### Alterado
+- **KB de host da `audit`** (`Extensions/audit/Visao-geral.md`): removidos os dois "a confirmar" de "Como sair da versão ruim" (o toolkit 0.11.1 com a audit 2026.12.3 já está publicado; produto novo vem certo; `update` sobe os pins) e a ressalva do `apikeys` do `modular` antigo agora diz que a 0.11.2 o sobe.
+- **Flutter `SgAvatar`: `semanticLabel` renomeada para `ariaLabel` (breaking, sem apelido).** A prop passa a ter o nome do React (no React a prop pública é o atributo `aria-label`). Vale a partir da `main` (adf9314) do repositório Flutter, consumido por git, sem número de versão pub. `SgBadge.semanticLabel` já havia sido renomeada antes e não muda. Atualizados `feedback-e-exibicao/API.md` e `Visao-geral.md`.
 
 ## [0.11.1] — 2026-12-28
 
