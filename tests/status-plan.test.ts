@@ -65,7 +65,13 @@ test('status-quadro: uma tabela por fase, contagem, status e impedimento pelo de
     assert.match(o, /\| FIM\.T2 \| Escolher o nome \| `\[\?\]` decisão do dono \|/);
     assert.match(o, /2 de 9 tarefas ✅ \(22%\); 1 em andamento; 4 abertas \(1 parciais, 1 aguardando "pode" do dono\); 1 adiada\(s\); 1 decisões do dono\./);
     assert.match(o, /Prontas para rodar .*: F1\.T2, F1\.T4\./);
-    assert.match(o, /## O que precisa do dono[\s\S]*- \*\*F0\.T2\*\*[\s\S]*- \*\*FIM\.T1\*\*[\s\S]*- \*\*FIM\.T2\*\* Escolher o nome: PERGUNTA AO DONO: qual nome\?/);
+    const dono = o.slice(o.indexOf('## O que precisa do dono'));
+    assert.match(dono, /### Perguntas abertas ao dono\n\n- \*\*FIM\.T2\*\* Escolher o nome: qual nome\?/);
+    assert.match(dono, /### Aguardando o seu "pode"\n\n- \*\*FIM\.T1\*\* Publicar: publicação/);
+    assert.doesNotMatch(dono, /### Ações manuais suas/); // bloco vazio é omitido
+    assert.ok(dono.indexOf('Perguntas abertas') < dono.indexOf('Aguardando o seu'));
+    assert.doesNotMatch(dono, /F0\.T2/); // adiada não entra em bloco nenhum
+    assert.doesNotMatch(dono, /F1\.T3/); // só espera outra tarefa
     assert.match(o, /só leu o texto do plano: não conferiu evidência/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -88,5 +94,45 @@ test('status-quadro: acha o plano pelo número em --dir e falha com mensagem cla
     const vazio = join(dir, 'vazio.md');
     writeFileSync(vazio, '# nada\n');
     assert.equal(rodar(vazio).status, 1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('status-quadro: bloco de ações manuais, ordem numérica das tarefas e corte sem parêntese aberto', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sg-status-plan-'));
+  try {
+    const longa = 'texto de apoio '.repeat(8) + '(detalhe que não cabe na nota e fica pendurado) fim';
+    const plano = `---
+numero: 8
+---
+# Plano B
+
+## Fase F1 — Ordem
+
+- [ ] **P8.F1.T10 Dez** (\`depende-de\`: nada; \`escreve\`: a)
+- [ ] **P8.F1.T2 Dois** (\`depende-de\`: nada; \`escreve\`: b)
+  - Pendencia: Motivo: ${longa}; Quem resolve: dono. Desde: 2026-12-01
+- [ ] **P8.F1.T1 Um** (\`depende-de\`: nada; \`escreve\`: c)
+- [ ] **P8.F1.T3 Teste no Claude.ai** (\`depende-de\`: nada; \`escreve\`: d)
+  - Pendencia: Motivo: depende de ação manual do dono; Quem resolve: dono. Desde: 2026-12-02
+- [>] **P8.F1.T4 Adiada** (\`depende-de\`: nada; \`escreve\`: e)
+  - Pendencia: PERGUNTA AO DONO: isto não deve aparecer. Quem resolve: dono.
+`;
+    const f = join(dir, 'P8-b.md');
+    writeFileSync(f, plano);
+    const r = rodar(f);
+    assert.equal(r.status, 0, r.stderr);
+    const o = r.stdout;
+    const ordem: number[] = ['F1.T1', 'F1.T2', 'F1.T3', 'F1.T4', 'F1.T10'].map((id) => o.indexOf(`| ${id} |`));
+    assert.ok(ordem.every((v, i) => v > 0 && (i === 0 || v > ordem[i - 1]!)), `ordem: ${ordem}`);
+    const dono = o.slice(o.indexOf('## O que precisa do dono'));
+    assert.match(dono, /### Ações manuais suas\n\n- \*\*F1\.T3\*\* Teste no Claude\.ai: depende de ação manual do dono/);
+    assert.doesNotMatch(dono, /### Perguntas abertas|### Aguardando/);
+    assert.doesNotMatch(dono, /não deve aparecer/);
+    // nota longa: cortada em fim de palavra, sem parêntese pendente
+    const linha = o.split('\n').find((l) => l.startsWith('| F1.T2 |')) ?? '';
+    const nota = /nota: (.*?) \(dono\)/.exec(linha)?.[1] ?? '';
+    assert.ok(nota.endsWith('…'), nota);
+    assert.equal((nota.match(/\(/g) ?? []).length, (nota.match(/\)/g) ?? []).length, nota);
+    assert.doesNotMatch(nota, /\s…$/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

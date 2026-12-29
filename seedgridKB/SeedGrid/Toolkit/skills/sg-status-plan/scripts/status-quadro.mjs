@@ -15,9 +15,26 @@ import { lerPendencia, lerPlano } from '../../sg-plan-goal/scripts/controle.mjs'
 const MAX_DESC = 90;
 const MAX_NOTA = 140;
 const RE_PODE = /s[óo] com (o |a )?["“”]?(pode|autoriza)|aguarda(ndo)? (o )?["“”]pode|com o ["“”]pode["“”] do dono/i;
-const RE_DONO = /PERGUNTA AO DONO|Quem resolve\s*:\s*(o )?dono/i;
+const RE_PERGUNTA = /PERGUNTA AO DONO/i;
+const RE_MANUAL = /a[çc][ãa]o manual do dono|teste real do dono/i;
+const MAX_PERGUNTA = 300;
 
-const corta = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+/** Corta em fim de palavra, sem deixar parêntese ou crase aberta, e acrescenta … quando cortou. */
+export function corta(s, n) {
+  if (s.length <= n) return s;
+  let c = s.slice(0, n - 1);
+  if (!/\s/.test(s[n - 1])) { const i = c.search(/\s\S*$/); if (i > 0) c = c.slice(0, i); }
+  c = c.trimEnd();
+  for (;;) {
+    const abre = c.split('(').length - c.split(')').length;
+    const crase = c.split('`').length - 1;
+    if (abre > 0) c = c.slice(0, c.lastIndexOf('(')).trimEnd();
+    else if (crase % 2) c = c.slice(0, c.lastIndexOf('`')).trimEnd();
+    else break;
+  }
+  return c.replace(/[\s,;:—–-]+$/, '') + '…';
+}
+const numTarefa = (id) => Number(/T(\d+)$/.exec(id)?.[1] ?? 0);
 const cel = (s) => String(s).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim();
 
 /** Todas as linhas `Pendencia...:` do corpo da tarefa que nao estao marcadas RESOLVIDA, ja lidas. */
@@ -45,11 +62,11 @@ export function montarQuadro(texto) {
   const h1 = /^#\s+(.+)$/m.exec(texto)?.[1]?.replace(/^Tarefas:\s*/i, '') ?? '';
   const prefixo = plano.todas.length ? plano.todas[0].id.split('.')[0] + '.' : '';
   const curto = (id) => (prefixo && id.startsWith(prefixo) ? id.slice(prefixo.length) : id);
-  const dono = [];
+  const dono = { perguntas: [], pode: [], manuais: [] };
   const prontas = [];
 
   const fases = plano.fases.map((f) => {
-    const linhas = f.tarefas.map((t) => {
+    const linhas = [...f.tarefas].sort((a, b) => numTarefa(a.id) - numTarefa(b.id)).map((t) => {
       const pend = t.estado === 'x' ? [] : pendenciasAbertas(t.corpo);
       const falta = t.dependeDe.filter((d) => { const x = porId.get(d); return !x || x.estado !== 'x'; });
       const faltaTxt = falta.map((d) => { const x = porId.get(d); return x ? `${curto(d)} [${x.estado}]` : `${d} (fora do plano, não conferido)`; });
@@ -76,16 +93,16 @@ export function montarQuadro(texto) {
         }
         if (t.estado === ' ' && !faltaTxt.length && !gate && !pend.length) status = '⏳';
         if (t.estado === ' ' && !faltaTxt.length && !gate) prontas.push(curto(t.id));
-        const pedeDono = t.estado === '?' || gate || pend.some((p) => RE_DONO.test(p.texto));
-        if (pedeDono) {
-          const p = pend.find((q) => RE_DONO.test(q.texto)) ?? pend[0];
-          dono.push({
-            id: curto(t.id),
-            titulo: titulo(t),
-            texto: p ? corta(p.motivo || p.texto, 220) : gate ? 'só com o "pode" do dono' : 'decisão do dono em aberto',
-            quem: p?.quem ?? 'dono',
-            desde: p?.desde ?? null,
-          });
+        const item = (texto, p) => ({ id: curto(t.id), titulo: titulo(t), texto, quem: p?.quem ?? 'dono', desde: p?.desde ?? null });
+        const perg = pend.find((p) => RE_PERGUNTA.test(p.texto));
+        if (t.estado === '>') { /* adiada: fora dos blocos do dono */ } else if (t.estado === '?' || perg) {
+          const q = perg ? perg.texto.replace(/^.*?PERGUNTA AO DONO[^:]*:\s*/i, '').split(/\s*Motivo\s*:|\s*Quem resolve/i)[0].trim() : '';
+          dono.perguntas.push(item(corta(q || (perg?.motivo ?? pend[0]?.motivo ?? 'decisão do dono em aberto'), MAX_PERGUNTA), perg ?? pend[0]));
+        } else if (gate) {
+          dono.pode.push(item(/publica/i.test(t.cabecalho) ? 'publicação' : /push|deploy/i.test(t.cabecalho) ? 'push/deploy' : 'só com o "pode" do dono', pend[0]));
+        } else {
+          const man = pend.find((p) => RE_MANUAL.test(p.texto));
+          if (man) dono.manuais.push(item(corta(man.motivo || man.texto, MAX_NOTA), man));
         }
       }
       return { id: curto(t.id), estado: t.estado, descricao: corta(titulo(t), MAX_DESC), status, impedimento: imp.join('; ') || '—' };
@@ -116,9 +133,15 @@ export function renderizar(q) {
   out.push(`${feitas} de ${total} tarefas ✅ (${pct}%); ${n('~')} em andamento; ${n(' ')} abertas (${parciais} parciais, ${gates} aguardando "pode" do dono); ${n('>')} adiada(s); ${n('?')} decisões do dono.`);
   out.push(`Prontas para rodar (depende-de todo ✅, sem trava): ${q.prontas.length ? q.prontas.slice(0, 12).join(', ') + (q.prontas.length > 12 ? ` e mais ${q.prontas.length - 12}` : '') : 'nenhuma'}.`, '');
   out.push('## O que precisa do dono', '');
-  if (!q.dono.length) out.push('Nada em aberto no texto do plano.');
-  for (const d of q.dono) out.push(`- **${d.id}** ${d.titulo}: ${d.texto} (${d.quem}${d.desde ? ', desde ' + d.desde : ''})`);
-  out.push('', '> Este quadro só leu o texto do plano: não conferiu evidência, código nem testes. Notas "nota:" vêm das linhas `Pendencia:` e podem estar velhas; o impedimento real é o `depende-de`. Para conferir: `node .ai/skills/sg-plan-goal/scripts/controle.mjs <plano.md> status`, `portao` ou `checklist <fase>`.');
+  const blocos = [['Perguntas abertas ao dono', q.dono.perguntas], ['Aguardando o seu "pode"', q.dono.pode], ['Ações manuais suas', q.dono.manuais]];
+  if (!blocos.some(([, l]) => l.length)) out.push('Nada em aberto no texto do plano.');
+  for (const [nome, lista] of blocos) {
+    if (!lista.length) continue;
+    out.push(`### ${nome}`, '');
+    for (const d of lista) out.push(`- **${d.id}** ${d.titulo}: ${d.texto}${d.desde ? ` (desde ${d.desde})` : ''}`);
+    out.push('');
+  }
+  out.push('> Este quadro só leu o texto do plano: não conferiu evidência, código nem testes. Notas "nota:" vêm das linhas `Pendencia:` e podem estar velhas; o impedimento real é o `depende-de`. Para conferir: `node .ai/skills/sg-plan-goal/scripts/controle.mjs <plano.md> status`, `portao` ou `checklist <fase>`.');
   return out.join('\n');
 }
 
