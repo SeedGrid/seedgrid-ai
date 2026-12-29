@@ -242,6 +242,15 @@
       ]
     },
     {
+      "id": "skill:sg-status-plan",
+      "type": "skill",
+      "name": "sg-status-plan",
+      "files": [
+        "SKILL.md",
+        "scripts/status-quadro.mjs"
+      ]
+    },
+    {
       "id": "skill:sg-custo",
       "type": "skill",
       "name": "sg-custo",
