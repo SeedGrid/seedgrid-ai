@@ -4,6 +4,10 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
+## [0.11.3] — 2026-12-30
+
+> Release 0.11.3 (skill `sg-status-plan` e correção do mailer da `security`, regra BE-80). Sem comando nem flag novos (patch).
+
 ### Adicionado
 - **Skill `sg-status-plan` (pedido do dono em 2026-12-29).** Lista o status de um plano por fase em quadro (`## Fase Fn: título (x de y ✅)` e tabela `Tarefa | Descrição | Status | Impedimento`), com situação geral e a seção "O que precisa do dono" em três blocos (perguntas abertas, aguardando o "pode", ações manuais; tarefas dentro da fase em ordem numérica; cortes de texto em fim de palavra, sem parêntese aberto). O script `status-quadro.mjs` (sem dependência, reaproveita o parser do `sg-plan-goal/scripts/controle.mjs`) é determinístico: o impedimento vem do estado real do `depende-de` e a linha `Pendencia:` entra só como nota secundária (marcada como possivelmente velha quando o que ela aguarda já está ✅). Só lê o texto do plano; não confere evidência. Vale no host e na plataforma (a plataforma recebe a skill pela base, sem registro no overlay). Aceita número do plano ou caminho do `.md`.
 
