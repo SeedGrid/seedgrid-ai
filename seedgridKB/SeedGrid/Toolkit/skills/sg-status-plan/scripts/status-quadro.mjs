@@ -16,7 +16,9 @@ const MAX_DESC = 90;
 const MAX_NOTA = 140;
 const RE_PODE = /s[óo] com (o |a )?["“”]?(pode|autoriza)|aguarda(ndo)? (o )?["“”]pode|com o ["“”]pode["“”] do dono/i;
 const RE_PERGUNTA = /PERGUNTA AO DONO/i;
-const RE_MANUAL = /a[çc][ãa]o manual do dono|teste real do dono/i;
+const RE_MANUAL = /a[çc][ãa]o manual do dono/i;
+const RE_TESTE_DONO = /teste real do dono/i; // só conta quando o responsável (Quem resolve) inclui "dono"
+const RE_DONO = /\bdono\b/i;
 const MAX_PERGUNTA = 300;
 
 /** Corta em fim de palavra, sem deixar parêntese ou crase aberta, e acrescenta … quando cortou. */
@@ -101,7 +103,7 @@ export function montarQuadro(texto) {
         } else if (gate) {
           dono.pode.push(item(/publica/i.test(t.cabecalho) ? 'publicação' : /push|deploy/i.test(t.cabecalho) ? 'push/deploy' : 'só com o "pode" do dono', pend[0]));
         } else {
-          const man = pend.find((p) => RE_MANUAL.test(p.texto));
+          const man = pend.find((p) => RE_MANUAL.test(p.texto) || (RE_TESTE_DONO.test(p.texto) && RE_DONO.test(p.quem ?? '')));
           if (man) dono.manuais.push(item(corta(man.motivo || man.texto, MAX_NOTA), man));
         }
       }

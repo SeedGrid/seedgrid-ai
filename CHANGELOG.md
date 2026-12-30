@@ -4,6 +4,13 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). A versão d
 
 ## [Não lançado]
 
+## [0.11.4] — 2026-12-30
+
+> Release 0.11.4 (ressalvas do revisor sobre a skill `sg-status-plan`). Só script, teste e SKILL.md; sem comando nem flag novos (patch).
+
+### Corrigido
+- **`sg-status-plan`: "Ações manuais suas" só com responsável dono, e a resposta cola o quadro completo.** "Ação manual do dono" continua casando sempre; "teste real do dono" só casa quando o responsável da nota (`Quem resolve`) inclui "dono". Tarefa de outro papel que apenas espera o teste do dono (ex.: P246.F12.T5, responsáveis `documentador e extension-java`) sai do bloco; F12.T2 e F12.T3 ficam. Critério registrado na `SKILL.md`. Novos testes em `tests/status-plan.test.ts`: tarefa `[?]` só em "Perguntas abertas" (sem duplicar), pergunta longa cortada em fim de palavra com `…` sem parêntese ou crase aberto, e o caso do "teste real do dono" com e sem dono. A linha da 0.11.3 não citava a regra do passo 4 da `SKILL.md`: a resposta final deve colar o quadro completo (todas as fases, situação geral e "O que precisa do dono") no texto, porque a saída do comando pode não chegar ao usuário.
+
 ## [0.11.3] — 2026-12-30
 
 > Release 0.11.3 (skill `sg-status-plan` e correção do mailer da `security`, regra BE-80). Sem comando nem flag novos (patch).

@@ -136,3 +136,43 @@ numero: 8
     assert.doesNotMatch(nota, /\s…$/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('status-quadro: [?] vai só para perguntas, pergunta longa é cortada e "teste real do dono" depende do responsável', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sg-status-plan-'));
+  try {
+    const longa = 'qual caminho seguir para o contrato '.repeat(6) + '(com detalhe que não cabe aqui e fica pendurado) e `trecho em crase que não fecha na pergunta longa demais para caber';
+    const plano = `---
+numero: 9
+---
+# Plano C
+
+## Fase F1 — Dono
+
+- [?] **P9.F1.T1 Decidir** (\`depende-de\`: nada; \`escreve\`: a)
+  - Pendencia: Motivo: escolha do dono em aberto; Quem resolve: dono. Desde: 2026-12-01
+- [ ] **P9.F1.T2 Teste dono** (\`depende-de\`: nada; \`escreve\`: b)
+  - Pendencia: Motivo: depende do teste real do dono; Quem resolve: dono. Desde: 2026-12-01
+- [ ] **P9.F1.T3 Defeitos** (\`depende-de\`: nada; \`escreve\`: c)
+  - Pendencia: Motivo: aguarda F1.T2 e o teste real do dono; Quem resolve: documentador e extension-java. Desde: 2026-12-01
+- [ ] **P9.F1.T4 Pergunta longa** (\`depende-de\`: nada; \`escreve\`: d)
+  - Pendencia: PERGUNTA AO DONO: ${longa}. Quem resolve: dono. Desde: 2026-12-01
+`;
+    const f = join(dir, 'P9-c.md');
+    writeFileSync(f, plano);
+    const r = rodar(f);
+    assert.equal(r.status, 0, r.stderr);
+    const dono = r.stdout.slice(r.stdout.indexOf('## O que precisa do dono'));
+    const perguntas = dono.slice(dono.indexOf('### Perguntas abertas'), dono.indexOf('### Ações manuais'));
+    assert.match(perguntas, /\*\*F1\.T1\*\* Decidir: escolha do dono em aberto/);
+    assert.equal((dono.match(/\*\*F1\.T1\*\*/g) ?? []).length, 1); // [?] não duplica em outro bloco
+    const q = perguntas.split('\n').find((l) => l.includes('**F1.T4**')) ?? '';
+    const txt = /Pergunta longa: (.*?)(?: \(desde|$)/.exec(q)?.[1] ?? '';
+    assert.ok(txt.endsWith('…') && txt.length <= 301, txt);
+    assert.equal((txt.match(/\(/g) ?? []).length, (txt.match(/\)/g) ?? []).length, txt);
+    assert.equal((txt.match(/`/g) ?? []).length % 2, 0, txt);
+    assert.doesNotMatch(txt, /\s…$/);
+    const manuais = dono.slice(dono.indexOf('### Ações manuais'));
+    assert.match(manuais, /\*\*F1\.T2\*\* Teste dono/);
+    assert.doesNotMatch(manuais, /F1\.T3/); // só espera a F1.T2; responsável sem dono
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
